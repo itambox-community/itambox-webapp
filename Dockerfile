@@ -3,7 +3,7 @@ FROM ghcr.io/astral-sh/uv:0.13.8@sha256:5cc1805e2426484abca4ad46ea783bab281fdb22
 
 # ---- Stage 1: build the frontend (SCSS + vendor copy + JS bundle) ----
 # Keep the readable tag beside the authoritative multi-arch index digest; Dependabot maintains these pins.
-FROM node:26-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS frontend
+FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS frontend
 WORKDIR /app
 COPY itambox/package.json itambox/package-lock.json ./
 RUN npm ci
