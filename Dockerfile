@@ -70,10 +70,15 @@ WORKDIR /app
 # openssl, libssl3, tzdata, libpcre2-8-0 and apt are named explicitly so this
 # install upgrades them to the current bookworm-security builds; the slim base
 # image ships the builds from its own build time, and a plain install would
-# leave them in place.
+# leave them in place. The same applies to the base OS runtime libraries below
+# (util-linux, glibc, PAM, zstd, zlib): naming them upgrades the copies the base
+# image was built with instead of inheriting stale security fixes.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         apt ca-certificates openssl libssl3 postgresql-client libldap-2.5-0 libsasl2-2 xmlsec1 tzdata libmagic1 libpcre2-8-0 \
+        util-linux bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 \
+        libc6 libc-bin libpam0g libpam-modules libpam-modules-bin libpam-runtime \
+        libzstd1 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 # collectstatic, gunicorn, qcluster, and the health check all run from the locked
