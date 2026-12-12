@@ -6,6 +6,29 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-12
+
+Patch release with the 1.0.4 security and dependency refresh. No database migrations.
+
+### Security
+
+- Django moves from 5.2.17 to 5.2.20, closing nine advisories published against the pinned release: a critical SQL injection in range and `in` lookups, a high-severity arbitrary file creation through `RasterField`, and seven medium-severity issues in the admin changelist, the geometry types, cache-key normalization and HTML truncation. Every one of them patches in 5.2.19 or 5.2.20, and the version stays inside the supported `>=5.2,<5.3` range.
+- The `minimatch` override moves from 11.0.8 to 11.0.10, closing CVE-2026-141514. The package is reachable only through the development toolchain.
+- The governed suppressions for `braces` 3.0.3 (CVE-2026-93687) and `picomatch` 4.0.7 (CVE-2026-112366) are renewed through 2027-01-09. Neither advisory records a fixed release and both packages are development-toolchain only; #627 continues to track the removal.
+
+### Changed
+
+- Dependency and toolchain refresh: uv 0.13.14, eslint 10.17.0, @playwright/test 1.66.0, @axe-core/playwright 4.14.1, gridstack 14.1.1 and tom-select 2.7.0. The uv pins in the Dockerfile, `[tool.uv]`, the CI workflows, the contributor documentation and the release image policy move together.
+- GitHub Actions pins: `astral-sh/setup-uv` 10.4.2, `actions/setup-node` 7.2.0 and `github/codeql-action/upload-sarif` 4.39.5.
+- The bundled compose stack pins the current `valkey/valkey:9-alpine` digest.
+- `THIRD-PARTY-NOTICES.md` records the shipped licence text of the refreshed vendored packages, including the copyright year in `gridstack` 14.1.1 and the unfilled Apache-2.0 appendix in `tom-select` 2.7.0.
+
+### Upgrade
+
+- `v1.0.3` is the declared supported upgrade origin for `v1.0.4`. No new database migrations are introduced; existing migration baselines and event-outbox state remain valid.
+- PostgreSQL 18 remains the supported database major. PostgreSQL 19 is deliberately not part of this patch release: the new major changes the data directory layout and needs its own upgrade runbook, so it is scheduled for a minor release.
+- xhtml2pdf remains at 0.2.17. Version 0.2.28 hangs the PDF renderer tests; this remains a known upstream limitation.
+
 ## [1.0.3] - 2026-11-18
 
 Patch release with background-job lifecycle fixes, the final v1.0.2 restore/upgrade drill and the 1.0.3 dependency refresh. No database migrations.
@@ -590,7 +613,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.4
 [1.0.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.3
 [1.0.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.2
 [1.0.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.1
