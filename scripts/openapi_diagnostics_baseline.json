@@ -2,13 +2,13 @@
   "schema_version": 1,
   "canonical_python": "3.12",
   "canonical_platform": "linux",
-  "django_version": "5.2.17",
+  "django_version": "5.2.20",
   "djangorestframework_version": "3.18.3",
   "drf_spectacular_version": "0.29.0",
   "pyyaml_version": "6.0.3",
   "python_hash_seed": "0",
   "settings_sha256": "9576219b913efe96c0c1c5e13c98576d6eda9c50e92543c85cffbc339f0dcaf6",
-  "policy_sha256": "ac7df8bbd4eea0a0d44907da5c85e85b2fc50be4f48ab5f34fb92c9709c1d1ad",
+  "policy_sha256": "e1b0a3af96ffc90b77b132dfb7e197dacda0711881c814d97142b54171478fa5",
   "diagnostics": [
     {
       "severity": "warning",
