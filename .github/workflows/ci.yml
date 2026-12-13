@@ -17,6 +17,14 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request supersedes the run it started; nothing else is
+# ever cancelled. Merge-queue entries, pushes to main and manual runs get a
+# group of their own (the run id), because a group shared with a pending run
+# would replace that run even with cancel-in-progress disabled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest

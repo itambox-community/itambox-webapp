@@ -129,6 +129,8 @@ jobs:
         run: |
           bash scripts/install_security_tools.sh "$RUNNER_TEMP/security-tools" gitleaks
           echo "$RUNNER_TEMP/security-tools" >> "$GITHUB_PATH"
+      - name: Verify the content allowlist against the installed Gitleaks
+        run: python -m unittest scripts.tests.test_gitleaks_allowlist -v
       - name: Select reviewed commit range
         id: range
         shell: bash
