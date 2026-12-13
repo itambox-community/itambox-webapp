@@ -287,7 +287,7 @@ class AssetAuditSerializer(serializers.ModelSerializer):
     asset_id = serializers.PrimaryKeyRelatedField(queryset=Asset._base_manager.all(), source="asset")
     auditor = serializers.StringRelatedField(read_only=True)
     location = NestedLocationSerializer(read_only=True)
-    location_id = serializers.PrimaryKeyRelatedField(queryset=Location.objects, source="location")
+    location_id = serializers.PrimaryKeyRelatedField(queryset=Location.objects.none(), source="location")
     status = StatusLabelSerializer(read_only=True)
     status_id = serializers.PrimaryKeyRelatedField(queryset=StatusLabel.objects.all(), source="status")
     verification_method_display = serializers.CharField(source="get_verification_method_display", read_only=True)
@@ -295,6 +295,7 @@ class AssetAuditSerializer(serializers.ModelSerializer):
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)
         self.fields["session"].queryset = AuditSession.objects.for_scope(Scope.current())
+        self.fields["location_id"].queryset = Location.objects.for_scope(Scope.current())
 
     class Meta:
         model = AssetAudit

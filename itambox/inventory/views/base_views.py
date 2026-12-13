@@ -99,11 +99,11 @@ def bulk_checkout_inventory(request):
     asset = None
 
     if holder_id:
-        holder = get_object_or_404(AssetHolder, pk=holder_id)
+        holder = get_object_or_404(AssetHolder.objects.for_scope(Scope.current()), pk=holder_id)
     elif location_id:
-        location = get_object_or_404(Location, pk=location_id)
+        location = get_object_or_404(Location.objects.for_scope(Scope.current()), pk=location_id)
     elif asset_id:
-        asset = get_object_or_404(Asset, pk=asset_id)
+        asset = get_object_or_404(Asset.objects.for_scope(Scope.current()), pk=asset_id)
 
     success_count = 0
     failure_count = 0
@@ -125,21 +125,24 @@ def bulk_checkout_inventory(request):
             if not from_location_id:
                 messages.error(request, _("No source location specified."))
                 return HttpResponseRedirect(safe_return_url(request, request.META.get("HTTP_REFERER"), "/"))
-            from_location = get_object_or_404(Location, pk=from_location_id)
+            from_location = get_object_or_404(Location.objects.for_scope(Scope.current()), pk=from_location_id)
 
             for pk in object_pks:
                 try:
-                    item = item_model.objects.for_scope(Scope.current()).get(pk=pk)
-                    checkout_inventory_item(
-                        item=item,
-                        qty=qty,
-                        holder=holder,
-                        location=location,
-                        asset=asset,
-                        user=request.user,
-                        notes=notes,
-                        source_location=from_location,
-                    )
+                    # Per-item savepoint: a database error confined to one item must not
+                    # poison the outer PostgreSQL transaction for the remaining items.
+                    with transaction.atomic():
+                        item = item_model.objects.for_scope(Scope.current()).get(pk=pk)
+                        checkout_inventory_item(
+                            item=item,
+                            qty=qty,
+                            holder=holder,
+                            location=location,
+                            asset=asset,
+                            user=request.user,
+                            notes=notes,
+                            source_location=from_location,
+                        )
                     success_count += 1
                 # broad except: task-isolation: one failed item must not abort the reviewed batch
                 except Exception as ex:
@@ -158,18 +161,19 @@ def bulk_checkout_inventory(request):
             # Stocks page checkouts: from_location determined per stock record
             for pk in object_pks:
                 try:
-                    stock = stock_model.objects.for_scope(Scope.current()).get(pk=pk)
-                    item = getattr(stock, item_model.__name__.lower())
-                    checkout_inventory_item(
-                        item=item,
-                        qty=qty,
-                        holder=holder,
-                        location=location,
-                        asset=asset,
-                        user=request.user,
-                        notes=notes,
-                        source_location=stock.location,
-                    )
+                    with transaction.atomic():
+                        stock = stock_model.objects.for_scope(Scope.current()).get(pk=pk)
+                        item = getattr(stock, item_model.__name__.lower())
+                        checkout_inventory_item(
+                            item=item,
+                            qty=qty,
+                            holder=holder,
+                            location=location,
+                            asset=asset,
+                            user=request.user,
+                            notes=notes,
+                            source_location=stock.location,
+                        )
                     success_count += 1
                 # broad except: task-isolation: one failed stock row must not abort the reviewed batch
                 except Exception as ex:

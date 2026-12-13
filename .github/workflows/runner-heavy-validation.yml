@@ -96,4 +96,4 @@ jobs:
 
       - name: Run tests
         working-directory: ./itambox
-        run: uv run --locked --no-sync pytest --cov=. --cov-report=term --cov-fail-under=45
+        run: uv run --locked --no-sync pytest --cov=. --cov-config=../pyproject.toml --cov-report=term

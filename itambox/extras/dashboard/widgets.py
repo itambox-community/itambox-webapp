@@ -1197,10 +1197,16 @@ class LowStockWidget(DashboardWidget):
         stock_sub = stock_sub.values("accessory").annotate(sum_qty=Sum("qty")).values("sum_qty")
 
         # Scoped checked out subquery
-        assignment_sub = AccessoryAssignment.objects.for_scope(Scope.current()).filter(accessory=OuterRef("pk"))
+        # Stock-backed checkouts (from_location set) already decremented Stock.qty;
+        # only target-only assignments still need to be deducted from the stock total.
+        assignment_sub = AccessoryAssignment.objects.for_scope(Scope.current()).filter(
+            accessory=OuterRef("pk"), deleted_at__isnull=True, from_location__isnull=True
+        )
         if target_id:
             assignment_sub = assignment_sub.filter(
-                Q(assigned_location__tenant_id=target_id) | Q(assigned_holder__tenant_id=target_id)
+                Q(assigned_location__tenant_id=target_id)
+                | Q(assigned_holder__tenant_id=target_id)
+                | Q(assigned_asset__tenant_id=target_id)
             )
         assignment_sub = assignment_sub.values("accessory").annotate(sum_qty=Sum("qty")).values("sum_qty")
 
@@ -1226,10 +1232,15 @@ class LowStockWidget(DashboardWidget):
         stock_sub = stock_sub.values("consumable").annotate(sum_qty=Sum("qty")).values("sum_qty")
 
         # Scoped consumed subquery
-        consumption_sub = ConsumableAssignment.objects.for_scope(Scope.current()).filter(consumable=OuterRef("pk"))
+        # Only target-only consumptions are deducted; stock-backed ones already reduced Stock.qty.
+        consumption_sub = ConsumableAssignment.objects.for_scope(Scope.current()).filter(
+            consumable=OuterRef("pk"), deleted_at__isnull=True, from_location__isnull=True
+        )
         if target_id:
             consumption_sub = consumption_sub.filter(
-                Q(assigned_location__tenant_id=target_id) | Q(assigned_holder__tenant_id=target_id)
+                Q(assigned_location__tenant_id=target_id)
+                | Q(assigned_holder__tenant_id=target_id)
+                | Q(assigned_asset__tenant_id=target_id)
             )
         consumption_sub = consumption_sub.values("consumable").annotate(sum_qty=Sum("qty")).values("sum_qty")
 
