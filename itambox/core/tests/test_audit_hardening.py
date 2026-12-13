@@ -50,7 +50,8 @@ class RestDeleteChangelogTests(APITestCase):
 
     def test_delete_keeps_changelog_message_on_the_audited_row(self):
         url = reverse("api:extras_api:notificationchannel-detail", kwargs={"pk": self.channel.pk})
-        response = self.client.delete(url, {"changelog_message": "retired by audit"}, format="json")
+        etag = self.client.get(url)["ETag"]
+        response = self.client.delete(url, {"changelog_message": "retired by audit"}, format="json", HTTP_IF_MATCH=etag)
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT, getattr(response, "data", None))
         change = ObjectChange.objects.filter(changed_object_id=self.channel.pk, action="delete").latest("pk")
         self.assertEqual(change.message, "retired by audit")
