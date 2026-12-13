@@ -350,7 +350,12 @@ class LicenseSeatAssignment(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
                 _("A license seat must be assigned to either an Asset or an Asset Holder."), code="missing_assignment"
             )
         target = self.asset or self.assigned_holder
-        if target is not None and self.license_id and target.tenant_id != self.license.tenant_id:
+        if (
+            target is not None
+            and self.license_id
+            and self.license.tenant_id is not None
+            and target.tenant_id != self.license.tenant_id
+        ):
             raise ValidationError(
                 _("The seat target must belong to the same tenant as the license."), code="target_tenant_mismatch"
             )

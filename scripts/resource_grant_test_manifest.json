@@ -277,7 +277,8 @@
     "scripts/tests/test_typing_policy.py",
     "itambox/licenses/tests/test_seat_target_consistency.py",
     "itambox/procurement/tests/test_line_write_scope.py",
-    "itambox/subscriptions/tests/test_checkout_scope.py"
+    "itambox/subscriptions/tests/test_checkout_scope.py",
+    "itambox/core/tests/test_integrity_report.py"
   ],
   "baseline_tests": [
     "itambox/assets/api/tests/test_specification_api_adapters.py",

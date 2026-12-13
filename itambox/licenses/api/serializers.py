@@ -192,7 +192,7 @@ class LicenseSeatAssignmentSerializer(BaseModelSerializer):
             )
         lic = merged["license"]
         target = asset or holder
-        if lic is not None and target.tenant_id != lic.tenant_id:
+        if lic is not None and lic.tenant_id is not None and target.tenant_id != lic.tenant_id:
             raise serializers.ValidationError(_("The seat target must belong to the same tenant as the license."))
         return super().validate(data)
 

@@ -125,6 +125,7 @@ class SeatTargetConsistencyTests(TestCase):
         for scope in ("group", "all", "single"):
             with self.subTest(scope=scope):
                 self._scope(scope)
+                expected_status = 403 if scope == "all" else 400
                 for body in (
                     {"assigned_holder_id": self.holder_a.pk},
                     {"asset_id": self.asset_a2.pk, "installed_software_id": self.install_a.pk},
@@ -132,7 +133,7 @@ class SeatTargetConsistencyTests(TestCase):
                 ):
                     etag = self.client.get(url)["ETag"]
                     response = self.client.patch(url, data=body, content_type="application/json", HTTP_IF_MATCH=etag)
-                    self.assertEqual(response.status_code, 400, (body, response.content))
+                    self.assertEqual(response.status_code, expected_status, (body, response.content))
         seat.refresh_from_db()
         self.assertEqual(
             (seat.asset_id, seat.assigned_holder_id, seat.installed_software_id), (self.asset_a.pk, None, None)

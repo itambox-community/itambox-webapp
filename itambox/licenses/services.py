@@ -32,7 +32,7 @@ def checkout_license(
             raise ValidationError(_("No available seats left for this software license."))
 
         target = asset or assigned_holder
-        if target.tenant_id != lic.tenant_id:
+        if lic.tenant_id is not None and target.tenant_id != lic.tenant_id:
             raise ValidationError(_("The seat target must belong to the same tenant as the license."))
         if installed_software is not None:
             if asset is None or installed_software.asset_id != asset.pk:
