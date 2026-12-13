@@ -6,6 +6,22 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-13
+
+Patch release with the gate-health work from the 1.0.4 review. No database migrations.
+
+### Security
+
+- The `generic-api-key` findings that accounted for 26 of the 30 entries in `security/suppressions.json` are replaced by a content allowlist in `.gitleaks.toml`. It matches the exact text shape of the seeded vocabulary keys, is anchored at both ends, carries no path exemption, and a regression test proves that a synthetic secret in the same file shape is still reported. The four remaining suppressions carry `review_on 2027-03-05`.
+- The note dashboard widget no longer renders Markdown through the `extra` extension bundle, which included `attr_list` and turned a trailing `{: … }` line into real attributes (`onmouseover`, `class`, `data-*`). The remaining `extra` members are listed explicitly, so the formatting surface is unchanged.
+
+### Changed
+
+- Suppression review cycles move from a fortnightly to a quarterly rhythm: `review_on` now sits seven days before `expires_on` instead of fourteen days after the previous renewal.
+- `scripts/suite_baseline.json` records the suite it actually has: 9,142 executed tests instead of 2,466. A renamed test directory or a `python_files` mismatch can no longer hide most of the suite behind a green tick.
+- CI runs of superseded pull-request pushes are cancelled through a workflow-level `concurrency` group. Merge-queue and push runs keep their own group and are never replaced.
+- `AGENTS.md` documents explicit tenant scoping — `ExplicitScope*` managers, unscoped `Model.objects`, `.for_scope(Scope.current())` on read paths — instead of the retired ambient-scoping model, and no longer carries a byte-order mark or mojibake. The cost-centre and plugin-migration pages drop the same stale claim.
+
 ## [1.0.4] - 2026-12-12
 
 Patch release with the 1.0.4 security and dependency refresh. No database migrations.
@@ -613,7 +629,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.5
 [1.0.4]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.4
 [1.0.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.3
 [1.0.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.2
