@@ -175,7 +175,8 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
             "assetholder",
             self.holder_a.pk,
             self.user_a.pk,
-            self.tenant_a.pk,
+            "",
+            tenant_id=self.tenant_a.pk,
         )
         self.assertEqual(result_co_asset.code, "checkout.all_failed")
         self.assertFalse(AssetAssignment.all_objects.filter(asset=self.asset_b).exists())
@@ -187,9 +188,10 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
             "assetholder",
             self.holder_b.pk,
             self.user_a.pk,
-            self.tenant_a.pk,
+            "",
+            tenant_id=self.tenant_a.pk,
         )
-        self.assertEqual(result_co_target.code, "checkout.target_not_found")
+        self.assertEqual(result_co_target.code, "checkout.boundary_failed")
         self.assertFalse(AssetAssignment.all_objects.filter(asset=self.asset_a).exists())
 
         with TaskContext(tenant_id=self.tenant_a.pk, user_id=self.user_a.pk):
