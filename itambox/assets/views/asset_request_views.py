@@ -1,5 +1,6 @@
 import logging
 
+from django.db import transaction
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -59,26 +60,27 @@ class AssetRequestCreateView(ObjectEditView):
         qty = form.cleaned_data.get("qty") or 1
         asset_type = form.instance.asset_type
         if asset_type and qty > 1:
-            # Create the parent group request
-            form.instance.qty = qty
-            form.instance.is_group = True
-            response = super().form_valid(form)
+            with transaction.atomic():
+                # Create the parent group request
+                form.instance.qty = qty
+                form.instance.is_group = True
+                response = super().form_valid(form)
 
-            # Create the individual child requests
-            for _i in range(qty):
-                req = AssetRequest(
-                    tenant=form.instance.tenant,
-                    requester=self.request.user,
-                    asset_type=asset_type,
-                    qty=1,
-                    parent=form.instance,
-                    assigned_user=form.instance.assigned_user,
-                    assigned_location=form.instance.assigned_location,
-                    assigned_asset=form.instance.assigned_asset,
-                    notes=form.instance.notes,
-                )
-                req._skip_duplicate_check = True
-                req.save()
+                # Create the individual child requests
+                for _i in range(qty):
+                    req = AssetRequest(
+                        tenant=form.instance.tenant,
+                        requester=self.request.user,
+                        asset_type=asset_type,
+                        qty=1,
+                        parent=form.instance,
+                        assigned_user=form.instance.assigned_user,
+                        assigned_location=form.instance.assigned_location,
+                        assigned_asset=form.instance.assigned_asset,
+                        notes=form.instance.notes,
+                    )
+                    req._skip_duplicate_check = True
+                    req.save()
             return response
         else:
             return super().form_valid(form)

@@ -78,7 +78,7 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
             AssetHolder, first_name="Bob", last_name="Beta", upn="bob@beta.test", tenant=self.tenant_b
         )
 
-        self.asset_type = baker.make(AssetType, model="ThinkPad Sec")
+        self.asset_type = baker.make(AssetType, model="ThinkPad Sec", requestable=True)
         self.asset_a = baker.make(
             Asset,
             name="Laptop A",
@@ -103,7 +103,7 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
         self.api_client.credentials(HTTP_AUTHORIZATION=f"Token {self.token_a.key}")
 
     def test_rest_checkout_rejects_foreign_tenant_holder_and_location(self):
-        url = reverse("assets_api:asset-checkout", kwargs={"pk": self.asset_a.pk})
+        url = reverse("api:assets_api:asset-checkout", kwargs={"pk": self.asset_a.pk})
 
         res_holder = self.api_client.post(url, {"holder_id": self.holder_b.pk}, format="json")
         self.assertEqual(res_holder.status_code, 400)
@@ -125,7 +125,7 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
         with TaskContext(tenant_id=self.tenant_a.pk, user_id=self.user_a.pk):
             checkout_asset(self.asset_a, holder=self.holder_a, user=self.user_a)
 
-        url = reverse("assets_api:asset-checkin", kwargs={"pk": self.asset_a.pk})
+        url = reverse("api:assets_api:asset-checkin", kwargs={"pk": self.asset_a.pk})
         res_bad = self.api_client.post(url, {"location_id": self.location_b.pk}, format="json")
         self.assertEqual(res_bad.status_code, 400)
         self.assertIn("location_id", res_bad.data)
@@ -160,8 +160,10 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
             [str(self.asset_b.pk)],
             self.user_a.pk,
             self.tenant_a.pk,
-            disposal_method=DisposalMethodChoices.RECYCLE,
-            disposal_date="2026-12-13",
+            disposal_kwargs={
+                "disposal_method": DisposalMethodChoices.RECYCLE,
+                "disposal_date": "2026-12-13",
+            },
         )
         self.assertEqual(result_dispose.code, "disposal.all_failed")
         self.assertFalse(AssetDisposal.all_objects.filter(asset=self.asset_b).exists())
@@ -237,10 +239,13 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
             return real_check(asset)
 
         with TaskContext(tenant_id=self.tenant_a.pk, user_id=self.user_a.pk):
-            with patch.object(
-                assets_services,
-                "_active_disposal_error",
-                side_effect=precheck_misses_then_competing_row_lands,
+            with (
+                patch.object(
+                    assets_services,
+                    "_active_disposal_error",
+                    side_effect=precheck_misses_then_competing_row_lands,
+                ),
+                patch.object(AssetDisposal, "full_clean", return_value=None),
             ):
                 with self.assertRaises(ValidationError) as ctx:
                     dispose_asset(
@@ -273,28 +278,32 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
 
     def test_request_group_creation_rolls_back_atomically_on_child_failure(self):
         self.client_login_to_tenant(self.user_a, self.tenant_a)
-        url = reverse("assets:assetrequest_create")
-        call_count = {"n": 0}
         real_save = AssetRequest.save
 
-        def fail_on_second_child(instance, *args, **kwargs):
-            call_count["n"] += 1
-            if call_count["n"] == 3:
-                raise IntegrityError("simulated child failure")
-            return real_save(instance, *args, **kwargs)
+        for url_name in ("assets:request_create", "assets:assetrequest_create"):
+            with self.subTest(url_name=url_name):
+                url = reverse(url_name)
+                call_count = {"n": 0}
 
-        with patch.object(AssetRequest, "save", side_effect=fail_on_second_child, autospec=True):
-            with self.assertRaises(IntegrityError):
-                self.client.post(
-                    url,
-                    {
-                        "asset_type": self.asset_type.pk,
-                        "qty": 2,
-                        "assigned_user": self.holder_a.pk,
-                    },
-                )
+                def fail_on_second_child(instance, *args, _count=call_count, **kwargs):
+                    _count["n"] += 1
+                    if _count["n"] == 3:
+                        raise IntegrityError("simulated child failure")
+                    return real_save(instance, *args, **kwargs)
 
-        self.assertEqual(AssetRequest.all_objects.filter(tenant=self.tenant_a).count(), 0)
+                with patch.object(AssetRequest, "save", side_effect=fail_on_second_child, autospec=True):
+                    with self.assertRaises(IntegrityError):
+                        self.client.post(
+                            url,
+                            {
+                                "request_category": "asset_type",
+                                "asset_type": self.asset_type.pk,
+                                "qty": 2,
+                                "target_type": "",
+                            },
+                        )
+
+                self.assertEqual(AssetRequest.all_objects.filter(tenant=self.tenant_a).count(), 0)
 
     def test_checkout_kit_delegates_license_assignment_to_checkout_license(self):
         lic = baker.make(License, name="Kit Office", seats=2, tenant=self.tenant_a)
@@ -310,3 +319,22 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
             # Duplicate seat through a second kit checkout raises clean ValidationError, not IntegrityError.
             with self.assertRaises(ValidationError):
                 checkout_kit(kit=kit, holder=self.holder_a, user=self.user_a)
+
+            # Device-targeted kit license checkout also routes through checkout_license.
+            device_kit = baker.make(Kit, name="Device Kit", tenant=self.tenant_a)
+            hw_item = KitItem.objects.create(kit=device_kit, asset_type=self.asset_type, qty=1)
+            KitItem.objects.create(kit=device_kit, license=lic, qty=1)
+            checkout_kit(
+                kit=device_kit,
+                location=self.location_a,
+                user=self.user_a,
+                selected_assets={hw_item.pk: self.asset_a.pk},
+            )
+            self.assertTrue(LicenseSeatAssignment.objects.filter(license=lic, asset=self.asset_a).exists())
+
+            # Foreign-tenant license in a kit is rejected when locking license pools.
+            foreign_lic = baker.make(License, name="Foreign License", seats=2, tenant=self.tenant_b)
+            foreign_kit = baker.make(Kit, name="Foreign License Kit", tenant=self.tenant_a)
+            KitItem.objects.create(kit=foreign_kit, license=foreign_lic, qty=1)
+            with self.assertRaises(ValidationError):
+                checkout_kit(kit=foreign_kit, holder=self.holder_a, user=self.user_a)
