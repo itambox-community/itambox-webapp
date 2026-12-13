@@ -332,7 +332,9 @@ class GraphQLAdversarialTestCase(TestCase):
 
     def test_token_forgery_expired_token(self):
         query = self._assets_query()
-        expired_token = Token.objects.create(user=self.staff_a, expires=timezone.now() - timezone.timedelta(seconds=1))
+        expired_token = Token.objects.create(
+            user=self.staff_a, tenant=self.tenant_a, expires=timezone.now() - timezone.timedelta(seconds=1)
+        )
         response = self.client.post(
             self.graphql_url,
             data=json.dumps({"query": query}),
