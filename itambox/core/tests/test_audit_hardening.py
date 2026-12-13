@@ -211,3 +211,130 @@ class TokenTenantRequirementTests(TestCase):
         tenant.delete()
         with self.assertRaises(ValidationError):
             Token.objects.create(user=self.user)
+
+
+class BulkEditAndTokenViewBranchTests(TestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name="Bulk Tenant", slug="bulk-tenant")
+        self.other_tenant = Tenant.objects.create(name="Bulk Other", slug="bulk-other")
+        role = Role.objects.create(tenant=self.tenant, name="bulk role", permissions=CHANNEL_PERMS)
+        self.user = User.objects.create_user(username="bulk-member", password="pw")
+        grant(self.user, self.tenant, role)
+        set_current_tenant(self.tenant)
+        self.addCleanup(set_current_tenant, None)
+
+    @staticmethod
+    def _request_with_messages(user, method="post", data=None):
+        from importlib import import_module
+
+        from django.conf import settings
+        from django.contrib.messages.storage.fallback import FallbackStorage
+
+        factory = RequestFactory()
+        request = factory.post("/", data or {}) if method == "post" else factory.get("/")
+        request.user = user
+        request.session = import_module(settings.SESSION_ENGINE).SessionStore()
+        request._messages = FallbackStorage(request)
+        return request
+
+    def test_validate_target_tenant_perm_covers_empty_allowed_and_denied(self):
+        from itambox.views.generic.bulk import ObjectBulkEditView
+
+        req = self._request_with_messages(self.user)
+        errors = []
+        form_none = SimpleNamespace(cleaned_data={"tenant": None}, add_error=lambda f, m: errors.append((f, m)))
+        self.assertTrue(
+            ObjectBulkEditView._validate_target_tenant_perm(req, form_none, NotificationChannel, ["tenant"])
+        )
+
+        form_allowed = SimpleNamespace(
+            cleaned_data={"tenant": self.tenant}, add_error=lambda f, m: errors.append((f, m))
+        )
+        self.assertTrue(
+            ObjectBulkEditView._validate_target_tenant_perm(req, form_allowed, NotificationChannel, ["tenant"])
+        )
+
+        form_denied = SimpleNamespace(
+            cleaned_data={"tenant": self.other_tenant}, add_error=lambda f, m: errors.append((f, m))
+        )
+        self.assertFalse(
+            ObjectBulkEditView._validate_target_tenant_perm(req, form_denied, NotificationChannel, ["tenant"])
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0][0], "tenant")
+
+    def test_report_bulk_edit_form_errors_warns_when_nothing_selected(self):
+        from itambox.views.generic.bulk import ObjectBulkEditView
+
+        req = self._request_with_messages(self.user)
+        empty_form = SimpleNamespace(cleaned_data={}, errors={})
+        ObjectBulkEditView._report_bulk_edit_form_errors(req, empty_form, [])
+        stored = [str(m) for m in req._messages]
+        self.assertTrue(any("selected" in msg.lower() for msg in stored))
+
+    def test_apply_bulk_edit_clears_empty_relation_and_sets_tags_without_log_m2m(self):
+        from itambox.views.generic.bulk import ObjectBulkEditView
+
+        tag_calls = []
+        fake_tags = SimpleNamespace(
+            values_list=lambda *_a, **_kw: [1],
+            set=lambda vals: tag_calls.append(vals),
+        )
+        fake_row = SimpleNamespace(
+            parent_id="old",
+            full_clean=lambda: None,
+            save=lambda: None,
+            tags=fake_tags,
+        )
+        fake_field = SimpleNamespace(is_relation=True, attname="parent_id")
+        fake_model = SimpleNamespace(_meta=SimpleNamespace(get_field=lambda _name: fake_field))
+        fake_form = SimpleNamespace(
+            cleaned_data={"parent": "", "add_tags": [SimpleNamespace(pk=2)], "remove_tags": None}
+        )
+        count = ObjectBulkEditView._apply_bulk_edit(
+            [fake_row], fake_model, fake_form, ["parent"], ["parent", "add_tags"]
+        )
+        self.assertEqual(count, 1)
+        self.assertIsNone(fake_row.parent_id)
+        self.assertEqual(tag_calls, [[1, 2]])
+
+    def test_handle_bulk_edit_apply_denied_tenant_and_validation_error(self):
+        from itambox.views.generic.bulk import ObjectBulkEditView
+
+        channel = _channel("Bulk channel", self.tenant)
+        req = self._request_with_messages(self.user, data={"_selected_fields": ["tenant"]})
+        req.active_tenant = self.tenant
+        view = ObjectBulkEditView()
+        view.request = req
+        view.render_to_response = lambda ctx: HttpResponse(f"rendered:{ctx['model_name']}")
+
+        denied_form = SimpleNamespace(
+            is_valid=lambda: True,
+            cleaned_data={"tenant": self.other_tenant},
+            add_error=lambda *_a: None,
+        )
+        with mock.patch.object(view, "_get_bulk_edit_form", return_value=denied_form):
+            resp, _form = view._handle_bulk_edit_apply(
+                req, NotificationChannel, [channel], [channel.pk], "/", ["tenant"], ["tenant"]
+            )
+        self.assertEqual(resp.status_code, 200)
+
+        valid_form = SimpleNamespace(is_valid=lambda: True, cleaned_data={"name": "New"})
+        with (
+            mock.patch.object(view, "_get_bulk_edit_form", return_value=valid_form),
+            mock.patch.object(view, "_apply_bulk_edit", side_effect=ValidationError("boom")),
+        ):
+            resp2, _form2 = view._handle_bulk_edit_apply(
+                req, NotificationChannel, [channel], [channel.pk], "/", ["name"], ["name"]
+            )
+        self.assertEqual(resp2.status_code, 302)
+
+    def test_user_api_tokens_view_handles_validation_error_without_tenant(self):
+        from users.views import UserAPITokensView
+
+        set_current_tenant(None)
+        req = self._request_with_messages(self.user, data={"description": "no-tenant", "write_enabled": "on"})
+        resp = UserAPITokensView().post(req)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("users:user_api_tokens"))
+        self.assertFalse(Token.objects.filter(user=self.user, description="no-tenant").exists())
