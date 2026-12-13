@@ -2,7 +2,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
-from django.core.exceptions import FieldDoesNotExist, PermissionDenied
+from django.core.exceptions import FieldDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.http import HttpResponseRedirect
@@ -91,6 +91,35 @@ class ObjectBulkEditView(
             return form_class(data, model=model)
         return form_class(data)
 
+    @staticmethod
+    def _apply_bulk_edit(rows, model, form, selected_fields, raw_selected_fields):
+        """Apply the validated bulk-edit form to locked ``rows``; every tag change is audited."""
+        add_tags = form.cleaned_data.get("add_tags") if "add_tags" in raw_selected_fields else None
+        remove_tags = form.cleaned_data.get("remove_tags") if "remove_tags" in raw_selected_fields else None
+        for obj in rows:
+            if hasattr(obj, "snapshot") and callable(obj.snapshot):
+                obj.snapshot()
+
+            for field_name in selected_fields:
+                if field_name in form.cleaned_data:
+                    val = form.cleaned_data[field_name]
+                    field = model._meta.get_field(field_name)
+                    if field.is_relation and val == "":
+                        val = None
+                    setattr(obj, field.attname, val)
+
+            obj.full_clean()
+            obj.save()
+
+            if hasattr(obj, "tags") and (add_tags or remove_tags):
+                current = set(obj.tags.values_list("pk", flat=True))
+                target = (current | {tag.pk for tag in add_tags or ()}) - {tag.pk for tag in remove_tags or ()}
+                if hasattr(obj, "log_m2m_change"):
+                    obj.log_m2m_change("tags", sorted(target))
+                else:
+                    obj.tags.set(sorted(target))
+        return len(rows)
+
     def post(self, request, *args, **kwargs):
         pks = request.POST.getlist("pk")
         model = self._get_model()
@@ -170,29 +199,21 @@ class ObjectBulkEditView(
 
                 updated_count = 0
 
-                with transaction.atomic():
-                    for obj in queryset:
-                        if hasattr(obj, "snapshot") and callable(obj.snapshot):
-                            obj.snapshot()
-
-                        for field_name in selected_fields:
-                            if field_name in form.cleaned_data:
-                                val = form.cleaned_data[field_name]
-                                field = model._meta.get_field(field_name)
-                                if field.is_relation and val == "":
-                                    val = None
-                                setattr(obj, field.attname, val)
-
-                        obj.full_clean()
-                        obj.save()
-
-                        if hasattr(obj, "tags"):
-                            if "add_tags" in raw_selected_fields and form.cleaned_data.get("add_tags"):
-                                obj.tags.add(*form.cleaned_data["add_tags"])
-                            if "remove_tags" in raw_selected_fields and form.cleaned_data.get("remove_tags"):
-                                obj.tags.remove(*form.cleaned_data["remove_tags"])
-
-                        updated_count += 1
+                try:
+                    with transaction.atomic():
+                        # Lock the permitted rows for the whole read-modify-write.
+                        permitted_pks = [row.pk for row in queryset]
+                        locked_rows = list(self._get_queryset(permitted_pks).select_for_update())
+                        updated_count = self._apply_bulk_edit(
+                            locked_rows, model, form, selected_fields, raw_selected_fields
+                        )
+                except ValidationError as exc:
+                    messages.error(
+                        request,
+                        _("Bulk edit failed validation and no changes were saved: %(errors)s")
+                        % {"errors": "; ".join(exc.messages)},
+                    )
+                    return HttpResponseRedirect(return_url)
 
                 messages.success(
                     request,

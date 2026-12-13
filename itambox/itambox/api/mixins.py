@@ -60,7 +60,10 @@ class BulkUpdateModelMixin:
         serializer.is_valid(raise_exception=True)
         qs = self.get_bulk_update_queryset().filter(pk__in=[o["id"] for o in serializer.validated_data])
 
-        update_data = {obj["id"]: {k: v for k, v in obj.items() if k != "id"} for obj in request.data}
+        # Key by the validated (normalized) id so "1" and 1 address the same row.
+        update_data = {}
+        for validated, raw in zip(serializer.validated_data, request.data):
+            update_data[validated["id"]] = {k: v for k, v in raw.items() if k != "id"}
 
         object_pks = self.perform_bulk_update(qs, update_data, partial=partial)
         qs = self.get_queryset().filter(pk__in=object_pks)

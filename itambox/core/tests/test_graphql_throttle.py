@@ -59,7 +59,7 @@ class GraphQLThrottleTests(TestCase):
         tenant = Tenant.objects.create(name="GQL Throttle Tenant", slug="gql-throttle-tenant")
         role = Role.objects.create(tenant=tenant, name="GQL Throttle Role", permissions=["assets.view_asset"])
         grant(self.user, tenant, role)
-        token = Token.objects.create(user=self.user)
+        token = Token.objects.create(user=self.user, tenant=tenant)
         headers = {"HTTP_AUTHORIZATION": f"Token {token.key}"}
         statuses = [
             self.client.post(self.url, data={"query": QUERY}, content_type="application/json", **headers).status_code
