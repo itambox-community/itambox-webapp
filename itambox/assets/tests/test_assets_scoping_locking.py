@@ -20,8 +20,6 @@ from assets.models import (
     AssetRequest,
     AssetType,
     DisposalMethodChoices,
-    Kit,
-    KitItem,
     StatusLabel,
 )
 from assets.services import checkin_asset, checkout_asset, checkout_kit, dispose_asset
@@ -31,6 +29,7 @@ from assets.tasks.disposal import bulk_dispose_task
 from core.models import Job, ObjectChange
 from core.tasks.context import TaskContext
 from core.tests.mixins import TenantTestMixin, grant
+from inventory.models import Kit, KitItem
 from licenses.models import License, LicenseSeatAssignment
 from organization.models import AssetHolder, Location, Role, Site, Tenant
 from users.models import Token

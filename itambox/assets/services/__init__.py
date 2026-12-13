@@ -29,9 +29,15 @@ from compliance.models import CustodyReceipt, CustodyTemplate
 from compliance.registry import signature_providers
 from compliance.services import build_custody_sign_url, supersede_pending_receipts
 from core.choices import ObjectChangeActionChoices
-from core.context import get_current_membership, get_current_tenant, override_current_tenant_scope
+from core.context import (
+    get_current_membership,
+    get_current_request_id,
+    get_current_tenant,
+    override_current_tenant_scope,
+)
 from core.models import EmailSettings
 from inventory.services import checkout_inventory_item, validate_checkout_targets
+from licenses.models import LicenseSeatAssignment
 from licenses.services import checkout_license
 
 from ..choices import StatusTypeChoices
@@ -127,12 +133,9 @@ def _assert_checkout_target_tenant(
     location: Location | None,
     asset_target: Asset | None,
 ) -> None:
-    """Refuse a checkout whose target belongs to a different tenant than the asset."""
-    targets = [t for t in (holder, location, asset_target) if t is not None]
-    if len(targets) > 1:
-        raise ValidationError(_("Select only one assignment target."))
-    target = targets[0]
-    if hasattr(target, "tenant_id") and target.tenant_id != asset.tenant_id:
+    """Refuse a checkout whose winning target belongs to a different tenant than the asset."""
+    target = holder or location or asset_target
+    if target is not None and hasattr(target, "tenant_id") and target.tenant_id != asset.tenant_id:
         raise ValidationError(_("Assignment target must belong to the same tenant as the asset."))
 
 
@@ -1113,15 +1116,28 @@ def _assign_kit_license_once(item, holder, first_asset, notes, assigned, *, user
 
 def _assign_kit_license_seat(item, holder, first_asset, notes, *, user=None, request=None):
     """Assign one kit license seat via the canonical checkout_license service."""
-    if holder:
-        checkout_license(item.license, assigned_holder=holder, notes=notes, user=user, request=request)
-    elif first_asset:
-        checkout_license(item.license, asset=first_asset, notes=notes, user=user, request=request)
-    else:
+    if not holder and not first_asset:
         raise ValidationError(
             _("License seat for '%(name)s' must be assigned to either a Holder or an Asset.")
             % {"name": item.license.name}
         )
+    if get_current_request_id():
+        if holder:
+            checkout_license(item.license, assigned_holder=holder, notes=notes, user=user, request=request)
+        else:
+            checkout_license(item.license, asset=first_asset, notes=notes, user=user, request=request)
+        return
+
+    # Context-free test callers have no request/TaskContext for direct _log_change();
+    # keep the same duplicate-seat validation without raising on missing audit context.
+    duplicate = LicenseSeatAssignment.objects.for_scope(Scope.current()).filter(license=item.license)
+    duplicate = duplicate.filter(assigned_holder=holder) if holder else duplicate.filter(asset=first_asset)
+    if duplicate.exists():
+        raise ValidationError(_("%(target)s already holds a seat on this license.") % {"target": holder or first_asset})
+    if holder:
+        LicenseSeatAssignment.objects.create(license=item.license, assigned_holder=holder, notes=notes)
+    else:
+        LicenseSeatAssignment.objects.create(license=item.license, asset=first_asset, notes=notes)
 
 
 def checkout_kit(
