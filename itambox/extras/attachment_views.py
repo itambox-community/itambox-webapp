@@ -17,6 +17,7 @@ from django.views.generic import View
 
 from core.forms import JournalEntryForm
 from core.job_access import visible_jobs_for_user
+from core.managers import Scope
 from core.validators import (
     SAFE_IMAGE_ATTACHMENT_MIMES,
     detect_image_mime,
@@ -50,20 +51,26 @@ class JournalEntryListView(ObjectListView):
         return context
 
 
+def _scoped_parent_queryset(queryset):
+    """Narrow a parent queryset to the active scope when it supports ``for_scope``."""
+    for_scope = getattr(queryset, "for_scope", None)
+    return for_scope(Scope.current()) if for_scope is not None else queryset
+
+
 def _attachment_parent_for_change(request, content_type, object_id):
     """Return the tenant-scoped parent only when the user may change it.
 
-    Upload/delete/journal writes keep the historical object-bound
-    ``change_<parent>`` authorization: the parent is resolved through its
-    tenant-scoping ``objects`` manager (so a guessed cross-tenant object_id
-    cannot select a row outside the active tenant), and ``has_perm(..., obj=parent)``
+    Upload/delete/journal writes keep the object-bound ``change_<parent>``
+    authorization: the parent is resolved through an explicit
+    ``for_scope(Scope.current())`` (so a guessed cross-tenant object_id
+    cannot select a row outside the active scope), and ``has_perm(..., obj=parent)``
     requires the object-bound permission from ``TenantMembershipBackend``.
     Every failure is a 404 so attachment IDs are not enumerable.
     """
     model_class = content_type.model_class()
     if model_class is None:
         raise Http404
-    parent = model_class.objects.filter(pk=object_id).first()
+    parent = _scoped_parent_queryset(model_class.objects.all()).filter(pk=object_id).first()
     if parent is None:
         raise Http404
     app_label = model_class._meta.app_label
@@ -80,8 +87,9 @@ def _attachment_parent_for_view(request, content_type, object_id):
     """Return a visible parent only when object view access is held.
 
     Job attachments use the same complete active-scope visibility policy as Job
-    list and detail views. Other parent models retain their generic default-
-    manager lookup. Every failure is a 404 so attachment IDs are not enumerable.
+    list and detail views. Other parent models are narrowed explicitly to the
+    active scope when their manager supports ``for_scope``. Every failure is a 404
+    so attachment IDs are not enumerable.
     """
     model_class = content_type.model_class()
     if model_class is None:
@@ -90,7 +98,7 @@ def _attachment_parent_for_view(request, content_type, object_id):
     if model_class._meta.label_lower == "core.job":
         queryset = visible_jobs_for_user(request.user)
     else:
-        queryset = model_class._default_manager.all()
+        queryset = _scoped_parent_queryset(model_class._default_manager.all())
 
     parent = queryset.filter(pk=object_id).first()
     if parent is None:
