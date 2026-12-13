@@ -5,7 +5,6 @@ import secrets
 import uuid
 from typing import Callable, cast
 
-from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.postgres.fields import ArrayField
@@ -286,11 +285,7 @@ class Token(ChangeLoggingMixin, models.Model):
         if not getattr(self, "tenant_id", None):
             tenant = get_current_tenant()
             if not tenant:
-                Tenant = apps.get_model("organization", "Tenant")
-
-                tenant = Tenant._base_manager.first()
-                if not tenant:
-                    tenant = Tenant._base_manager.create(name="Default Tenant", slug="default-tenant")
+                raise ValidationError({"tenant": _("A token requires an explicit or active tenant.")})
             self.tenant = tenant
         super().save(*args, **kwargs)
 

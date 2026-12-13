@@ -2,7 +2,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
-from django.core.exceptions import FieldDoesNotExist, PermissionDenied
+from django.core.exceptions import FieldDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.http import HttpResponseRedirect
@@ -91,6 +91,122 @@ class ObjectBulkEditView(
             return form_class(data, model=model)
         return form_class(data)
 
+    @staticmethod
+    def _apply_bulk_edit(rows, model, form, selected_fields, raw_selected_fields):
+        """Apply the validated bulk-edit form to locked ``rows``; every tag change is audited."""
+        add_tags = form.cleaned_data.get("add_tags") if "add_tags" in raw_selected_fields else None
+        remove_tags = form.cleaned_data.get("remove_tags") if "remove_tags" in raw_selected_fields else None
+        for obj in rows:
+            if hasattr(obj, "snapshot") and callable(obj.snapshot):
+                obj.snapshot()
+
+            for field_name in selected_fields:
+                if field_name in form.cleaned_data:
+                    val = form.cleaned_data[field_name]
+                    field = model._meta.get_field(field_name)
+                    if field.is_relation and val == "":
+                        val = None
+                    setattr(obj, field.attname, val)
+
+            obj.full_clean()
+            obj.save()
+
+            if hasattr(obj, "tags") and (add_tags or remove_tags):
+                current = set(obj.tags.values_list("pk", flat=True))
+                target = (current | {tag.pk for tag in add_tags or ()}) - {tag.pk for tag in remove_tags or ()}
+                if hasattr(obj, "log_m2m_change"):
+                    obj.log_m2m_change("tags", sorted(target))
+                else:
+                    obj.tags.set(sorted(target))
+        return len(rows)
+
+    @staticmethod
+    def _build_bulk_edit_context(request, form, model, queryset, pks, return_url, selected_fields):
+        return {
+            "form": form,
+            "model": model,
+            "model_name": f"{model._meta.app_label}.{model._meta.model_name}",
+            "objects": queryset,
+            "object_pks": pks,
+            "show_object_tenant": getattr(request, "active_tenant", None) is None,
+            "return_url": return_url,
+            "selected_fields": selected_fields,
+            "verbose_name": model._meta.verbose_name,
+            "verbose_name_plural": model._meta.verbose_name_plural,
+            "title": _("Bulk Edit %(objects)s") % {"objects": str(model._meta.verbose_name_plural).title()},
+            "breadcrumbs": [
+                (reverse("dashboard"), _("Dashboard")),
+                (return_url, str(model._meta.verbose_name_plural).title()),
+                (None, _("Bulk Edit (%(count)s)") % {"count": len(pks)}),
+            ],
+        }
+
+    @staticmethod
+    def _has_bulk_edit_changes(form, selected_fields, raw_selected_fields):
+        return bool(
+            selected_fields
+            or ("add_tags" in raw_selected_fields and form.cleaned_data.get("add_tags"))
+            or ("remove_tags" in raw_selected_fields and form.cleaned_data.get("remove_tags"))
+        )
+
+    @staticmethod
+    def _validate_target_tenant_perm(request, form, model, selected_fields):
+        if "tenant" not in selected_fields or "tenant" not in form.cleaned_data:
+            return True
+        selected_tenant = form.cleaned_data["tenant"]
+        if not selected_tenant:
+            return True
+        perm_codename = f"{model._meta.app_label}.change_{model._meta.model_name}"
+        if request.user.has_perm(perm_codename, obj=selected_tenant):
+            return True
+        msg = _("You do not have permission to assign objects to tenant '%(tenant)s'.") % {"tenant": selected_tenant}
+        messages.error(request, msg)
+        form.add_error("tenant", msg)
+        return False
+
+    @staticmethod
+    def _report_bulk_edit_form_errors(request, form, selected_fields):
+        if not (selected_fields or form.cleaned_data.get("add_tags") or form.cleaned_data.get("remove_tags")):
+            messages.warning(request, _("No fields or tags were selected for editing."))
+            return
+        for field_name, errors in form.errors.items():
+            field_label = form[field_name].label if field_name in form else field_name
+            messages.error(
+                request,
+                _("Error in field '%(field)s': %(errors)s") % {"field": field_label, "errors": ", ".join(errors)},
+            )
+
+    def _handle_bulk_edit_apply(self, request, model, queryset, pks, return_url, selected_fields, raw_selected_fields):
+        form = self._get_bulk_edit_form(request.POST, model)
+        if not (form.is_valid() and self._has_bulk_edit_changes(form, selected_fields, raw_selected_fields)):
+            self._report_bulk_edit_form_errors(request, form, selected_fields)
+            return None, self._get_bulk_edit_form(request.POST, model)
+
+        if not self._validate_target_tenant_perm(request, form, model, selected_fields):
+            context = self._build_bulk_edit_context(request, form, model, queryset, pks, return_url, selected_fields)
+            return self.render_to_response(context), form
+
+        try:
+            with transaction.atomic():
+                # permitted_pks were already scoped and per-row authorized above; lock on a
+                # distinct-free queryset because PostgreSQL rejects FOR UPDATE with DISTINCT.
+                permitted_pks = [row.pk for row in queryset]
+                locked_rows = list(model._default_manager.filter(pk__in=permitted_pks).select_for_update())
+                updated_count = self._apply_bulk_edit(locked_rows, model, form, selected_fields, raw_selected_fields)
+        except ValidationError as exc:
+            messages.error(
+                request,
+                _("Bulk edit failed validation and no changes were saved: %(errors)s")
+                % {"errors": "; ".join(exc.messages)},
+            )
+            return HttpResponseRedirect(return_url), form
+
+        messages.success(
+            request,
+            _("Updated %(count)s %(objects)s.") % {"count": updated_count, "objects": model._meta.verbose_name_plural},
+        )
+        return HttpResponseRedirect(return_url), form
+
     def post(self, request, *args, **kwargs):
         pks = request.POST.getlist("pk")
         model = self._get_model()
@@ -122,117 +238,15 @@ class ObjectBulkEditView(
             return HttpResponseRedirect(return_url)
 
         if "_apply" in request.POST:
-            form = self._get_bulk_edit_form(request.POST, model)
-
-            if form.is_valid() and (
-                selected_fields
-                or ("add_tags" in raw_selected_fields and form.cleaned_data.get("add_tags"))
-                or ("remove_tags" in raw_selected_fields and form.cleaned_data.get("remove_tags"))
-            ):
-                # Validate tenant assignment permissions for bulk edits
-                if "tenant" in selected_fields and "tenant" in form.cleaned_data:
-                    selected_tenant = form.cleaned_data["tenant"]
-                    if selected_tenant:
-                        app_label = model._meta.app_label
-                        model_name = model._meta.model_name
-                        perm_codename = f"{app_label}.change_{model_name}"
-                        if not request.user.has_perm(perm_codename, obj=selected_tenant):
-                            messages.error(
-                                request,
-                                _("You do not have permission to assign objects to tenant '%(tenant)s'.")
-                                % {"tenant": selected_tenant},
-                            )
-                            form.add_error(
-                                "tenant",
-                                _("You do not have permission to assign objects to tenant '%(tenant)s'.")
-                                % {"tenant": selected_tenant},
-                            )
-                            context = {
-                                "form": form,
-                                "model": model,
-                                "model_name": f"{model._meta.app_label}.{model._meta.model_name}",
-                                "objects": queryset,
-                                "object_pks": pks,
-                                "show_object_tenant": getattr(request, "active_tenant", None) is None,
-                                "return_url": return_url,
-                                "selected_fields": selected_fields,
-                                "verbose_name": model._meta.verbose_name,
-                                "verbose_name_plural": model._meta.verbose_name_plural,
-                                "title": _("Bulk Edit %(objects)s")
-                                % {"objects": str(model._meta.verbose_name_plural).title()},
-                                "breadcrumbs": [
-                                    (reverse("dashboard"), _("Dashboard")),
-                                    (return_url, str(model._meta.verbose_name_plural).title()),
-                                    (None, _("Bulk Edit (%(count)s)") % {"count": len(pks)}),
-                                ],
-                            }
-                            return self.render_to_response(context)
-
-                updated_count = 0
-
-                with transaction.atomic():
-                    for obj in queryset:
-                        if hasattr(obj, "snapshot") and callable(obj.snapshot):
-                            obj.snapshot()
-
-                        for field_name in selected_fields:
-                            if field_name in form.cleaned_data:
-                                val = form.cleaned_data[field_name]
-                                field = model._meta.get_field(field_name)
-                                if field.is_relation and val == "":
-                                    val = None
-                                setattr(obj, field.attname, val)
-
-                        obj.full_clean()
-                        obj.save()
-
-                        if hasattr(obj, "tags"):
-                            if "add_tags" in raw_selected_fields and form.cleaned_data.get("add_tags"):
-                                obj.tags.add(*form.cleaned_data["add_tags"])
-                            if "remove_tags" in raw_selected_fields and form.cleaned_data.get("remove_tags"):
-                                obj.tags.remove(*form.cleaned_data["remove_tags"])
-
-                        updated_count += 1
-
-                messages.success(
-                    request,
-                    _("Updated %(count)s %(objects)s.")
-                    % {"count": updated_count, "objects": model._meta.verbose_name_plural},
-                )
-                return HttpResponseRedirect(return_url)
-            else:
-                if not (selected_fields or form.cleaned_data.get("add_tags") or form.cleaned_data.get("remove_tags")):
-                    messages.warning(request, _("No fields or tags were selected for editing."))
-                else:
-                    for field_name, errors in form.errors.items():
-                        field_label = form[field_name].label if field_name in form else field_name
-                        messages.error(
-                            request,
-                            _("Error in field '%(field)s': %(errors)s")
-                            % {"field": field_label, "errors": ", ".join(errors)},
-                        )
-                form = self._get_bulk_edit_form(request.POST if "_apply" in request.POST else None, model)
+            response, form = self._handle_bulk_edit_apply(
+                request, model, queryset, pks, return_url, selected_fields, raw_selected_fields
+            )
+            if response is not None:
+                return response
         else:
             form = self._get_bulk_edit_form(model=model)
 
-        context = {
-            "form": form,
-            "model": model,
-            "model_name": f"{model._meta.app_label}.{model._meta.model_name}",
-            "objects": queryset,
-            "object_pks": pks,
-            "show_object_tenant": getattr(request, "active_tenant", None) is None,
-            "return_url": return_url,
-            "selected_fields": selected_fields,
-            "verbose_name": model._meta.verbose_name,
-            "verbose_name_plural": model._meta.verbose_name_plural,
-            "title": _("Bulk Edit %(objects)s") % {"objects": str(model._meta.verbose_name_plural).title()},
-            "breadcrumbs": [
-                (reverse("dashboard"), _("Dashboard")),
-                (return_url, str(model._meta.verbose_name_plural).title()),
-                (None, _("Bulk Edit (%(count)s)") % {"count": len(pks)}),
-            ],
-        }
+        context = self._build_bulk_edit_context(request, form, model, queryset, pks, return_url, selected_fields)
         return self.render_to_response(context)
 
 

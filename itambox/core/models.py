@@ -479,11 +479,20 @@ class ChangeLoggingMixin:
         )
         return True
 
+    def _reset_changelog_state(self):
+        """Clear per-operation audit state so it cannot leak into the next write on this instance."""
+        self._changelog_action = None
+        self._changelog_message = ""
+        self._prechange_snapshot = None
+
     def save(self, *args, **kwargs):
         # The audited write, its change log and the outbox event row commit or roll back
         # together, also for autocommit callers (plain form saves, management commands).
-        with self._audited_write_transaction():
-            self._save_logged(*args, **kwargs)
+        try:
+            with self._audited_write_transaction():
+                self._save_logged(*args, **kwargs)
+        finally:
+            self._reset_changelog_state()
 
     def _audited_write_transaction(self):
         """Open a transaction only when the caller has none.
@@ -534,8 +543,12 @@ class ChangeLoggingMixin:
         )
 
     def delete(self, *args, **kwargs):
-        with self._audited_write_transaction():
-            return self._delete_logged(*args, **kwargs)
+        try:
+            with self._audited_write_transaction():
+                return self._delete_logged(*args, **kwargs)
+        finally:
+            self._reset_changelog_state()
+            self._force_hard_delete = False
 
     def _delete_logged(self, *args, **kwargs):
         # Resolve force_hard_delete from EITHER the kwarg (a direct

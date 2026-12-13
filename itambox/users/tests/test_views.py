@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from core.managers import set_current_tenant
 from core.tests.mixins import TenantTestMixin, grant
 from organization.models import Role, Tenant
 from users.forms import UserPreferencesForm
@@ -16,6 +17,14 @@ User = get_user_model()
 class UserViewTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="testuser", password="testpass", is_staff=True, is_superuser=True)
+        self.token_tenant = Tenant.objects.create(name="Token View Tenant", slug="token-view-tenant")
+        set_current_tenant(self.token_tenant)
+        self.addCleanup(set_current_tenant, None)
+
+    def _activate_token_tenant(self):
+        session = self.client.session
+        session["active_tenant_id"] = self.token_tenant.pk
+        session.save()
 
     def test_profile_view_requires_login(self):
         url = reverse("users:user_profile")
@@ -162,6 +171,7 @@ class UserViewTests(TestCase):
         from datetime import date
 
         self.client.force_login(self.user)
+        self._activate_token_tenant()
         url = reverse("users:user_api_tokens")
 
         data = {
