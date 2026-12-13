@@ -274,7 +274,8 @@
     "scripts/tests/test_select_e2e_scopes.py",
     "scripts/tests/test_specification_vocabulary_contract.py",
     "scripts/tests/test_third_party_notices.py",
-    "scripts/tests/test_typing_policy.py"
+    "scripts/tests/test_typing_policy.py",
+    "itambox/assets/tests/test_assets_scoping_locking.py"
   ],
   "baseline_tests": [
     "itambox/assets/api/tests/test_specification_api_adapters.py",
@@ -1087,7 +1088,8 @@
     "scripts/tests/test_select_e2e_scopes.py",
     "scripts/tests/test_specification_vocabulary_contract.py",
     "scripts/tests/test_third_party_notices.py",
-    "scripts/tests/test_typing_policy.py"
+    "scripts/tests/test_typing_policy.py",
+    "itambox/assets/tests/test_assets_scoping_locking.py"
   ],
   "supporting_files": [
     "itambox/assets/tests/data/graphql_schema_text.graphql",

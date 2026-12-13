@@ -188,7 +188,7 @@ class AssetDisposeActionView(ObjectEditView):
 
     def get_object(self, queryset=None):
         # The asset pk comes from the URL; the disposal may or may not exist yet.
-        asset = get_object_or_404(Asset, pk=self.kwargs["pk"])
+        asset = get_object_or_404(Asset.objects.for_scope(Scope.current()), pk=self.kwargs["pk"])
         return asset.active_disposal
 
     def get_form(self, form_class=None):

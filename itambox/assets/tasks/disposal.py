@@ -18,6 +18,7 @@ from django.utils.translation import ngettext
 
 from assets import services
 from assets.models import Asset, AssetDisposal
+from core.managers import Scope
 from core.models import Job, Notification
 from core.tasks.context import TaskContext
 from core.tasks.utils import TaskResult, TaskStatus, classify_task_error, reverse_job_detail
@@ -57,7 +58,7 @@ def _dispose_item(
 ) -> str:
     """Dispose one asset; returns "success", "skipped", or "failed"."""
     try:
-        asset = Asset.objects.get(pk=pk)
+        asset = Asset.objects.for_scope(Scope.current()).get(pk=pk)
 
         # An ACTIVE record is what makes an asset disposed; an archived asset
         # without a record is not (its stamp is the archival freeze) and stays eligible.
