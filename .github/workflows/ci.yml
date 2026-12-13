@@ -400,8 +400,10 @@ jobs:
           if command -v apt-get >/dev/null; then
             if [ "$(id -u)" -eq 0 ]; then
               APT=(apt-get)
+              EDIT=(sed)
             else
               APT=(sudo apt-get)
+              EDIT=(sudo sed)
             fi
             apt_options=(
               -o Acquire::Retries=3
@@ -413,8 +415,24 @@ jobs:
             }
             if ! update_packages; then
               echo "Azure Ubuntu mirror failed; retrying against archive.ubuntu.com." >&2
+              mirror_replaced=false
+              for source in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+                if [ -f "$source" ] && grep -Fq 'azure.archive.ubuntu.com/ubuntu' "$source"; then
+                  "${EDIT[@]}" -i \
+                    -e 's|http://azure.archive.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' \
+                    -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+                    "$source"
+                  mirror_replaced=true
+                fi
+              done
+              if [ "$mirror_replaced" != true ]; then
+                echo "APT update failed and no Azure Ubuntu mirror was configured." >&2
+                exit 1
+              fi
+              update_packages
             fi
-            "${APT[@]}" "${apt_options[@]}" install -y libldap2-dev libsasl2-dev
+            timeout --kill-after=10s 300s "${APT[@]}" "${apt_options[@]}" install -y --no-install-recommends \
+              libldap2-dev libsasl2-dev
           fi
 
       - name: Install dependencies
@@ -858,8 +876,10 @@ jobs:
           if command -v apt-get >/dev/null; then
             if [ "$(id -u)" -eq 0 ]; then
               APT=(apt-get)
+              EDIT=(sed)
             else
               APT=(sudo apt-get)
+              EDIT=(sudo sed)
             fi
             apt_options=(
               -o Acquire::Retries=3
@@ -871,8 +891,24 @@ jobs:
             }
             if ! update_packages; then
               echo "Azure Ubuntu mirror failed; retrying against archive.ubuntu.com." >&2
+              mirror_replaced=false
+              for source in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+                if [ -f "$source" ] && grep -Fq 'azure.archive.ubuntu.com/ubuntu' "$source"; then
+                  "${EDIT[@]}" -i \
+                    -e 's|http://azure.archive.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' \
+                    -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+                    "$source"
+                  mirror_replaced=true
+                fi
+              done
+              if [ "$mirror_replaced" != true ]; then
+                echo "APT update failed and no Azure Ubuntu mirror was configured." >&2
+                exit 1
+              fi
+              update_packages
             fi
-            "${APT[@]}" "${apt_options[@]}" install -y libldap2-dev libsasl2-dev
+            timeout --kill-after=10s 300s "${APT[@]}" "${apt_options[@]}" install -y --no-install-recommends \
+              libldap2-dev libsasl2-dev
           fi
 
       - name: Install dependencies

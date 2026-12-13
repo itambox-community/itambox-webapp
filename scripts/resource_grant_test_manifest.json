@@ -275,6 +275,10 @@
     "scripts/tests/test_specification_vocabulary_contract.py",
     "scripts/tests/test_third_party_notices.py",
     "scripts/tests/test_typing_policy.py",
+    "itambox/compliance/tests/test_scoping_explicit_1_0_6.py",
+    "itambox/extras/tests/test_scoping_explicit_1_0_6.py",
+    "itambox/inventory/tests/test_bulk_checkout_scope.py",
+    "itambox/organization/tests/test_tenant_views_explicit_scope.py",
     "itambox/itambox/tests/test_substrate_scoping_hardening.py"
   ],
   "baseline_tests": [
@@ -1089,6 +1093,10 @@
     "scripts/tests/test_specification_vocabulary_contract.py",
     "scripts/tests/test_third_party_notices.py",
     "scripts/tests/test_typing_policy.py",
+    "itambox/compliance/tests/test_scoping_explicit_1_0_6.py",
+    "itambox/extras/tests/test_scoping_explicit_1_0_6.py",
+    "itambox/inventory/tests/test_bulk_checkout_scope.py",
+    "itambox/organization/tests/test_tenant_views_explicit_scope.py",
     "itambox/itambox/tests/test_substrate_scoping_hardening.py"
   ],
   "supporting_files": [
