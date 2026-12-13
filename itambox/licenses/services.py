@@ -16,6 +16,7 @@ def checkout_license(
     notes: str = "",
     user=None,
     request=None,
+    installed_software=None,
     **kwargs,
 ) -> LicenseSeatAssignment:
     if not asset and not assigned_holder:
@@ -29,6 +30,13 @@ def checkout_license(
 
         if lic.available_seats < 1:
             raise ValidationError(_("No available seats left for this software license."))
+
+        target = asset or assigned_holder
+        if target.tenant_id != lic.tenant_id:
+            raise ValidationError(_("The seat target must belong to the same tenant as the license."))
+        if installed_software is not None:
+            if asset is None or installed_software.asset_id != asset.pk:
+                raise ValidationError(_("The linked install must be on the same asset as this seat assignment."))
 
         # Reject a second active seat for the same target. The DB enforces this with
         # a partial UniqueConstraint, but checking here turns a duplicate request into
@@ -46,7 +54,11 @@ def checkout_license(
             )
 
         assignment = LicenseSeatAssignment.objects.create(
-            license=lic, asset=asset, assigned_holder=assigned_holder, notes=notes
+            license=lic,
+            asset=asset,
+            assigned_holder=assigned_holder,
+            installed_software=installed_software,
+            notes=notes,
         )
 
         # Record a changelog entry for the seat checkout. Nothing on the license row
