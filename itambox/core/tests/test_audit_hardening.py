@@ -330,11 +330,11 @@ class BulkEditAndTokenViewBranchTests(TestCase):
         self.assertEqual(resp2.status_code, 302)
 
     def test_user_api_tokens_view_handles_validation_error_without_tenant(self):
-        from users.views import UserAPITokensView
+        from users.views import UserApiTokensView
 
         set_current_tenant(None)
         req = self._request_with_messages(self.user, data={"description": "no-tenant", "write_enabled": "on"})
-        resp = UserAPITokensView().post(req)
+        resp = UserApiTokensView().post(req)
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(resp.url, reverse("users:user_api_tokens"))
         self.assertFalse(Token.objects.filter(user=self.user, description="no-tenant").exists())
