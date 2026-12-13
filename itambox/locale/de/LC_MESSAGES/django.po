@@ -17195,3 +17195,9 @@ msgstr "Importvorschauen"
 
 msgid "Rows"
 msgstr "Zeilen"
+
+msgid "Check-in location must belong to the same tenant as the asset."
+msgstr "Der Rückgabestandort muss zum selben Mandanten wie das Asset gehören."
+
+msgid "The selected software license is no longer available."
+msgstr "Die ausgewählte Softwarelizenz ist nicht mehr verfügbar."
