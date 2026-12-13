@@ -389,9 +389,26 @@ class NoteWidget(DashboardWidget):
             # then let markdown add formatting on top of the escaped text.
             # (Tradeoff: the blockquote '>' prefix is escaped away — acceptable
             # in exchange for XSS safety without a sanitizer dependency.)
+            #
+            # The extension list is spelled out instead of using the "extra"
+            # bundle: "extra" pulls in attr_list, which turns `{: onmouseover=… }`
+            # into a real attribute on the preceding element. Escaping the text
+            # is not enough there, because attr_list reads the braces after
+            # unescaping. Keep the remaining "extra" members explicitly so the
+            # formatting surface does not change; a dashboard is per-user today,
+            # but shared dashboards would make that stored XSS.
             rendered = md.markdown(
                 escape(raw),
-                extensions=["extra", "sane_lists", "nl2br"],
+                extensions=[
+                    "abbr",
+                    "def_list",
+                    "fenced_code",
+                    "footnotes",
+                    "md_in_html",
+                    "tables",
+                    "sane_lists",
+                    "nl2br",
+                ],
             )
 
             # escape() does not touch markdown link syntax, so [x](javascript:…)/[y](data:…)
