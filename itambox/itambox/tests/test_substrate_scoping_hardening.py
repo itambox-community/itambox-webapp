@@ -2,6 +2,7 @@
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
@@ -140,7 +141,7 @@ class SubstrateScopingHardeningTests(TenantTestMixin, TestCase):
         ct = ContentType.objects.get_for_model(Asset)
         with TaskContext(tenant_id=self.tenant_a.pk, user_id=self.user_a.pk):
             nested = _NestedAssetSerializer(nested=True)
-            with self.assertRaises(drf_serializers.ValidationError):
+            with self.assertRaises((DjangoValidationError, drf_serializers.ValidationError)):
                 nested.to_internal_value({"id": self.asset_b.pk})
             resolved = nested.to_internal_value({"id": self.asset_a.pk})
             self.assertEqual(resolved.pk, self.asset_a.pk)

@@ -43,17 +43,26 @@ def _resolve_recycle_bin_model(content_type_id):
     return content_type, model
 
 
-def _scoped_deleted_queryset(model):
+def _scoped_deleted_queryset(model, *, pks=None):
     # unscoped: restore and purge target soft-deleted rows; active tenant scope is applied explicitly below
     manager = getattr(model, "all_objects", model._base_manager)
-    qs = manager.all()
+    filters = {}
+    if pks is not None:
+        filters["pk__in"] = pks
+    get_field = getattr(getattr(model, "_meta", None), "get_field", None)
+    if callable(get_field):
+        try:
+            get_field("deleted_at")
+        except FieldDoesNotExist:
+            pass
+        else:
+            filters["deleted_at__isnull"] = False
+    elif pks is not None:
+        filters["deleted_at__isnull"] = False
+    qs = manager.filter(**filters) if filters else (manager.all() if hasattr(manager, "all") else manager)
     if hasattr(qs, "for_scope"):
         qs = qs.for_scope(Scope.current())
-    try:
-        model._meta.get_field("deleted_at")
-    except FieldDoesNotExist:
-        return qs
-    return qs.filter(deleted_at__isnull=False)
+    return qs
 
 
 class HtmxActionMixin:
@@ -231,7 +240,7 @@ class ObjectBulkRestoreView(HtmxActionMixin, LoginRequiredMixin, PermissionRequi
             messages.warning(request, _("No items selected."))
             return HttpResponseRedirect(safe_return_url(request, request.META.get("HTTP_REFERER"), "/"))
 
-        queryset = _scoped_deleted_queryset(self.model).filter(pk__in=pks)
+        queryset = _scoped_deleted_queryset(self.model, pks=pks)
 
         # Per-row change-perm enforcement (see filter_permitted_rows): the
         # dispatch gate alone is too coarse inside a multi-tenant group scope.
@@ -291,7 +300,7 @@ class ObjectBulkPurgeView(HtmxActionMixin, LoginRequiredMixin, PermissionRequire
             messages.warning(request, _("No items selected."))
             return HttpResponseRedirect(safe_return_url(request, request.META.get("HTTP_REFERER"), "/"))
 
-        queryset = _scoped_deleted_queryset(self.model).filter(pk__in=pks)
+        queryset = _scoped_deleted_queryset(self.model, pks=pks)
 
         # Per-row delete-perm enforcement (see filter_permitted_rows): the
         # dispatch gate alone is too coarse inside a multi-tenant group scope.
