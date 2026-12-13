@@ -13,3 +13,6 @@ itambox/static/dist
 itambox/static/docs
 itambox/tests/e2e/test-results
 itambox/tests/e2e/playwright-report
+itambox/tests
+itambox/conftest.py
+**/*.tsbuildinfo
