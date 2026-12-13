@@ -62,7 +62,7 @@ class BulkUpdateModelMixin:
 
         # Key by the validated (normalized) id so "1" and 1 address the same row.
         update_data = {}
-        for validated, raw in zip(serializer.validated_data, request.data):
+        for validated, raw in zip(serializer.validated_data, request.data, strict=True):
             update_data[validated["id"]] = {k: v for k, v in raw.items() if k != "id"}
 
         object_pks = self.perform_bulk_update(qs, update_data, partial=partial)

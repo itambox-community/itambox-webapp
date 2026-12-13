@@ -460,14 +460,6 @@
       "count": 1
     },
     {
-      "path": "itambox/itambox/views/generic/bulk.py",
-      "code": "C901",
-      "message": "'ObjectBulkEditView.post' is too complex (19)",
-      "source": "    def post(self, request, *args, **kwargs):",
-      "context": "Module:body/ClassDef:ObjectBulkEditView:body/FunctionDef:post:self",
-      "count": 1
-    },
-    {
       "path": "itambox/organization/access.py",
       "code": "C901",
       "message": "'tenant_access_report' is too complex (15)",
