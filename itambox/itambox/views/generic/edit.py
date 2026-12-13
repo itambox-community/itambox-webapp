@@ -8,6 +8,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import NoReverseMatch, reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext as _
 from django.views.generic import UpdateView
 
@@ -28,23 +29,21 @@ logger = logging.getLogger(__name__)
 
 
 class ObjectEditView(
-    TenantScopingViewMixin, PermissionRequiredMixin, LoginRequiredMixin, BaseHTMXView, CachedObjectMixin, UpdateView
+    TenantScopingViewMixin, LoginRequiredMixin, PermissionRequiredMixin, BaseHTMXView, CachedObjectMixin, UpdateView
 ):
     model_form = None
     template_name = "generic/object_edit.html"
 
     def has_permission(self):
+        if not self.request.user.is_authenticated:
+            return False
         if not user_can_mutate_model(self.request.user, self._get_model()):
             return False
-        if self.kwargs.get("pk") or self.kwargs.get("slug"):
-            try:
-                obj = self.get_object()
-            except Http404:
-                raise
-            if is_managed_definition(obj) or not user_may_mutate_row(self.request.user, obj):
-                return False
+        obj = PermissionResolver.object_under_check(self)
+        if obj is not None and (is_managed_definition(obj) or not user_may_mutate_row(self.request.user, obj)):
+            return False
         perms = self.get_permission_required()
-        return self.request.user.has_perms(perms, obj=PermissionResolver.object_under_check(self))
+        return self.request.user.has_perms(perms, obj=obj)
 
     def get_permission_required(self):
         model = self._get_model()
@@ -170,7 +169,7 @@ class ObjectEditView(
             self.object = form.save()
         msg_verb = _("Created") if is_creating else _("Modified")
         msg_link = (
-            "<a href='{}'>{}</a>".format(self.object.get_absolute_url(), self.object)
+            format_html("<a href='{}'>{}</a>", self.object.get_absolute_url(), self.object)
             if hasattr(self.object, "get_absolute_url")
             else str(self.object)
         )

@@ -151,9 +151,12 @@ class RelatedObjectProvider:
                 count = getattr(annotated, count_key, None)
             if count is None:
                 # M2M relations, un-batchable relations, or a failed batch query
-                # keep the legacy per-relation count (identical to before).
+                # still enforce the active explicit tenant scope.
                 try:
-                    count = getattr(obj, accessor_name).count()
+                    rel_qs = getattr(obj, accessor_name).all()
+                    if hasattr(rel_qs, "for_scope"):
+                        rel_qs = rel_qs.for_scope(Scope.current())
+                    count = rel_qs.count()
                 # broad except: render-degrade: one uncountable relation drops out of the sidebar, not the detail page
                 except Exception:
                     continue

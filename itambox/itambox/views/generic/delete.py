@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.db import models
 from django.db.models import ProtectedError
-from django.http import Http404, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
@@ -12,6 +12,7 @@ from django.views.generic import DeleteView
 
 from core.archive_handlers import AggregateArchiveBlocked, archive_object
 from core.forms import ConfirmationForm
+from core.managers import Scope
 from itambox.utils import get_help_url, get_model_viewname
 from itambox.views.generic.authorization import PermissionResolver
 from itambox.views.generic.mixins import (
@@ -36,12 +37,16 @@ def summarize_blockers(pks_by_model):
 
     A PROTECT check sees every row, including archived (soft-deleted) ones and
     rows outside the operator's tenant scope, so names are resolved through the
-    model's scoped default manager: only rows the operator may see are named, and
+    model's explicit active scope: only rows the operator may see are named, and
     the remainder is reported as a count, never as a name.
     """
+    scope = Scope.current()
     lines = []
     for model, pks in pks_by_model.items():
-        visible = list(model._default_manager.filter(pk__in=pks)[: BLOCKER_NAME_LIMIT + 1])
+        qs = model._default_manager.filter(pk__in=pks)
+        if hasattr(qs, "for_scope"):
+            qs = qs.for_scope(scope)
+        visible = list(qs[: BLOCKER_NAME_LIMIT + 1])
         named = ", ".join(str(row) for row in visible[:BLOCKER_NAME_LIMIT])
         hidden = len(pks) - len(visible)
         line = _("%(count)s %(model)s") % {"count": len(pks), "model": model._meta.verbose_name_plural}
@@ -74,23 +79,21 @@ def protected_blockers(obj):
 
 
 class ObjectDeleteView(
-    TenantScopingViewMixin, PermissionRequiredMixin, LoginRequiredMixin, BaseHTMXView, CachedObjectMixin, DeleteView
+    TenantScopingViewMixin, LoginRequiredMixin, PermissionRequiredMixin, BaseHTMXView, CachedObjectMixin, DeleteView
 ):
     template_name = "generic/object_confirm_delete.html"
     form_class = ConfirmationForm
 
     def has_permission(self):
+        if not self.request.user.is_authenticated:
+            return False
         if not user_can_mutate_model(self.request.user, resolve_view_model(self)):
             return False
-        if self.kwargs.get("pk") or self.kwargs.get("slug"):
-            try:
-                obj = self.get_object()
-            except Http404:
-                raise
-            if is_managed_definition(obj) or not user_may_mutate_row(self.request.user, obj):
-                return False
+        obj = PermissionResolver.object_under_check(self)
+        if obj is not None and (is_managed_definition(obj) or not user_may_mutate_row(self.request.user, obj)):
+            return False
         perms = self.get_permission_required()
-        return self.request.user.has_perms(perms, obj=PermissionResolver.object_under_check(self))
+        return self.request.user.has_perms(perms, obj=obj)
 
     def get_permission_required(self):
         return PermissionResolver.model_permissions(resolve_view_model(self), "delete")

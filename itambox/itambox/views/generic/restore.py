@@ -3,9 +3,9 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import FieldDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
@@ -13,11 +13,13 @@ from django.views.generic import View
 
 from core import restore_authority
 from core.archive_handlers import AggregateArchiveBlocked, restore_object
+from core.managers import Scope
 from core.purge_handlers import TombstonePurgeBlocked, purge_object
 from itambox.utils import get_model_viewname
 from itambox.views.generic.htmx_responses import is_htmx_request, success_response
 from itambox.views.generic.mixins import (
     filter_permitted_rows,
+    is_managed_definition,
     user_can_mutate_model,
     user_may_mutate_row,
 )
@@ -31,6 +33,27 @@ def _recycle_bin_list_url(model):
         return reverse(get_model_viewname(model, "list")) + "?deleted=true"
     except NoReverseMatch:
         return "/"
+
+
+def _resolve_recycle_bin_model(content_type_id):
+    content_type = get_object_or_404(ContentType, pk=content_type_id)
+    model = content_type.model_class()
+    if model is None:
+        raise Http404("Content type model is unavailable.")
+    return content_type, model
+
+
+def _scoped_deleted_queryset(model):
+    # unscoped: restore and purge target soft-deleted rows; active tenant scope is applied explicitly below
+    manager = getattr(model, "all_objects", model._base_manager)
+    qs = manager.all()
+    if hasattr(qs, "for_scope"):
+        qs = qs.for_scope(Scope.current())
+    try:
+        model._meta.get_field("deleted_at")
+    except FieldDoesNotExist:
+        return qs
+    return qs.filter(deleted_at__isnull=False)
 
 
 class HtmxActionMixin:
@@ -51,24 +74,23 @@ class HtmxActionMixin:
         return HttpResponseRedirect(safe_return_url(request, request.META.get("HTTP_REFERER"), list_url))
 
 
-class ObjectRestoreView(HtmxActionMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
+class ObjectRestoreView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        self.content_type = get_object_or_404(ContentType, pk=self.kwargs["content_type_id"])
-        self.model = self.content_type.model_class()
+        if not self.request.user.is_authenticated:
+            return False
+        self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
-
-        # unscoped: restore and purge target soft-deleted rows; tenant authorization is checked per object
-        manager = getattr(self.model, "all_objects", self.model._base_manager)
-        self.object = get_object_or_404(manager, pk=self.kwargs["object_id"])
 
         if not user_can_mutate_model(self.request.user, self.model):
             return False
 
-        if not user_may_mutate_row(self.request.user, self.object):
+        if not self.request.user.is_superuser and not self.request.user.has_perm("core.change_recyclebin"):
             return False
 
-        if not self.request.user.is_superuser and not self.request.user.has_perm("core.change_recyclebin"):
+        self.object = get_object_or_404(_scoped_deleted_queryset(self.model), pk=self.kwargs["object_id"])
+
+        if is_managed_definition(self.object) or not user_may_mutate_row(self.request.user, self.object):
             return False
 
         return self.request.user.has_perm(f"{app_label}.change_{model_name}", self.object)
@@ -104,24 +126,23 @@ class ObjectRestoreView(HtmxActionMixin, PermissionRequiredMixin, LoginRequiredM
         return self._htmx_or_redirect(request, success_msg, _recycle_bin_list_url(self.model))
 
 
-class ObjectPurgeView(HtmxActionMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
+class ObjectPurgeView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        self.content_type = get_object_or_404(ContentType, pk=self.kwargs["content_type_id"])
-        self.model = self.content_type.model_class()
+        if not self.request.user.is_authenticated:
+            return False
+        self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
-
-        # unscoped: restore and purge target soft-deleted rows; tenant authorization is checked per object
-        manager = getattr(self.model, "all_objects", self.model._base_manager)
-        self.object = get_object_or_404(manager, pk=self.kwargs["object_id"])
 
         if not user_can_mutate_model(self.request.user, self.model):
             return False
 
-        if not user_may_mutate_row(self.request.user, self.object):
+        if not self.request.user.is_superuser and not self.request.user.has_perm("core.delete_recyclebin"):
             return False
 
-        if not self.request.user.is_superuser and not self.request.user.has_perm("core.delete_recyclebin"):
+        self.object = get_object_or_404(_scoped_deleted_queryset(self.model), pk=self.kwargs["object_id"])
+
+        if is_managed_definition(self.object) or not user_may_mutate_row(self.request.user, self.object):
             return False
 
         return self.request.user.has_perm(f"{app_label}.delete_{model_name}", self.object)
@@ -144,10 +165,11 @@ class ObjectPurgeView(HtmxActionMixin, PermissionRequiredMixin, LoginRequiredMix
         return self._htmx_or_redirect(request, success_msg, _recycle_bin_list_url(self.model))
 
 
-class ObjectBulkRestoreView(HtmxActionMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
+class ObjectBulkRestoreView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        self.content_type = get_object_or_404(ContentType, pk=self.kwargs["content_type_id"])
-        self.model = self.content_type.model_class()
+        if not self.request.user.is_authenticated:
+            return False
+        self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
 
@@ -209,13 +231,12 @@ class ObjectBulkRestoreView(HtmxActionMixin, PermissionRequiredMixin, LoginRequi
             messages.warning(request, _("No items selected."))
             return HttpResponseRedirect(safe_return_url(request, request.META.get("HTTP_REFERER"), "/"))
 
-        # unscoped: restore and purge target soft-deleted rows; tenant authorization is checked per object
-        manager = getattr(self.model, "all_objects", self.model._base_manager)
-        queryset = manager.filter(pk__in=pks, deleted_at__isnull=False)
+        queryset = _scoped_deleted_queryset(self.model).filter(pk__in=pks)
 
         # Per-row change-perm enforcement (see filter_permitted_rows): the
         # dispatch gate alone is too coarse inside a multi-tenant group scope.
         rows, skipped = filter_permitted_rows(request.user, queryset, self.model, "change")
+        rows = [obj for obj in rows if not is_managed_definition(obj)]
         if skipped:
             messages.warning(
                 request,
@@ -248,10 +269,11 @@ class ObjectBulkRestoreView(HtmxActionMixin, PermissionRequiredMixin, LoginRequi
         return self._htmx_or_redirect(request, success_msg, _recycle_bin_list_url(self.model))
 
 
-class ObjectBulkPurgeView(HtmxActionMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
+class ObjectBulkPurgeView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        self.content_type = get_object_or_404(ContentType, pk=self.kwargs["content_type_id"])
-        self.model = self.content_type.model_class()
+        if not self.request.user.is_authenticated:
+            return False
+        self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
 
@@ -269,13 +291,12 @@ class ObjectBulkPurgeView(HtmxActionMixin, PermissionRequiredMixin, LoginRequire
             messages.warning(request, _("No items selected."))
             return HttpResponseRedirect(safe_return_url(request, request.META.get("HTTP_REFERER"), "/"))
 
-        # unscoped: restore and purge target soft-deleted rows; tenant authorization is checked per object
-        manager = getattr(self.model, "all_objects", self.model._base_manager)
-        queryset = manager.filter(pk__in=pks, deleted_at__isnull=False)
+        queryset = _scoped_deleted_queryset(self.model).filter(pk__in=pks)
 
         # Per-row delete-perm enforcement (see filter_permitted_rows): the
         # dispatch gate alone is too coarse inside a multi-tenant group scope.
         rows, skipped = filter_permitted_rows(request.user, queryset, self.model, "delete")
+        rows = [obj for obj in rows if not is_managed_definition(obj)]
         if skipped:
             messages.warning(
                 request,
