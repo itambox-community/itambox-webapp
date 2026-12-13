@@ -23,7 +23,9 @@ from itambox.views.generic.extensions import build_detail_provider_context
 from itambox.views.generic.mixins import (
     CachedObjectMixin,
     TenantScopingViewMixin,
+    is_managed_definition,
     user_can_mutate_model,
+    user_may_mutate_row,
 )
 from itambox.views.generic.related_objects import RelatedObjectProvider
 from itambox.views.generic.utils import resolve_view_model
@@ -134,11 +136,14 @@ class ObjectDetailView(
 
     def _build_mutation_context(self, obj, app_label, model_name):
         mutation_allowed = user_can_mutate_model(self.request.user, obj.__class__)
-        can_change = mutation_allowed and self.request.user.has_perm(
+        row_mutable = (
+            mutation_allowed and not is_managed_definition(obj) and user_may_mutate_row(self.request.user, obj)
+        )
+        can_change = row_mutable and self.request.user.has_perm(
             f"{app_label}.change_{model_name}",
             obj=obj,
         )
-        can_delete = mutation_allowed and self.request.user.has_perm(
+        can_delete = row_mutable and self.request.user.has_perm(
             f"{app_label}.delete_{model_name}",
             obj=obj,
         )

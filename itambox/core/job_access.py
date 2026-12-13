@@ -3,7 +3,12 @@
 from django.apps import apps
 from django.db.models import Q, QuerySet
 
-from core.context import get_current_tenant, get_current_tenant_group
+from core.context import (
+    get_current_all_accessible,
+    get_current_scope_conflict,
+    get_current_tenant,
+    get_current_tenant_group,
+)
 from core.models import Job
 from core.tenant_scope import accessible_tenant_ids, get_descendant_tenant_group_ids
 
@@ -21,6 +26,9 @@ def visible_jobs_for_user(user) -> QuerySet:
     if user.is_superuser:
         return Job.objects.all()
 
+    if get_current_scope_conflict(user):
+        return Job.objects.none()
+
     tenant = get_current_tenant()
     if tenant is not None:
         allowed_scope = [tenant.pk]
@@ -28,8 +36,11 @@ def visible_jobs_for_user(user) -> QuerySet:
             Q(data__scope_tenant_ids__isnull=True) | Q(data__scope_tenant_ids__contained_by=allowed_scope)
         )
 
-    tenant_ids = set(accessible_tenant_ids(user))
     group = get_current_tenant_group()
+    if group is None and not get_current_all_accessible():
+        return Job.objects.none()
+
+    tenant_ids = set(accessible_tenant_ids(user))
     if group is not None:
         Tenant = apps.get_model("organization", "Tenant")
         group_tenant_ids = Tenant._base_manager.filter(
