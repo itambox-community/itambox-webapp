@@ -61,7 +61,8 @@ class FakeTab {
 }
 
 class FakeDocument {
-  constructor(hasListContent, tabs = [], panes = {}) {
+  constructor(hasListContent, tabs = [], panes = {}, hasWrapper = true) {
+    this.hasWrapper = hasWrapper;
     this.readyState = 'loading';
     this.body = new FakeEventTarget();
     this.hasListContent = hasListContent;
@@ -82,6 +83,7 @@ class FakeDocument {
   }
 
   getElementById(id) {
+    if (id === 'page-content-wrapper') return this.hasWrapper ? {} : null;
     return id === 'object-list-dynamic-content' && this.hasListContent ? {} : null;
   }
 
@@ -100,8 +102,8 @@ class FakeDocument {
   }
 }
 
-async function loadObjectDetail({ hasListContent, tab, tabs = [], panes = {} }) {
-  const document = new FakeDocument(hasListContent, tabs, panes);
+async function loadObjectDetail({ hasListContent, tab, tabs = [], panes = {}, hasWrapper = true, noHtmx = false }) {
+  const document = new FakeDocument(hasListContent, tabs, panes, hasWrapper);
   const ajaxCalls = [];
   const triggerCalls = [];
   let reloadCount = 0;
@@ -117,7 +119,7 @@ async function loadObjectDetail({ hasListContent, tab, tabs = [], panes = {} }) 
   window.history = { replaceState() {} };
   globalThis.document = document;
   globalThis.window = window;
-  globalThis.htmx = {
+  globalThis.htmx = noHtmx ? undefined : {
     ajax(...args) {
       ajaxCalls.push(args);
     },
@@ -152,8 +154,33 @@ test('detail refresh events use the HTMX detail request when no list is mounted'
 
   document.body.dispatchEvent({ type: 'tableRefreshRequired' });
 
-  assert.deepEqual(ajaxCalls, [['GET', 'http://127.0.0.1/assets/1/', { target: 'body', swap: 'outerHTML' }]]);
+  assert.deepEqual(ajaxCalls, [['GET', 'http://127.0.0.1/assets/1/', { target: '#page-content-wrapper', swap: 'innerHTML' }]]);
   assert.equal(reloadCount(), 0);
+});
+
+test('detail refresh never swaps the body and keeps listeners across consecutive refreshes', async () => {
+  const { document, ajaxCalls } = await loadObjectDetail({ hasListContent: false });
+
+  for (const type of ['tableRefreshRequired', 'licenseUpdated', 'tableRefreshRequired']) {
+    document.body.dispatchEvent({ type });
+  }
+
+  assert.equal(ajaxCalls.length, 3);
+  for (const [, , options] of ajaxCalls) {
+    assert.equal(options.target, '#page-content-wrapper');
+    assert.equal(options.swap, 'innerHTML');
+  }
+});
+
+test('detail refresh falls back to a reload without the wrapper or htmx', async () => {
+  const noWrapper = await loadObjectDetail({ hasListContent: false, hasWrapper: false });
+  noWrapper.document.body.dispatchEvent({ type: 'licenseUpdated' });
+  assert.equal(noWrapper.ajaxCalls.length, 0);
+  assert.equal(noWrapper.reloadCount(), 1);
+
+  const noHtmx = await loadObjectDetail({ hasListContent: false, noHtmx: true });
+  noHtmx.document.body.dispatchEvent({ type: 'tableRefreshRequired' });
+  assert.equal(noHtmx.reloadCount(), 1);
 });
 
 test('malformed and unknown tab values leave the default tab active', async () => {

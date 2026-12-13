@@ -102,8 +102,10 @@
     if (document.getElementById('object-list-dynamic-content')) {
       return;
     }
-    if (typeof htmx !== 'undefined') {
-      htmx.ajax('GET', window.location.href, { target: 'body', swap: 'outerHTML' });
+    // Never swap <body>: replacing it detaches every document.body listener.
+    // Re-render only the content wrapper, like refreshCurrentPage in toasts.ts.
+    if (typeof htmx !== 'undefined' && document.getElementById(MAIN)) {
+      htmx.ajax('GET', window.location.href, { target: '#' + MAIN, swap: 'innerHTML' });
     } else {
       window.location.reload();
     }
