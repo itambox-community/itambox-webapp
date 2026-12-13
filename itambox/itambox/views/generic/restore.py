@@ -51,11 +51,12 @@ def _scoped_deleted_queryset(model, *, pks=None):
         filters["pk__in"] = pks
     get_field = getattr(getattr(model, "_meta", None), "get_field", None)
     if callable(get_field):
+        has_deleted_at = True
         try:
             get_field("deleted_at")
         except FieldDoesNotExist:
-            pass
-        else:
+            has_deleted_at = False
+        if has_deleted_at:
             filters["deleted_at__isnull"] = False
     elif pks is not None:
         filters["deleted_at__isnull"] = False
