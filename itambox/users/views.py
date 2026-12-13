@@ -242,7 +242,11 @@ class UserApiTokensView(UserGenericTabView):
             if form.cleaned_data.get("expires"):
                 expires_date = form.cleaned_data["expires"]
                 token.expires = timezone.make_aware(datetime.datetime.combine(expires_date, datetime.time.max))
-            token.save()
+            try:
+                token.save()
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+                return redirect("users:user_api_tokens")
             form.save_m2m()
             messages.success(
                 request,

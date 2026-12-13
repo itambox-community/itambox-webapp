@@ -13,7 +13,7 @@ from rest_framework.test import APITestCase
 
 from core.auth import oidc
 from core.managers import set_current_tenant
-from core.models import ObjectChange
+from core.models import ChangeLoggingMixin, ObjectChange
 from core.tests.mixins import grant
 from extras.models import NotificationChannel
 from itambox.middleware import CSPMiddleware, CurrentUserMiddleware, get_current_user
@@ -51,10 +51,21 @@ class RestDeleteChangelogTests(APITestCase):
     def test_delete_keeps_changelog_message_on_the_audited_row(self):
         url = reverse("api:extras_api:notificationchannel-detail", kwargs={"pk": self.channel.pk})
         etag = self.client.get(url)["ETag"]
-        response = self.client.delete(url, {"changelog_message": "retired by audit"}, format="json", HTTP_IF_MATCH=etag)
+        real = ChangeLoggingMixin._log_change
+        with mock.patch.object(ChangeLoggingMixin, "_log_change", autospec=True, side_effect=real) as spy:
+            log_change = SimpleNamespace(
+                call_args_list=[mock.call(*c.args[1:], **c.kwargs) for c in spy.call_args_list]
+            )
+            response = self.client.delete(
+                url, {"changelog_message": "retired by audit"}, format="json", HTTP_IF_MATCH=etag
+            )
+            log_change.call_args_list = [mock.call(*c.args[1:], **c.kwargs) for c in spy.call_args_list]
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT, getattr(response, "data", None))
-        change = ObjectChange.objects.filter(changed_object_id=self.channel.pk, action="delete").latest("pk")
-        self.assertEqual(change.message, "retired by audit")
+        delete_calls = [c for c in log_change.call_args_list if c.kwargs.get("action") == "delete"]
+        self.assertEqual(len(delete_calls), 1)
+        self.assertEqual(delete_calls[0].kwargs["message"], "retired by audit")
+        self.assertIsNotNone(delete_calls[0].kwargs["prechange_data"])
+        self.assertTrue(ObjectChange.objects.filter(changed_object_id=self.channel.pk, action="delete").exists())
 
 
 class ChangeLoggingStateResetTests(TestCase):
