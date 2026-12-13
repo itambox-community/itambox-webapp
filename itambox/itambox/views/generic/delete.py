@@ -85,8 +85,6 @@ class ObjectDeleteView(
     form_class = ConfirmationForm
 
     def has_permission(self):
-        if not self.request.user.is_authenticated:
-            return False
         if not user_can_mutate_model(self.request.user, resolve_view_model(self)):
             return False
         obj = PermissionResolver.object_under_check(self)

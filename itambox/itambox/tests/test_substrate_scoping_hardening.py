@@ -169,3 +169,17 @@ class SubstrateScopingHardeningTests(TenantTestMixin, TestCase):
         set_current_all_accessible(True)
         visible_pks = list(visible_jobs_for_user(self.user_a).values_list("pk", flat=True))
         self.assertEqual(visible_pks, [job_a.pk])
+
+        # Contradictory scope (both tenant and all_accessible active) must fail closed.
+        set_current_tenant(self.tenant_a)
+        self.assertEqual(visible_jobs_for_user(self.user_a).count(), 0)
+
+    def test_stale_content_type_returns_404_and_validation_error(self):
+        stale_ct = ContentType.objects.create(app_label="assets", model="nonexistent_stale_model_106")
+        self.client_login_to_tenant(self.user_a, self.tenant_a)
+        res = self.client.post(reverse("object_restore", kwargs={"content_type_id": stale_ct.pk, "object_id": 1}))
+        self.assertEqual(res.status_code, 404)
+
+        gfk_ser = GenericObjectSerializer()
+        with self.assertRaises(drf_serializers.ValidationError):
+            gfk_ser.to_internal_value({"object_type": f"{stale_ct.app_label}.{stale_ct.model}", "object_id": 1})

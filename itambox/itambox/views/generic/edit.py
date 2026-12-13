@@ -35,8 +35,6 @@ class ObjectEditView(
     template_name = "generic/object_edit.html"
 
     def has_permission(self):
-        if not self.request.user.is_authenticated:
-            return False
         if not user_can_mutate_model(self.request.user, self._get_model()):
             return False
         obj = PermissionResolver.object_under_check(self)

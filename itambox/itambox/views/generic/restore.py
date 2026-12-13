@@ -86,8 +86,6 @@ class HtmxActionMixin:
 
 class ObjectRestoreView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        if not self.request.user.is_authenticated:
-            return False
         self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
@@ -138,8 +136,6 @@ class ObjectRestoreView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredM
 
 class ObjectPurgeView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        if not self.request.user.is_authenticated:
-            return False
         self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
@@ -177,8 +173,6 @@ class ObjectPurgeView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMix
 
 class ObjectBulkRestoreView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        if not self.request.user.is_authenticated:
-            return False
         self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
@@ -281,8 +275,6 @@ class ObjectBulkRestoreView(HtmxActionMixin, LoginRequiredMixin, PermissionRequi
 
 class ObjectBulkPurgeView(HtmxActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     def has_permission(self):
-        if not self.request.user.is_authenticated:
-            return False
         self.content_type, self.model = _resolve_recycle_bin_model(self.kwargs["content_type_id"])
         app_label = self.model._meta.app_label
         model_name = self.model._meta.model_name
