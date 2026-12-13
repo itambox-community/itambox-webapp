@@ -267,6 +267,106 @@ class PullRequestSuiteScopeTests(unittest.TestCase):
         self.assertIn("merge_group:", before_jobs)
 
 
+_EXPRESSION = re.compile(r"\$\{\{\s*(.+?)\s*\}\}")
+_TERNARY = re.compile(r"^(?P<left>[\w.]+) == '(?P<literal>[\w]+)' && (?P<then>[\w.]+) \|\| (?P<otherwise>[\w.]+)$")
+_COMPARISON = re.compile(r"^(?P<left>[\w.]+) == '(?P<literal>[\w]+)'$")
+
+
+def _evaluate(expression, context):
+    """Evaluate the only expression forms the concurrency block may use.
+
+    Anything else raises ``KeyError``/``AssertionError`` rather than guessing, so
+    a rewritten expression fails this suite instead of passing it unexamined.
+    """
+    ternary = _TERNARY.match(expression)
+    if ternary:
+        chosen = ternary["then"] if context[ternary["left"]] == ternary["literal"] else ternary["otherwise"]
+        return context[chosen]
+    comparison = _COMPARISON.match(expression)
+    if comparison:
+        return context[comparison["left"]] == comparison["literal"]
+    return context[expression]
+
+
+def _render(template, context):
+    return _EXPRESSION.sub(lambda match: str(_evaluate(match[1], context)), template)
+
+
+class ConcurrencyContractTests(unittest.TestCase):
+    """A superseded pull-request run cancels; queue and push runs never do.
+
+    A merge-queue entry or a push to ``main`` that was cancelled mid-run leaves
+    the commit without the result the branch rules rely on, and a group shared
+    with a pending run replaces that run even when ``cancel-in-progress`` is
+    off. So only pull-request runs share a group; every other event gets one of
+    its own.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        text = WORKFLOW_PATH.read_text(encoding="utf-8")
+        before_jobs = text.split("\njobs:", 1)[0]
+        block = re.search(
+            r"(?m)^concurrency:\n  group: (?P<group>.+)\n  cancel-in-progress: (?P<cancel>.+)$", before_jobs
+        )
+        assert block, "ci.yml must declare a workflow-level concurrency group before jobs:"
+        cls.group = block["group"]
+        cls.cancel = block["cancel"]
+        cls.workflow_text = text
+
+    def _run(self, event_name, ref, run_id):
+        context = {
+            "github.workflow": "CI",
+            "github.event_name": event_name,
+            "github.ref": ref,
+            "github.run_id": str(run_id),
+        }
+        return _render(self.group, context), _render(self.cancel, context) == "True"
+
+    def test_the_concurrency_block_is_workflow_level_only(self):
+        self.assertEqual(len(re.findall(r"(?m)^\s*concurrency:", self.workflow_text)), 1)
+
+    def test_a_superseded_pull_request_run_is_cancelled(self):
+        ref = "refs/pull/1152/merge"
+        first_group, first_cancels = self._run("pull_request", ref, 1001)
+        second_group, second_cancels = self._run("pull_request", ref, 1002)
+
+        self.assertEqual(first_group, second_group)
+        self.assertTrue(first_cancels)
+        self.assertTrue(second_cancels)
+
+    def test_pull_requests_do_not_cancel_each_other(self):
+        first_group, _ = self._run("pull_request", "refs/pull/1/merge", 1001)
+        second_group, _ = self._run("pull_request", "refs/pull/2/merge", 1002)
+
+        self.assertNotEqual(first_group, second_group)
+
+    def test_merge_queue_runs_are_never_cancelled(self):
+        ref = "refs/heads/gh-readonly-queue/main/pr-1152-abcdef"
+        first_group, first_cancels = self._run("merge_group", ref, 2001)
+        second_group, second_cancels = self._run("merge_group", ref, 2002)
+
+        self.assertFalse(first_cancels)
+        self.assertFalse(second_cancels)
+        self.assertNotEqual(first_group, second_group)
+
+    def test_pushes_and_manual_runs_are_never_cancelled(self):
+        for event_name in ("push", "workflow_dispatch"):
+            with self.subTest(event=event_name):
+                first_group, first_cancels = self._run(event_name, "refs/heads/main", 3001)
+                second_group, second_cancels = self._run(event_name, "refs/heads/main", 3002)
+
+                self.assertFalse(first_cancels)
+                self.assertFalse(second_cancels)
+                self.assertNotEqual(first_group, second_group)
+
+    def test_a_pull_request_run_never_shares_a_group_with_another_event(self):
+        pull_request_group, _ = self._run("pull_request", "refs/heads/main", 4001)
+        push_group, _ = self._run("push", "refs/heads/main", 4001)
+
+        self.assertNotEqual(pull_request_group, push_group)
+
+
 class GateSuiteDiscoveryTests(unittest.TestCase):
     """A hand-written list of test modules is a list that goes stale silently."""
 
