@@ -1070,6 +1070,7 @@
     "scripts/tests/test_e2e_foundation_policy.py",
     "scripts/tests/test_e2e_gate.py",
     "scripts/tests/test_e2e_workflow_policy.py",
+    "scripts/tests/test_gitleaks_allowlist.py",
     "scripts/tests/test_exception_policy.py",
     "scripts/tests/test_inline_styles.py",
     "scripts/tests/test_localization_catalog_gate.py",
