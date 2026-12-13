@@ -188,9 +188,10 @@ class ObjectBulkEditView(
 
         try:
             with transaction.atomic():
-                # Lock the permitted rows for the whole read-modify-write.
+                # permitted_pks were already scoped and per-row authorized above; lock on a
+                # distinct-free queryset because PostgreSQL rejects FOR UPDATE with DISTINCT.
                 permitted_pks = [row.pk for row in queryset]
-                locked_rows = list(self._get_queryset(permitted_pks).select_for_update())
+                locked_rows = list(model._default_manager.filter(pk__in=permitted_pks).select_for_update())
                 updated_count = self._apply_bulk_edit(locked_rows, model, form, selected_fields, raw_selected_fields)
         except ValidationError as exc:
             messages.error(
