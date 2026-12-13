@@ -1,4 +1,4 @@
-﻿# AGENTS.md
+# AGENTS.md
 
 This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
 
@@ -331,13 +331,29 @@ uv run --locked --group dev python manage.py spectacular --file schema.yaml
 
 ## Architecture: tenant scoping
 
-Every request is scoped to one active tenant, stored in a `contextvars.ContextVar` (`core/managers.py`). **`TenantMiddleware`** resolves the tenant from session/query-param and sets it via `set_current_tenant()` / `set_current_membership()`. This propagates automatically through ORM queries.
+Every request is scoped to one active tenant, stored in a `contextvars.ContextVar` (`core/managers.py`). **`TenantMiddleware`** resolves the tenant from session/query-param and sets it via `set_current_tenant()` / `set_current_membership()`.
 
-Manager hierarchy for tenant-aware models:
-- `SoftDeleteManager` â€” default manager; filters `deleted_at__isnull=True`
-- `TenantScopingManager` â€” also filters to the current tenant's objects
-- `AllObjectsManager` â€” unfiltered; use only for admin/recycle-bin operations
-- `TenantScopingSoftDeleteManager` â€” combines both
+**That context does not filter queries by itself.** Since #662 the model layer is explicit: `Model.objects` carries no tenant filter, and every read path narrows itself.
+
+- `.for_scope(Scope.current())` applies the full scope (tenant, tenant group, all-accessible) plus optional permission filtering. `Scope` lives in `core/managers.py` as well.
+- `.filter_by_tenant()` applies the tenant filter alone.
+
+A queryset that calls neither returns rows across tenants. That is why a plain `Model.objects.filter(pk=...)` in a service, task or resolver is a cross-tenant read.
+
+Default managers on tenant-aware models:
+
+- `ExplicitScopeSoftDeleteManager` filters `deleted_at__isnull=True`, with no tenant scope
+- `ExplicitScopeManager` applies neither filter and no tenant scope
+- `ExplicitScopeAllObjectsManager` is the `all_objects` companion: it includes soft-deleted rows and still applies no tenant scope
+- `SoftDeleteManager` covers non-tenant models that only need soft delete
+
+`TenantScopingManager` and `TenantScopingSoftDeleteManager` still exist in `core/managers.py` because their querysets carry the shared `for_scope` / `filter_by_tenant` implementation, but no model assigns them as its default manager any more. Do not add new ones.
+
+Where scoping belongs:
+
+- Generic views (`itambox/views/generic/`) scope their own querysets. Do not re-scope a `get_queryset()` that already arrives scoped.
+- Services, tasks, GraphQL resolvers and custom views scope explicitly. `scripts/check_escape_hatches.py` catches `_base_manager` and `all_objects` in those layers, but a plain `Model.objects.filter(...)` passes it; that gap is #1154.
+- `get_object_or_404` and write paths need the same treatment as list reads, because an unscoped lookup by primary key is a cross-tenant existence oracle (#1095, #1104, #1106).
 
 Soft-delete models must use `UniqueConstraint(..., condition=Q(deleted_at__isnull=True))` rather than `unique=True` on name/slug fields (active rows only must be unique). Documented exception: `Asset.asset_tag` stays unique across soft-deleted rows, so a printed tag is never reissued while the record can still be restored.
 
@@ -355,8 +371,8 @@ Tenant scoping on forms is declared **explicitly**; the codebase performs no run
 ## Architecture: change logging
 
 `ChangeLoggingMixin` (`core/models.py`) records an `ObjectChange` on every `save()` and `delete()`. It relies on two contextvars from `itambox/middleware.py`:
-- `_request_id` â€” a UUID set per HTTP request by `CurrentUserMiddleware`
-- `_current_user` â€” the authenticated user
+- `_request_id` — a UUID set per HTTP request by `CurrentUserMiddleware`
+- `_current_user` — the authenticated user
 
 **If either is `None`, the save is not logged.** Background tasks must use `TaskContext` (`core/tasks/context.py`) as a context manager, which sets both variables for the lifetime of the task, ensuring changes are attributed to the task's user rather than silently skipped.
 
@@ -365,8 +381,8 @@ Call `obj.snapshot()` before making changes to capture the pre-change state; oth
 ## Architecture: generic views
 
 `itambox/views/generic/__init__.py` provides the reusable view base classes:
-- `ObjectListView` â€” paginated, filterable, tenant-scoped, HTMX-aware list
-- `ObjectDetailView` â€” detail with layout panels
+- `ObjectListView` — paginated, filterable, tenant-scoped, HTMX-aware list
+- `ObjectDetailView` — detail with layout panels
 - `ObjectEditView` / `ObjectDeleteView` / `ObjectCloneView`
 - `ObjectBulkEditView` / `ObjectBulkDeleteView` / `ObjectImportView`
 
@@ -374,7 +390,7 @@ Call `obj.snapshot()` before making changes to capture the pre-change state; oth
 
 Layout panels are declared as a tuple of `Panel(slot, title)` objects on the view; the `{% render_panel %}` template tag renders them.
 
-**URL routing convention:** URLs are pk-based; slugs are stable natural keys for import/export and filtering â€” never routing. `AutoSlugMixin` populates the slug on save; `ObjectDetailView`/`ObjectEditView` resolve edit/delete/clone URLs exclusively via `kwargs={'pk': ...}`.
+**URL routing convention:** URLs are pk-based; slugs are stable natural keys for import/export and filtering — never routing. `AutoSlugMixin` populates the slug on save; `ObjectDetailView`/`ObjectEditView` resolve edit/delete/clone URLs exclusively via `kwargs={'pk': ...}`.
 
 ### Inline-import policy
 
@@ -554,7 +570,7 @@ Rules for journey tests:
 - Use `TenantTestMixin` (`core/tests/mixins.py`) for any test that touches tenant-scoped models. It provides `setup_tenant_context()`, `set_active_tenant()`, and a `tenant_context()` context manager.
 - `model_bakery` recipes are in `core/tests/baker_recipes.py`.
 - Tenant/user contextvars are cleared automatically after each test by `conftest.py`.
-- Security boundary tests live in `core/tests/test_tenant_security.py` and `test_security_boundaries.py` â€” run these when touching auth, middleware, or manager code.
+- Security boundary tests live in `core/tests/test_tenant_security.py` and `test_security_boundaries.py` — run these when touching auth, middleware, or manager code.
 
 ## Plugin system
 

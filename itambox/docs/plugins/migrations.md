@@ -112,11 +112,13 @@ describes this order.
   export and clone behaviour plus the `BaseModel` timestamps. It adds no tenant
   field.
 - **Plugin models that store tenant data use the core scoping shape.** Declare the
-  `tenant` foreign key to `organization.Tenant` and assign a core scoping manager
-  from `core.managers` (`TenantScopingManager`, `TenantScopingSoftDeleteManager`
-  or the explicit-scope variants) as the default manager, the way core models do
-  (see `assets.models.asset`). Querysets then narrow to the active tenant and
-  scope exactly as core models do. **Policy** for a plugin model that keeps tenant
+  `tenant` foreign key to `organization.Tenant` and assign a core explicit-scope
+  manager from `core.managers` as the default manager — `ExplicitScopeSoftDeleteManager`
+  with its `ExplicitScopeAllObjectsManager` companion for soft-delete models,
+  `ExplicitScopeManager` otherwise — the way core models do (see
+  `assets.models.asset`). Those managers do **not** filter by tenant themselves:
+  read paths call `.for_scope(Scope.current())` or `.filter_by_tenant()`, exactly
+  as core read paths do. **Policy** for a plugin model that keeps tenant
   data without these pieces.
 - **Plugin models are not covered by the API.** Plugin REST resources are the
   supported write surface only when declared through the documented viewsets, which

@@ -75,7 +75,10 @@ to list views via the column selector.
 
 ### Tenant Scoping
 
-Cost Centres use `TenantScopingSoftDeleteManager`, which means:
+Cost Centres use `ExplicitScopeSoftDeleteManager` for `objects` and
+`ExplicitScopeAllObjectsManager` for `all_objects`. Neither applies a tenant
+filter on its own, so every read path scopes explicitly with
+`.for_scope(Scope.current())` or `.filter_by_tenant()`. With that scoping:
 
 - A cost centre with a `tenant` set is only visible to members of that tenant
   and to provider-staff users with managed reach into it.
