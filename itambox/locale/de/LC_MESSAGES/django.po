@@ -17196,6 +17196,12 @@ msgstr "Importvorschauen"
 msgid "Rows"
 msgstr "Zeilen"
 
+msgid "A token requires an explicit or active tenant."
+msgstr "Ein Token erfordert einen expliziten oder aktiven Mandanten."
+
+msgid "Bulk edit failed validation and no changes were saved: %(errors)s"
+msgstr "Die Massenbearbeitung hat die Validierung nicht bestanden und es wurden keine Änderungen gespeichert: %(errors)s"
+
 msgid "The seat target must belong to the same tenant as the license."
 msgstr "Das Zuweisungsziel muss zum selben Mandanten wie die Lizenz gehören."
 

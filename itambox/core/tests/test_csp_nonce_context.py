@@ -22,15 +22,16 @@ class CSPNonceContextTests(SimpleTestCase):
         self.assertRegex(observed[0], r"^[A-Za-z0-9+/=_-]+$")
         self.assertIsNone(get_current_csp_nonce())
 
-    def test_htmx_request_reuses_parent_document_nonce(self):
+    def test_htmx_request_reuses_server_issued_parent_nonce(self):
         observed = []
-        parent_nonce = "parentNonce_123"
+        session = SimpleNamespace(session_key="parent-session")
+        parent_nonce = CSPMiddleware._issue_nonce(SimpleNamespace(session=session))
 
         def get_response(request):
             observed.append(request.csp_nonce)
             return HttpResponse("fragment")
 
-        request = SimpleNamespace(headers={"HX-Request": "true", "X-CSP-Nonce": parent_nonce})
+        request = SimpleNamespace(headers={"HX-Request": "true", "X-CSP-Nonce": parent_nonce}, session=session)
         response = CSPMiddleware(get_response)(request)
 
         self.assertEqual(observed, [parent_nonce])

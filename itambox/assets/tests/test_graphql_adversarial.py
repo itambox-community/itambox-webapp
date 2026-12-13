@@ -106,8 +106,8 @@ class GraphQLAdversarialTestCase(TestCase):
                         pass
 
         # Create Tokens
-        self.token_a = Token.objects.create(user=self.staff_a)
-        self.token_b = Token.objects.create(user=self.staff_b)
+        self.token_a = Token.objects.create(user=self.staff_a, tenant=self.tenant_a)
+        self.token_b = Token.objects.create(user=self.staff_b, tenant=self.tenant_b)
 
         # Setup base objects
         self.manufacturer = Manufacturer.objects.create(name="Dell", slug="dell")
@@ -332,7 +332,9 @@ class GraphQLAdversarialTestCase(TestCase):
 
     def test_token_forgery_expired_token(self):
         query = self._assets_query()
-        expired_token = Token.objects.create(user=self.staff_a, expires=timezone.now() - timezone.timedelta(seconds=1))
+        expired_token = Token.objects.create(
+            user=self.staff_a, tenant=self.tenant_a, expires=timezone.now() - timezone.timedelta(seconds=1)
+        )
         response = self.client.post(
             self.graphql_url,
             data=json.dumps({"query": query}),

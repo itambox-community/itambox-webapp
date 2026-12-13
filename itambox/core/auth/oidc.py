@@ -13,7 +13,7 @@ from mozilla_django_oidc.utils import import_from_settings
 from mozilla_django_oidc.views import OIDCAuthenticationCallbackView, OIDCAuthenticationRequestView
 
 from core import identity_provisioning, tenant_scope
-from core.auth.providers import is_usable_oidc_config
+from core.auth.providers import is_usable_tenant_oidc_config
 from core.context import get_current_request_id, get_current_user
 from core.errors import (
     FailureDisposition,
@@ -179,7 +179,7 @@ def _usable_tenant_oidc_config(tenant):
     if not isinstance(configs, dict):
         return None
     config = configs.get(tenant.slug)
-    if not isinstance(config, dict) or not is_usable_oidc_config(config):
+    if not isinstance(config, dict) or not is_usable_tenant_oidc_config(config):
         return None
     return config
 

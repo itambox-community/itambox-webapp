@@ -478,6 +478,16 @@ class ITAMBoxModelViewSet(
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @staticmethod
+    def _carry_changelog_state(source, target):
+        """Copy the request-time changelog message and pre-change snapshot onto the locked row."""
+        message = getattr(source, "_changelog_message", None)
+        if message:
+            target._changelog_message = message
+        snapshot = getattr(source, "_prechange_snapshot", None)
+        if snapshot is not None:
+            target._prechange_snapshot = snapshot
+
     def perform_destroy(self, instance):
         self._ensure_unmanaged_definition(instance)
         model = self._get_model(instance=instance)
@@ -488,6 +498,7 @@ class ITAMBoxModelViewSet(
                 locked = _scoped_manager(model).select_for_update().get(pk=instance.pk)
                 self._ensure_unmanaged_definition(locked)
                 self._validate_etag(self.request, locked)
+                self._carry_changelog_state(instance, locked)
                 archive_object(locked, actor=self.request.user, request=self.request)
         except ObjectDoesNotExist:
             logger.warning(

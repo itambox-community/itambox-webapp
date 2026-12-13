@@ -36,7 +36,7 @@ class MitigationsPhase3Tests(TestCase):
             ],
         )
         self.membership = grant(self.staff, self.tenant, self.role).membership
-        self.token = Token.objects.create(user=self.staff)
+        self.token = Token.objects.create(user=self.staff, tenant=self.tenant)
 
         # Setup related objects to query in select_related
         self.manufacturer = Manufacturer.objects.create(name="Dell", slug="dell")
