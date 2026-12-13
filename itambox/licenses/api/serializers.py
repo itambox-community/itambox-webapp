@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -161,6 +162,40 @@ class LicenseSeatAssignmentSerializer(BaseModelSerializer):
             return None
         return LicenseSerializer(obj.license, context=self.context).data
 
+    def validate(self, data: dict[str, object]) -> dict[str, object]:
+        """Reject contradictory targets with a 400 instead of a database error.
+
+        DRF skips ``Model.clean()``, so the one-target rule, the install/asset
+        agreement and tenant equality are checked here on the merged state.
+        """
+        instance = self.instance
+        merged = {
+            name: data[name] if name in data else getattr(instance, name, None)
+            for name in ("license", "asset", "assigned_holder", "installed_software")
+        }
+        asset, holder, install = merged["asset"], merged["assigned_holder"], merged["installed_software"]
+        if asset is not None and holder is not None:
+            raise serializers.ValidationError(
+                {
+                    "assigned_holder_id": _(
+                        "A license seat can only be assigned to an Asset OR an Asset Holder, not both."
+                    )
+                }
+            )
+        if asset is None and holder is None:
+            raise serializers.ValidationError(
+                _("A license seat must be assigned to either an Asset or an Asset Holder.")
+            )
+        if install is not None and (asset is None or install.asset_id != asset.pk):
+            raise serializers.ValidationError(
+                {"installed_software_id": _("The linked install must be on the same asset as this seat assignment.")}
+            )
+        lic = merged["license"]
+        target = asset or holder
+        if lic is not None and lic.tenant_id is not None and target.tenant_id != lic.tenant_id:
+            raise serializers.ValidationError(_("The seat target must belong to the same tenant as the license."))
+        return super().validate(data)
+
     def create(self, validated_data: dict[str, object]) -> LicenseSeatAssignment:
         # Delegate to checkout_license() so the parent-License changelog entry
         # ("Checked out seat to …") is recorded on the API path just as on the UI
@@ -175,17 +210,12 @@ class LicenseSeatAssignmentSerializer(BaseModelSerializer):
                 license_obj=license_obj,
                 asset=asset,
                 assigned_holder=holder,
+                installed_software=validated_data.get("installed_software"),
                 notes=notes,
             )
         except DjangoValidationError as exc:
             # Surface service-layer errors as DRF validation errors (friendly 400 response).
             raise serializers.ValidationError(exc.messages) from exc
-        # If the caller supplied installed_software, persist it now — checkout_license
-        # only wires the core assignment; the optional SAM link is layered on top.
-        installed_software = validated_data.get("installed_software")
-        if installed_software is not None:
-            assignment.installed_software = installed_software
-            assignment.save(update_fields=["installed_software"])
         return assignment
 
     def update(self, instance: LicenseSeatAssignment, validated_data: dict[str, object]) -> LicenseSeatAssignment:

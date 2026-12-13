@@ -17201,3 +17201,9 @@ msgstr "Ein Token erfordert einen expliziten oder aktiven Mandanten."
 
 msgid "Bulk edit failed validation and no changes were saved: %(errors)s"
 msgstr "Die Massenbearbeitung hat die Validierung nicht bestanden und es wurden keine Änderungen gespeichert: %(errors)s"
+
+msgid "The seat target must belong to the same tenant as the license."
+msgstr "Das Zuweisungsziel muss zum selben Mandanten wie die Lizenz gehören."
+
+msgid "The selected target belongs to a different tenant than the subscription."
+msgstr "Das ausgewählte Ziel gehört zu einem anderen Mandanten als das Abonnement."

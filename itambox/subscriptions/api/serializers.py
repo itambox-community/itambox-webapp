@@ -17,17 +17,20 @@ User = get_user_model()
 
 
 def _tenant_member_user_queryset():
-    """Users that are members of the active tenant (else, for the
-    superuser/global context where no tenant is bound, all users).
+    """Users holding an active membership in the tenants of the current scope.
 
-    Used to scope ``owner_id`` / ``assigned_by_id`` so a tenant-scoped request
-    cannot assign or attribute records to users from another tenant.
+    Used to scope ``owner_id`` / ``assigned_by_id`` so a request cannot assign or
+    attribute records to users outside its scope. A denied scope yields nobody and
+    only the system scope (superuser, background work) sees every user.
     """
 
-    tenant = get_current_tenant()
-    if tenant is None:
+    scope = Scope.current()
+    if scope.kind == Scope.DENIED:
+        return User.objects.none()
+    if scope.kind == Scope.SYSTEM:
         return User.objects.all()
-    member_ids = Membership.objects.filter(tenant=tenant).values_list("user_id", flat=True)
+    scoped_tenant_ids = Tenant.objects.for_scope(scope).values("pk")
+    member_ids = Membership.objects.filter(tenant_id__in=scoped_tenant_ids, is_active=True).values("user_id")
     return User.objects.filter(pk__in=member_ids)
 
 

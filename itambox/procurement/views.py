@@ -16,6 +16,7 @@ from django.views import View
 from assets.models import Asset, AssetRequest, AssetTagSequence
 from core.managers import Scope
 from itambox.views.generic import ObjectDeleteView, ObjectDetailView, ObjectEditView, ObjectListView
+from itambox.views.generic.authorization import SecuredObjectActionMixin
 from itambox.views.generic.service_views import SimplePostView
 from procurement.models import FulfillmentLink
 
@@ -151,11 +152,43 @@ class PurchaseOrderDeleteView(ObjectDeleteView):
     default_return_url = "procurement:purchaseorder_list"
 
 
-class PurchaseOrderLineAddView(PermissionRequiredMixin, View):
-    permission_required = "procurement.change_purchaseorder"
+_PO_CHANGE_PERMISSION = "procurement.change_purchaseorder"
+
+
+def _writable_purchase_orders():
+    """Purchase orders in the active scope whose tenant grants ``change_purchaseorder``.
+
+    Aggregate scopes (tenant group, all accessible tenants) reach tenants where the
+    caller may hold only a read role, so the ambient permission gate is not enough.
+    """
+    return PurchaseOrder.objects.for_scope(Scope.current(), required_permission=_PO_CHANGE_PERMISSION)
+
+
+def _lock_draft_purchase_order(po_pk):
+    """Lock the writable PO row; return ``(po, is_draft)`` with the status read under the lock.
+
+    Must run inside ``transaction.atomic()``: the lock serialises line writes against
+    the approve/order/cancel transitions, which re-read the status under the same lock.
+    """
+    po = get_object_or_404(_writable_purchase_orders().select_for_update(of=("self",)), pk=po_pk)
+    if po.status != PurchaseOrder.STATUS_DRAFT:
+        return po, False
+    return po, True
+
+
+class PurchaseOrderLineAddView(SecuredObjectActionMixin, PermissionRequiredMixin, View):
+    permission_required = _PO_CHANGE_PERMISSION
+    queryset = PurchaseOrder.objects.all()
+
+    def get_object(self):
+        # The permission is anchored at the owning PO's tenant, so aggregate scopes
+        # cannot borrow a change role held in a different tenant.
+        if getattr(self, "_cached_object", None) is None:
+            self._cached_object = get_object_or_404(self.get_queryset(), pk=self.kwargs.get("po_pk"))
+        return self._cached_object
 
     def get(self, request, *args, **kwargs):
-        po = get_object_or_404(PurchaseOrder.objects.for_scope(Scope.current()), pk=kwargs.get("po_pk"))
+        po = get_object_or_404(_writable_purchase_orders(), pk=kwargs.get("po_pk"))
         context = {
             "object": po,
             "lines": po.lines.all(),
@@ -164,18 +197,20 @@ class PurchaseOrderLineAddView(PermissionRequiredMixin, View):
         return render(request, "procurement/includes/purchaseorder_lines_container.html", context)
 
     def post(self, request, *args, **kwargs):
-        po = get_object_or_404(PurchaseOrder.objects.for_scope(Scope.current()), pk=kwargs.get("po_pk"))
-        if po.status != PurchaseOrder.STATUS_DRAFT:
-            messages.error(request, _("Line items can only be added while the purchase order is in Draft status."))
-            return redirect(po.get_absolute_url())
         form = PurchaseOrderLineForm(request.POST)
+        with transaction.atomic():
+            po, is_draft = _lock_draft_purchase_order(kwargs.get("po_pk"))
+            if not is_draft:
+                messages.error(request, _("Line items can only be added while the purchase order is in Draft status."))
+                return redirect(po.get_absolute_url())
+            if form.is_valid():
+                line = form.save(commit=False)
+                line.purchase_order = po
+                # Handle tenant scoping if applicable
+                if po.tenant:
+                    line.tenant = po.tenant
+                line.save()
         if form.is_valid():
-            line = form.save(commit=False)
-            line.purchase_order = po
-            # Handle tenant scoping if applicable
-            if po.tenant:
-                line.tenant = po.tenant
-            line.save()
             messages.success(request, _("Line item added successfully."))
             form = PurchaseOrderLineForm()
         else:
@@ -246,11 +281,25 @@ def _parse_line_values(data):
     return qty_ordered, unit_price
 
 
-class PurchaseOrderLineEditView(PermissionRequiredMixin, View):
-    permission_required = "procurement.change_purchaseorder"
+def _writable_purchase_order_line(pk):
+    """A live line whose parent PO sits in a tenant granting ``change_purchaseorder``."""
+    line = get_object_or_404(PurchaseOrderLine.objects.for_scope(Scope.current()), pk=pk)
+    get_object_or_404(_writable_purchase_orders(), pk=line.purchase_order_id)
+    return line
+
+
+class PurchaseOrderLineEditView(SecuredObjectActionMixin, PermissionRequiredMixin, View):
+    permission_required = _PO_CHANGE_PERMISSION
+    queryset = PurchaseOrder.objects.all()
+
+    def get_object(self):
+        if getattr(self, "_cached_object", None) is None:
+            line = get_object_or_404(PurchaseOrderLine.objects.for_scope(Scope.current()), pk=self.kwargs.get("pk"))
+            self._cached_object = get_object_or_404(self.get_queryset(), pk=line.purchase_order_id)
+        return self._cached_object
 
     def get(self, request, *args, **kwargs):
-        line = get_object_or_404(PurchaseOrderLine.objects.for_scope(Scope.current()), pk=kwargs.get("pk"))
+        line = _writable_purchase_order_line(kwargs.get("pk"))
         po = line.purchase_order
         context = {
             "object": po,
@@ -261,10 +310,17 @@ class PurchaseOrderLineEditView(PermissionRequiredMixin, View):
         return render(request, "procurement/includes/purchaseorder_lines_container.html", context)
 
     def post(self, request, *args, **kwargs):
-        line = get_object_or_404(PurchaseOrderLine.objects.for_scope(Scope.current()), pk=kwargs.get("pk"))
-        po = line.purchase_order
+        line = _writable_purchase_order_line(kwargs.get("pk"))
+        values = _parse_line_values(request.POST)
+        with transaction.atomic():
+            po, is_draft = _lock_draft_purchase_order(line.purchase_order_id)
+            if is_draft and values is not None:
+                line.qty_ordered, line.unit_price = values
+                line.save()
+        return self._render_post_result(request, po, is_draft, values)
 
-        if po.status != PurchaseOrder.STATUS_DRAFT:
+    def _render_post_result(self, request, po, is_draft, values):
+        if not is_draft:
             messages.error(request, _("Line items can only be edited while the purchase order is in Draft status."))
             context = {
                 "object": po,
@@ -273,12 +329,9 @@ class PurchaseOrderLineEditView(PermissionRequiredMixin, View):
             }
             return render(request, "procurement/includes/purchaseorder_lines_container.html", context)
 
-        values = _parse_line_values(request.POST)
         if values is None:
             messages.error(request, _("Enter a whole quantity of at least 1 and a unit price that is not negative."))
         else:
-            line.qty_ordered, line.unit_price = values
-            line.save()
             messages.success(request, _("Line item updated successfully."))
 
         context = {
