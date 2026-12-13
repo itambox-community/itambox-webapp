@@ -270,7 +270,7 @@ class TenantAccessView(LoginRequiredMixin, View):
     the source(s) of their access, and their effective permission count."""
 
     def get(self, request, pk):
-        tenant = get_object_or_404(Tenant, pk=pk)
+        tenant = get_object_or_404(Tenant.objects.for_scope(Scope.current()), pk=pk)
         has_access = request.user.is_superuser or request.user.has_perm("organization.view_membership", obj=tenant)
         if not has_access:
             raise PermissionDenied(_("You do not have permission to view the access report for this tenant."))
@@ -295,11 +295,9 @@ class TenantManagedTenantsTabView(LoginRequiredMixin, View):
     """
 
     def get(self, request, pk):
-        # get_object_or_404 goes through Tenant.objects (tenant-scoped): this is
-        # correct here, since the tab only ever renders on the PROVIDER tenant's
-        # own detail page, which is by definition reachable in the requester's
-        # current tenant context.
-        tenant = get_object_or_404(Tenant, pk=pk)
+        # The provider tenant is resolved inside the requester's explicit scope;
+        # a tenant outside it is a 404.
+        tenant = get_object_or_404(Tenant.objects.for_scope(Scope.current()), pk=pk)
         has_access = request.user.is_superuser or request.user.has_perm("organization.view_tenant", obj=tenant)
         if not has_access:
             raise PermissionDenied(_("You do not have permission to view this tenant."))
@@ -410,7 +408,7 @@ class TenantBulkDeleteView(ObjectBulkDeleteView):
 @login_required
 @require_POST
 def tenant_ldap_sync(request, pk):
-    tenant = get_object_or_404(Tenant, pk=pk)
+    tenant = get_object_or_404(Tenant.objects.for_scope(Scope.current()), pk=pk)
 
     # LDAP synchronization mutates the tenant named by the URL. Under a
     # tenant-group context an ambient permission can come from a sibling, so
