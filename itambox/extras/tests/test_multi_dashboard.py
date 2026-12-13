@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.middleware import SessionMiddleware
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
 import extras.dashboard.widgets as dashboard_widgets
@@ -88,6 +88,51 @@ class DefaultNoteWidgetTextTests(TestCase):
         self.assertEqual(html.count("<li>"), 2)
         self.assertNotIn("<pre>", html)
         self.assertNotIn("<code>", html)
+
+
+class NoteWidgetMarkdownHardeningTests(SimpleTestCase):
+    """User-supplied note text must never become a live HTML attribute.
+
+    The widget renders escaped text through Markdown. The "extra" extension
+    bundle used to be enabled, which includes attr_list: its ``{: ... }``
+    syntax attaches attributes to the preceding block, so a note could carry
+    ``onmouseover`` or ``data-*`` attributes. These tests pin the explicit
+    extension list that replaced the bundle.
+    """
+
+    def _render(self, content):
+        config = {"widget": "note", "config": {"content": content}}
+        request = RequestFactory().get("/")
+        return dashboard_widgets.NoteWidget(config=config).get_context(request)["content_html"]
+
+    def test_attribute_list_syntax_stays_text(self):
+        # attr_list only fires on a trailing block line, so the payload has to
+        # be its own line: inline braces are inert in both configurations.
+        for payload in (
+            'block text\n{: onmouseover="alert(1)" }',
+            'block text\n{: onclick="alert(1)" }',
+            'block text\n{: data-target="x" }',
+        ):
+            with self.subTest(payload=payload):
+                html = self._render(payload)
+                self.assertNotRegex(html, r"<[^>]+\son[a-z]+\s*=")
+                self.assertNotRegex(html, r"<[^>]+\sdata-target\s*=")
+                self.assertIn("{:", html)
+
+    def test_attribute_list_cannot_attach_a_class(self):
+        html = self._render("block text\n{: .danger }")
+        self.assertNotIn('class="danger"', html)
+        self.assertIn("{:", html)
+
+    def test_formatting_from_the_remaining_extensions_still_renders(self):
+        table = self._render("| a | b |\n| - | - |\n| 1 | 2 |")
+        self.assertIn("<table>", table)
+
+        fenced = self._render("```\ncode\n```")
+        self.assertIn("<code>", fenced)
+
+        deflist = self._render("term\n: definition")
+        self.assertIn("<dl>", deflist)
 
 
 class MultiDashboardViewsTests(TestCase):
