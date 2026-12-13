@@ -3,10 +3,12 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model
 from rest_framework import serializers
 
 from core.choices import ObjectChangeActionChoices
+from core.managers import Scope
 from core.models import ObjectChange
 from itambox.api.base import BaseModelSerializer
 from itambox.api.fields import ChoiceField, ContentTypeField
@@ -36,8 +38,17 @@ class GenericObjectSerializer(serializers.Serializer[Model]):
     # typing: third-party-untyped: DRF passes parser-native generic-object input
     def to_internal_value(self, data: Any) -> Model:
         data = super().to_internal_value(data)
-        model = data["object_type"].model_class()
-        return model.objects.get(pk=data["object_id"])
+        model: type[Model] | None = data["object_type"].model_class()
+        if model is None:
+            raise serializers.ValidationError({"object_type": "Invalid object type."})
+        queryset: Any = model.objects.all()
+        if hasattr(queryset, "for_scope"):
+            queryset = queryset.for_scope(Scope.current())
+        try:
+            obj: Model = queryset.get(pk=data["object_id"])
+        except ObjectDoesNotExist:
+            raise serializers.ValidationError({"object_id": "Specified object does not exist."}) from None
+        return obj
 
     def to_representation(self, instance: Model) -> dict[str, builtins.object]:
         ct = ContentType.objects.get_for_model(instance)
