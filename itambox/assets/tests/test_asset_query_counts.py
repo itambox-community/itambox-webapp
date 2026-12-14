@@ -403,3 +403,57 @@ class AssetListRenderCostTests(_LinkedAssetFixture):
             self.MAX_SCOPE_RATIO,
             f"scope changes the per-row cost: tenant {tenant_cost * 1000:.2f} ms vs all {all_cost * 1000:.2f} ms",
         )
+
+
+class AssetViewSetQueryCountAndCheckoutParityTests(_LinkedAssetFixture):
+    """AssetViewSet list stays constant-query with active assignments and API checkout passes request."""
+
+    def _measure_api_list(self):
+        url = reverse("api:assets_api:asset-list")
+        self.assertEqual(self.client.get(url).status_code, 200)  # warm caches
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return len(ctx.captured_queries), response.json()
+
+    def test_asset_api_list_query_count_does_not_grow_with_assigned_assets(self):
+        self._add_assets(2)
+        small_queries, small_payload = self._measure_api_list()
+        self.assertGreaterEqual(small_payload["count"], 2)
+
+        self._add_assets(10)
+        large_queries, large_payload = self._measure_api_list()
+        self.assertGreaterEqual(large_payload["count"], 10)
+        self.assertEqual(
+            small_queries,
+            large_queries,
+            f"AssetViewSet list queries grew with assigned assets ({small_queries} -> {large_queries})",
+        )
+
+    def test_asset_api_checkout_passes_request_for_custody_email_parity(self):
+        from unittest import mock
+
+        asset = Asset.objects.create(
+            name="API Checkout Laptop",
+            asset_tag="QB-API-CHK-1",
+            asset_type=self.asset_type,
+            asset_role=self.role,
+            status=self.status,
+            tenant=self.tenant,
+        )
+        holder = AssetHolder.objects.create(
+            first_name="Jane",
+            last_name="Holder",
+            email="jane.holder@example.com",
+            tenant=self.tenant,
+        )
+        url = reverse("api:assets_api:asset-checkout", kwargs={"pk": asset.pk})
+        with mock.patch("assets.api.views.checkout_asset", return_value=holder) as mocked_checkout:
+            response = self.client.post(
+                url,
+                data={"holder_id": holder.pk, "notes": "API parity check"},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        mocked_checkout.assert_called_once()
+        self.assertIsNotNone(mocked_checkout.call_args.kwargs.get("request"))

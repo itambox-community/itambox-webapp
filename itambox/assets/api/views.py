@@ -269,7 +269,13 @@ class SpecificationCommandUpdateMixin(SpecificationContractMixin):
 class AssetViewSet(SpecificationCommandUpdateMixin, ITAMBoxModelViewSet):
     permission_classes = [AssetStateActionPermissions, StrictTenantPermission]
     queryset = Asset.objects.select_related("asset_role", "asset_type__manufacturer", "location").prefetch_related(
-        Prefetch("assignments", queryset=AssetAssignment.objects.filter(is_active=True), to_attr="_active_assignments"),
+        Prefetch(
+            "assignments",
+            queryset=AssetAssignment.objects.filter(is_active=True).select_related(
+                "assigned_user", "assigned_location", "assigned_asset"
+            ),
+            to_attr="_active_assignments",
+        ),
         Prefetch(
             "asset_type__fieldset_memberships",
             queryset=AssetTypeFieldset.objects.select_related("fieldset").prefetch_related(
@@ -300,6 +306,7 @@ class AssetViewSet(SpecificationCommandUpdateMixin, ITAMBoxModelViewSet):
         target = checkout_asset(
             asset=asset,
             user=request.user,
+            request=request,
             holder=serializer.validated_data.get("holder"),
             location=serializer.validated_data.get("location"),
             asset_target=serializer.validated_data.get("asset_target"),
