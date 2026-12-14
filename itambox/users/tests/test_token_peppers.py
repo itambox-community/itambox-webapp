@@ -22,6 +22,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from core.config_contract import ConfigState, parse_api_token_peppers
+from core.managers import set_current_tenant
+from organization.models import Tenant
 from users.models import Token, current_pepper_id, token_peppers
 
 User = get_user_model()
@@ -34,6 +36,9 @@ PEPPER_2 = "q" * 50
 class TokenPepperRotationTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="pepper-test-user", password="testpass")
+        self.tenant = Tenant.objects.create(name="Token Tenant", slug="token-tenant")
+        set_current_tenant(self.tenant)
+        self.addCleanup(set_current_tenant, None)
 
     def test_token_under_id1_validates_when_id2_added_and_id1_retained(self):
         """Rotation within an existing dedicated mapping keeps old tokens valid."""

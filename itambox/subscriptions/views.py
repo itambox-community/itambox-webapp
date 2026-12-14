@@ -339,8 +339,9 @@ class SubscriptionResumeView(SecuredObjectActionMixin, LoginRequiredMixin, Permi
         return redirect(subscription.get_absolute_url())
 
 
-class SubscriptionCheckoutView(LoginRequiredMixin, PermissionRequiredMixin, View):
+class SubscriptionCheckoutView(SecuredObjectActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     permission_required = "subscriptions.change_subscription"
+    queryset = Subscription.objects.all()
     template_name = "subscriptions/includes/subscription_checkout_modal.html"
 
     def get(self, request, pk, *args, **kwargs):
@@ -368,6 +369,10 @@ class SubscriptionCheckoutView(LoginRequiredMixin, PermissionRequiredMixin, View
                 target_obj = form.cleaned_data["asset"]
             else:
                 target_obj = form.cleaned_data["location"]
+
+            if getattr(target_obj, "tenant_id", None) != subscription.tenant_id:
+                form.add_error(None, _("The selected target belongs to a different tenant than the subscription."))
+                return render(request, self.template_name, {"form": form, "subscription": subscription})
 
             content_type = ContentType.objects.get_for_model(target_obj)
 

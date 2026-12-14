@@ -634,7 +634,7 @@ class CheckLicenseSeatsTests(TestCase):
     def test_cross_tenant_asset_seat_flagged(self):
         license_ = self._license("Seat License A")
         asset = Asset.objects.create(name="Seat Asset", tenant=self.t.managed, asset_tag="SEAT-AST-1")
-        seat = LicenseSeatAssignment.objects.create(license=license_, asset=asset)
+        seat = LicenseSeatAssignment.objects.bulk_create([LicenseSeatAssignment(license=license_, asset=asset)])[0]
 
         findings = check_license_seats()
         matches = [f for f in findings if f.pk == seat.pk]
@@ -649,7 +649,9 @@ class CheckLicenseSeatsTests(TestCase):
             upn="seat.holder@managed.example.com",
             tenant=self.t.managed,
         )
-        seat = LicenseSeatAssignment.objects.create(license=license_, assigned_holder=holder)
+        seat = LicenseSeatAssignment.objects.bulk_create(
+            [LicenseSeatAssignment(license=license_, assigned_holder=holder)]
+        )[0]
 
         findings = check_license_seats()
         matches = [f for f in findings if f.pk == seat.pk]

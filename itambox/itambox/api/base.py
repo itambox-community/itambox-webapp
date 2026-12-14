@@ -60,7 +60,9 @@ class BaseModelSerializer(serializers.ModelSerializer[Any]):
     # typing: third-party-untyped: DRF passes parser-native input before serializer validation
     def to_internal_value(self, data: Any) -> object:
         if self.nested:
-            queryset = self.Meta.model.objects.all()
+            queryset: Any = self.Meta.model.objects.all()
+            if hasattr(queryset, "for_scope"):
+                queryset = queryset.for_scope(Scope.current())
             return get_related_object_by_attrs(queryset, data)
         return super().to_internal_value(data)
 

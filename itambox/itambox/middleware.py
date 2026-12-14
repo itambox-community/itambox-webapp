@@ -7,6 +7,7 @@ from typing import Any
 from django.apps import apps
 from django.contrib import messages
 from django.http import HttpRequest
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext as _
 
 from core.authorization_cache import begin_authorization_request, end_authorization_request
@@ -63,12 +64,14 @@ class CurrentUserMiddleware:
 
     def __call__(self, request):
         tokens = self.process_request(request)
+        response = None
         try:
             response = self.get_response(request)
-        # broad except: cleanup-reraise: restores the user and request-id context vars, then re-raises
-        except Exception as e:
-            self.process_response(request, None, tokens)
-            raise e
+        finally:
+            # Runs for BaseException (cancellation, SystemExit) as well, so the
+            # user / request-id context never leaks into the next request.
+            if response is None:
+                self.process_response(request, None, tokens)
         return self.process_response(request, response, tokens)
 
     def process_request(self, request):
@@ -125,8 +128,8 @@ class CSPMiddleware:
     def __call__(self, request):
         headers = getattr(request, "headers", {})
         parent_nonce = headers.get("X-CSP-Nonce") if headers.get("HX-Request") else ""
-        if not parent_nonce or not _CSP_NONCE_PATTERN.fullmatch(parent_nonce):
-            parent_nonce = base64.b64encode(os.urandom(16)).decode("utf-8")
+        if not self._is_issued_nonce(request, parent_nonce):
+            parent_nonce = self._issue_nonce(request)
         request.csp_nonce = parent_nonce
         nonce_token = set_current_csp_nonce(request.csp_nonce)
         try:
@@ -134,6 +137,29 @@ class CSPMiddleware:
             return self.process_response(request, response)
         finally:
             reset_current_csp_nonce(nonce_token)
+
+    @staticmethod
+    def _nonce_tag(request, random_part: str) -> str:
+        session_key = getattr(getattr(request, "session", None), "session_key", None) or ""
+        digest = salted_hmac("itambox.csp.nonce", f"{session_key}:{random_part}", algorithm="sha256").digest()
+        return base64.urlsafe_b64encode(digest[:12]).decode("ascii")
+
+    @classmethod
+    def _issue_nonce(cls, request) -> str:
+        """A fresh nonce: random part plus a tag binding it to the caller's session."""
+        random_part = base64.urlsafe_b64encode(os.urandom(12)).decode("ascii")
+        return random_part + cls._nonce_tag(request, random_part)
+
+    @classmethod
+    def _is_issued_nonce(cls, request, candidate: str) -> bool:
+        """Only a nonce this server issued for the same session may be reused by an HTMX fragment."""
+        if not candidate or not _CSP_NONCE_PATTERN.fullmatch(candidate) or len(candidate) != 32:
+            return False
+        session_key = getattr(getattr(request, "session", None), "session_key", None)
+        if not session_key:
+            return False
+        random_part = candidate[:16]
+        return constant_time_compare(candidate[16:], cls._nonce_tag(request, random_part))
 
     def process_response(self, request, response):
         if getattr(response, "_csp_default_none", False):
@@ -146,8 +172,8 @@ class CSPMiddleware:
             response["Content-Security-Policy"] = (
                 "default-src 'self'; "
                 f"script-src 'self' 'nonce-{nonce}'; "
-                f"style-src 'self'{style_nonce} https://rsms.me; "
-                f"style-src-elem 'self'{style_nonce} https://rsms.me; "
+                f"style-src 'self'{style_nonce}; "
+                f"style-src-elem 'self'{style_nonce}; "
                 "style-src-attr 'unsafe-inline'; "
                 "img-src 'self' data:; "
                 "font-src 'self'; "
@@ -162,8 +188,8 @@ class CSPMiddleware:
             response["Content-Security-Policy"] = (
                 "default-src 'self'; "
                 "script-src 'self'; "
-                "style-src 'self' https://rsms.me; "
-                "style-src-elem 'self' https://rsms.me; "
+                "style-src 'self'; "
+                "style-src-elem 'self'; "
                 "style-src-attr 'unsafe-inline'; "
                 "img-src 'self' data:; "
                 "font-src 'self'; "
@@ -233,7 +259,10 @@ class TenantMiddleware:
                 session_tenant_id = None
                 session_group_id = None
             else:
-                session_tenant_id = query_tenant_id
+                # A non-numeric value must never reach the session (it would
+                # break every later request); treat it as no selection change.
+                parsed = TenantMiddleware._parse_id(query_tenant_id)
+                session_tenant_id = parsed if parsed is not None else request.session.get("active_tenant_id")
                 session_group_id = None
             request.session["active_tenant_id"] = session_tenant_id
             if "active_tenant_group_id" in request.session:
