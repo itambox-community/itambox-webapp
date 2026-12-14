@@ -132,8 +132,10 @@ def get_ancestor_tenant_group_ids(group_id: int | None, live_only: bool = False)
 
 def expand_to_tenant_group_ancestors(seed_ids) -> set[int]:
     """The seeds plus every live ancestor of a live seed (path to the root)."""
-    parents = _parent_map(True)
     visible = set(seed_ids)
+    if not visible:
+        return visible
+    parents = _parent_map(True)
     frontier = set(visible)
     while frontier:
         next_ids = {parents.get(pk) for pk in frontier}

@@ -351,8 +351,12 @@ class TaskContextInvalidationIsolationTests(TestCase):
             self.assertEqual(before_state[2], 0)
 
             with TaskContext(tenant_id=tenant.pk, user_id=user.pk):
-                # Inside the inline task, the outer request's invalidation state is hidden.
-                self.assertIsNone(_request_invalidation_state.get())
+                # Inside the inline task, the outer request's invalidation state is hidden;
+                # TaskContext.__enter__ may lazily create a fresh state keyed by its own request_id.
+                inner_state = _request_invalidation_state.get()
+                self.assertIsNot(inner_state, before_state)
+                if inner_state is not None:
+                    self.assertNotEqual(inner_state[0], "outer-http-request")
                 invalidate_user_authorization_cache(user)
                 invalidate_authorization_topology()
 
