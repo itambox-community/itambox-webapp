@@ -7,7 +7,7 @@ from uuid import uuid4
 from django.core.cache import cache
 from django.db import transaction
 
-from core.context import get_current_request_id
+from core.context import clear_tenant_group_tree_cache, get_current_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,20 @@ def _cache_key(user_id):
 def begin_authorization_request(request_id):
     """Create isolated invalidation epochs and return their reset token."""
     return _request_invalidation_state.set((request_id, {}, 0))
+
+
+def isolate_authorization_request():
+    """Bind a fresh (lazily created) invalidation state; return the undo token.
+
+    An inline task running inside an HTTP request must neither see the request's
+    epochs nor leave its own behind: pass the token to ``restore_authorization_request``.
+    """
+    return _request_invalidation_state.set(None)
+
+
+def restore_authorization_request(token) -> None:
+    """Reset the invalidation state bound by ``isolate_authorization_request``."""
+    _request_invalidation_state.reset(token)
 
 
 def end_authorization_request(token=None):
@@ -155,6 +169,7 @@ def invalidate_user_authorization_cache(user, *, using=None):
 
 def invalidate_authorization_topology(*, using=None):
     """Invalidate permission caches affected by tenant/group topology changes."""
+    clear_tenant_group_tree_cache()
     _mark_request_topology_invalidated()
     _publish_topology_version()
     _repeat_after_commit(_publish_topology_version, using=using)

@@ -40,53 +40,107 @@ def tenant_model():
     return apps.get_model("organization", "Tenant")
 
 
-def get_descendant_tenant_group_ids(group_id: int | None, live_only: bool = False) -> set[int]:
-    if group_id is None:
-        return set()
+def _tree_cache() -> dict:
+    """The context-scoped ``TenantGroup`` tree cache (one shape, one owner).
+
+    Keys: ``("parents", live_only)`` -> ``{pk: parent_id}`` (one query per
+    context), ``("descendants" | "ancestors", pk, live_only)`` -> ``frozenset``.
+    ``set_current_*`` and topology writes (``invalidate_authorization_topology``)
+    reset it, so a mutated tree is never served stale.
+    """
     cache = _descendant_group_ids_cache.get()
     if cache is None:
         cache = {}
         _descendant_group_ids_cache.set(cache)
-    cache_key = (group_id, live_only)
-    if cache_key in cache:
-        return cache[cache_key]
-    group_model = tenant_group_model()
-    if live_only and not group_model._base_manager.filter(pk=group_id, deleted_at__isnull=True).exists():
-        cache[cache_key] = set()
+    return cache
+
+
+def _parent_map(live_only: bool) -> dict[int, int | None]:
+    cache = _tree_cache()
+    key = ("parents", live_only)
+    parents = cache.get(key)
+    if parents is None:
+        groups = tenant_group_model()._base_manager.all()
+        if live_only:
+            groups = groups.filter(deleted_at__isnull=True)
+        parents = dict(groups.values_list("pk", "parent_id"))
+        cache[key] = parents
+    return parents
+
+
+def _children_map(live_only: bool) -> dict[int, list[int]]:
+    cache = _tree_cache()
+    key = ("children", live_only)
+    children = cache.get(key)
+    if children is None:
+        children = {}
+        for pk, parent_id in _parent_map(live_only).items():
+            if parent_id is not None:
+                children.setdefault(parent_id, []).append(pk)
+        cache[key] = children
+    return children
+
+
+def live_tenant_group_ids() -> frozenset[int]:
+    """Every live ``TenantGroup`` id, from the cached parent map."""
+    return frozenset(_parent_map(True))
+
+
+def get_descendant_tenant_group_ids(group_id: int | None, live_only: bool = False) -> set[int]:
+    if group_id is None:
         return set()
-    ids = {group_id}
-    frontier = [group_id]
-    while frontier:
-        children = list(
-            group_model._base_manager.filter(
-                parent_id__in=frontier, **({"deleted_at__isnull": True} if live_only else {})
-            )
-            .exclude(pk__in=ids)
-            .values_list("pk", flat=True)
-        )
-        if not children:
-            break
-        ids.update(children)
-        frontier = children
-    cache[cache_key] = ids
-    return ids
+    cache = _tree_cache()
+    cache_key = ("descendants", group_id, live_only)
+    cached = cache.get(cache_key)
+    if cached is None:
+        if live_only and group_id not in _parent_map(True):
+            cached = frozenset()
+        else:
+            children = _children_map(live_only)
+            ids = {group_id}
+            frontier = [group_id]
+            while frontier:
+                node = frontier.pop()
+                for child in children.get(node, ()):
+                    if child not in ids:
+                        ids.add(child)
+                        frontier.append(child)
+            cached = frozenset(ids)
+        cache[cache_key] = cached
+    return set(cached)
 
 
 def get_ancestor_tenant_group_ids(group_id: int | None, live_only: bool = False) -> set[int]:
     if group_id is None:
         return set()
-    groups = tenant_group_model()._base_manager.all()
-    if live_only:
-        groups = groups.filter(deleted_at__isnull=True)
-    parent_by_id = dict(groups.values_list("pk", "parent_id"))
-    if group_id not in parent_by_id:
-        return set()
-    seen = set()
-    node = group_id
-    while node is not None and node not in seen and node in parent_by_id:
-        seen.add(node)
-        node = parent_by_id[node]
-    return seen if node is None else set()
+    cache = _tree_cache()
+    cache_key = ("ancestors", group_id, live_only)
+    cached = cache.get(cache_key)
+    if cached is None:
+        parent_by_id = _parent_map(live_only)
+        cached = frozenset()
+        if group_id in parent_by_id:
+            seen = set()
+            node = group_id
+            while node is not None and node not in seen and node in parent_by_id:
+                seen.add(node)
+                node = parent_by_id[node]
+            cached = frozenset(seen) if node is None else frozenset()
+        cache[cache_key] = cached
+    return set(cached)
+
+
+def expand_to_tenant_group_ancestors(seed_ids) -> set[int]:
+    """The seeds plus every live ancestor of a live seed (path to the root)."""
+    parents = _parent_map(True)
+    visible = set(seed_ids)
+    frontier = set(visible)
+    while frontier:
+        next_ids = {parents.get(pk) for pk in frontier}
+        next_ids.discard(None)
+        frontier = next_ids - visible
+        visible |= frontier
+    return visible
 
 
 def accessible_tenant_ids(user):

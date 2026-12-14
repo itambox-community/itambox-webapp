@@ -421,7 +421,7 @@ class PluginComposeTestCase(SimpleTestCase):
         class DynamicViewSet(_HostOwnedViewSetDefaults, Base):
             pass
 
-        def _scope_group_rows(queryset, scope, get_descendant_group_ids):
+        def _scope_group_rows(queryset, scope):
             return queryset.filter(pk=42)
 
         scope = Scope(Scope.GROUP, group=types.SimpleNamespace(pk=7))

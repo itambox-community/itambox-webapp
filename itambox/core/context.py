@@ -173,22 +173,85 @@ def get_current_all_accessible() -> bool:
     return _current_all_accessible.get()
 
 
+# Public field name -> ContextVar for ``push_context``. The tree cache is not
+# listed: it is derived state, reset implicitly whenever a scope field changes.
+_CONTEXT_FIELDS = {
+    "request_id": _request_id,
+    "user": _current_user,
+    "tenant": _current_tenant,
+    "tenant_group": _current_tenant_group,
+    "membership": _current_membership,
+    "all_accessible": _current_all_accessible,
+    "system_authorization_scope": _system_authorization_scope,
+    "issued_system_authorizations": _issued_system_authorizations,
+}
+_SCOPE_FIELDS = frozenset({"tenant", "tenant_group", "membership", "all_accessible"})
+
+
+ContextToken = tuple[contextvars.ContextVar[Any], contextvars.Token[Any]]
+ContextTokens = tuple[ContextToken, ...]
+
+
+def clear_tenant_group_tree_cache() -> None:
+    """Discard the per-context ``TenantGroup`` tree cache (e.g. after topology writes)."""
+    _descendant_group_ids_cache.set(None)
+
+
+def push_context(**values: Any) -> ContextTokens:
+    """Bind the named context fields and return the tokens that undo it.
+
+    Every ``ContextVar.set`` yields a token, and ``restore_context`` resets them
+    in reverse order, so the exact outer state returns even when the bound code
+    set the variables again (or raised). Binding any scope field also starts a
+    fresh ``TenantGroup`` tree cache, restored with the rest.
+    """
+    unknown = set(values) - set(_CONTEXT_FIELDS)
+    if unknown:
+        raise TypeError(f"unknown context fields: {sorted(unknown)}")
+    tokens = []
+    for name, var in _CONTEXT_FIELDS.items():
+        if name in values:
+            tokens.append((var, var.set(values[name])))
+    if values.keys() & _SCOPE_FIELDS:
+        tokens.append((_descendant_group_ids_cache, _descendant_group_ids_cache.set(None)))
+    return tuple(tokens)
+
+
+def snapshot_scope() -> ContextTokens:
+    """Token handle that restores the current tenant scope on ``restore_context``."""
+    return push_context(
+        tenant=_current_tenant.get(),
+        tenant_group=_current_tenant_group.get(),
+        membership=_current_membership.get(),
+        all_accessible=_current_all_accessible.get(),
+    )
+
+
+def restore_context(tokens: ContextTokens) -> None:
+    """Undo ``push_context`` in reverse order; every reset runs even if one fails."""
+    error = None
+    for var, token in reversed(tokens):
+        try:
+            var.reset(token)
+        except (ValueError, RuntimeError) as exc:
+            error = error or exc
+    if error is not None:
+        raise error
+
+
 @contextmanager
-def override_current_tenant_scope(tenant: Optional[Any], membership: Optional[Any] = None):
-    """Temporarily bind one tenant scope and restore the exact outer state."""
-    tenant_token = _current_tenant.set(tenant)
-    group_token = _current_tenant_group.set(None)
-    membership_token = _current_membership.set(membership)
-    all_accessible_token = _current_all_accessible.set(False)
-    cache_token = _descendant_group_ids_cache.set(None)
+def scoped_context(**values: Any):
+    """Context-manager form of ``push_context`` / ``restore_context``."""
+    tokens = push_context(**values)
     try:
         yield
     finally:
-        _descendant_group_ids_cache.reset(cache_token)
-        _current_all_accessible.reset(all_accessible_token)
-        _current_membership.reset(membership_token)
-        _current_tenant_group.reset(group_token)
-        _current_tenant.reset(tenant_token)
+        restore_context(tokens)
+
+
+def override_current_tenant_scope(tenant: Optional[Any], membership: Optional[Any] = None):
+    """Temporarily bind one tenant scope and restore the exact outer state."""
+    return scoped_context(tenant=tenant, tenant_group=None, membership=membership, all_accessible=False)
 
 
 def get_current_request_id():

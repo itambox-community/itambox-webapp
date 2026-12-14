@@ -10,22 +10,18 @@ from django.apps import apps
 from django.core.exceptions import PermissionDenied
 
 from core import tenant_scope
+from core.authorization_cache import isolate_authorization_request, restore_authorization_request
 from core.context import (
+    ContextTokens,
     SystemAuthorizationContext,
-    _current_user,
     _issue_system_authorization,
-    _issued_system_authorizations,
-    _request_id,
-    _system_authorization_scope,
-    get_current_all_accessible,
-    get_current_membership,
     get_current_request_id,
     get_current_tenant,
-    get_current_tenant_group,
+    push_context,
+    restore_context,
     set_current_all_accessible,
     set_current_membership,
     set_current_tenant,
-    set_current_tenant_group,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,35 +38,20 @@ def task_failure_audit_context():
     tenant scope for the duration of the failure write, then restores every
     captured value exactly.
     """
-    previous = (
-        _request_id.get(),
-        _current_user.get(),
-        get_current_tenant(),
-        get_current_membership(),
-        get_current_tenant_group(),
-        get_current_all_accessible(),
-        _system_authorization_scope.get(),
-        _issued_system_authorizations.get(),
+    tokens = push_context(
+        request_id=uuid.uuid4(),
+        user=None,
+        tenant=None,
+        membership=None,
+        tenant_group=None,
+        all_accessible=False,
+        system_authorization_scope=None,
+        issued_system_authorizations=(),
     )
-    _request_id.set(uuid.uuid4())
-    _current_user.set(None)
-    set_current_tenant(None)
-    set_current_membership(None)
-    set_current_tenant_group(None)
-    set_current_all_accessible(False)
-    _system_authorization_scope.set(None)
-    _issued_system_authorizations.set(())
     try:
         yield
     finally:
-        _request_id.set(previous[0])
-        _current_user.set(previous[1])
-        set_current_tenant(previous[2])
-        set_current_membership(previous[3])
-        set_current_tenant_group(previous[4])
-        set_current_all_accessible(previous[5])
-        _system_authorization_scope.set(previous[6])
-        _issued_system_authorizations.set(previous[7])
+        restore_context(tokens)
 
 
 class TaskContext:
@@ -107,18 +88,11 @@ class TaskContext:
     user: _TaskUser | None
     _entered: bool
 
-    # The context captured on entry, restored verbatim on exit. Declared here
-    # rather than initialised in ``__init__`` because they are bound by
-    # ``__enter__`` only -- an un-entered TaskContext deliberately has nothing
-    # to restore.
-    _prev_request_id: uuid.UUID | None
-    _prev_user: object | None
-    _prev_tenant: _TaskTenant | None
-    _prev_membership: object | None
-    _prev_tenant_group: object | None
-    _prev_all_accessible: bool
-    _prev_system_authorization_scope: object | None
-    _prev_issued_system_authorizations: tuple[SystemAuthorizationContext, ...]
+    # Tokens bound by ``__enter__``; resetting them restores the exact outer
+    # context (including the enclosing request's authorization invalidation
+    # state). Absent until entered -- an un-entered TaskContext restores nothing.
+    _tokens: ContextTokens
+    _authorization_token: object
 
     # The identity that makes an authorization this scope's own: an opaque
     # object compared by identity, never by value.
@@ -141,38 +115,34 @@ class TaskContext:
         self._entered = False
 
     def __enter__(self) -> Self:
-        # Capture the context active on entry so __exit__ can restore it.
-        self._prev_request_id = _request_id.get()
-        self._prev_user = _current_user.get()
-        self._prev_tenant = get_current_tenant()
-        self._prev_membership = get_current_membership()
-        self._prev_tenant_group = get_current_tenant_group()
-        self._prev_all_accessible = get_current_all_accessible()
-        self._prev_system_authorization_scope = _system_authorization_scope.get()
-        self._prev_issued_system_authorizations = _issued_system_authorizations.get()
-
         # Every task starts from an explicit, isolated scope. In particular,
         # TaskContext(None, None) is a system/global task and must not inherit a
         # caller's tenant, group, all-accessible flag, or membership. A scoped
         # task binds only an ACTIVE membership for exactly its user and tenant.
-        set_current_tenant(None)
-        set_current_tenant_group(None)
-        set_current_membership(None)
-        set_current_all_accessible(False)
-        _current_user.set(None)
+        # The task identity is installed before resolving any explicit tenant or
+        # principal: a setup failure inside a synchronous task must never log or
+        # attribute work to the surrounding web request's request ID.
         self._system_authorization_issuer = object()
-        _system_authorization_scope.set(self._system_authorization_issuer)
-        _issued_system_authorizations.set(())
-        # Install the task identity before resolving any explicit tenant or
-        # principal. A setup failure inside a synchronous task must never log
-        # or attribute work to the surrounding web request's request ID.
-        _request_id.set(uuid.uuid4())
+        self._tokens = push_context(
+            tenant=None,
+            tenant_group=None,
+            membership=None,
+            all_accessible=False,
+            user=None,
+            system_authorization_scope=self._system_authorization_issuer,
+            issued_system_authorizations=(),
+            request_id=uuid.uuid4(),
+        )
+        # An inline (``Q_CLUSTER['sync']``) task inside a request gets its own
+        # invalidation state and leaves the request's untouched.
+        self._authorization_token = isolate_authorization_request()
 
         try:
             self._resolve_principal_and_tenant()
             if self.tenant is None:
                 set_current_all_accessible(self.all_accessible)
-            _current_user.set(self.user)
+            push_user = push_context(user=self.user)
+            self._tokens += push_user
             if self.tenant:
                 set_current_tenant(self.tenant)
                 if self.user:
@@ -265,14 +235,8 @@ class TaskContext:
                 raise PermissionDenied("Task principal cannot access target tenant")
 
     def _restore_context(self) -> None:
-        _issued_system_authorizations.set(self._prev_issued_system_authorizations)
-        _system_authorization_scope.set(self._prev_system_authorization_scope)
-        _request_id.set(self._prev_request_id)
-        _current_user.set(self._prev_user)
-        set_current_tenant(self._prev_tenant)
-        set_current_tenant_group(self._prev_tenant_group)
-        set_current_membership(self._prev_membership)
-        set_current_all_accessible(self._prev_all_accessible)
+        restore_authorization_request(self._authorization_token)
+        restore_context(self._tokens)
 
     def __exit__(
         self,
