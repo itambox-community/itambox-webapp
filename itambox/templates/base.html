@@ -41,19 +41,15 @@
         (function(){try{var p=localStorage.getItem('itambox-show-filters');var show=p==='false'?false:(p==='true'?true:!(window.innerWidth<768));if(!show)document.documentElement.classList.add('itambox-filters-hidden');}catch(e){}})();
     </script>
     <!-- CSS files -->
-    <link href="{% static 'dist/vendor/tabler/css/tabler.min.css' %}"
+    <link href="{% static 'dist/vendor/tabler/css/tabler.min.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/tabler/css/tabler.min.css' %}"
           rel="stylesheet" />
-    <link href="{% static 'dist/vendor/tabler/css/tabler-flags.min.css' %}"
+    <link href="{% static 'dist/vendor/tabler/css/tabler-vendors.min.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/tabler/css/tabler-vendors.min.css' %}"
           rel="stylesheet" />
-    <link href="{% static 'dist/vendor/tabler/css/tabler-payments.min.css' %}"
-          rel="stylesheet" />
-    <link href="{% static 'dist/vendor/tabler/css/tabler-vendors.min.css' %}"
-          rel="stylesheet" />
-    <link href="{% static 'dist/vendor/tom-select/css/tom-select.bootstrap5.css' %}"
+    <link href="{% static 'dist/vendor/tom-select/css/tom-select.bootstrap5.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/tom-select/css/tom-select.bootstrap5.css' %}"
           rel="stylesheet">
-    <link href="{% static 'dist/vendor/mdi/css/materialdesignicons.min.css' %}"
+    <link href="{% static 'dist/vendor/mdi/css/materialdesignicons.min.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/mdi/css/materialdesignicons.min.css' %}"
           rel="stylesheet" />
-    <link href="{% static 'dist/vendor/gridstack/gridstack.min.css' %}"
+    <link href="{% static 'dist/vendor/gridstack/gridstack.min.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/gridstack/gridstack.min.css' %}"
           rel="stylesheet" />
     <link href="{% static 'dist/itambox.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/itambox.css' %}"
           rel="stylesheet" />
@@ -87,7 +83,7 @@
       });
     </script>
     {# HTMX (in head for early hx-* processing) #}
-    <script src="{% static 'dist/vendor/htmx.min.js' %}"></script>
+    <script src="{% static 'dist/vendor/htmx.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/htmx.min.js' %}"></script>
     {% block extra_head %}{% endblock %}
     {% if object %}
       {% plugin_template_content object "head" object %}
@@ -105,7 +101,7 @@
     <div id="htmx-loading-indicator"
          class="htmx-indicator csp-style-f000ba256eb0">
       <div class="progress csp-style-589a3310b3a6">
-        <div class="progress-bar progress-bar-animated progress-bar-striped bg-primary csp-style-b7aa1ec0049d"></div>
+        <div class="progress-bar progress-bar-animated progress-bar-striped bg-primary w-100"></div>
       </div>
     </div>
     {% block layout %}{% endblock %}
@@ -125,10 +121,10 @@
     </div>
     {% include "global_includes/_plugin_diagnostics.html" %}
     {# Vendor JS (preserves global assignments — bootstrap, GridStack, TomSelect) #}
-    <script src="{% static 'dist/vendor/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'dist/vendor/gridstack-all.js' %}"></script>
-    <script src="{% static 'dist/vendor/tom-select.complete.min.js' %}"></script>
-    <script src="{% static 'dist/vendor/html5-qrcode.min.js' %}"></script>
+    <script src="{% static 'dist/vendor/bootstrap.bundle.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'dist/vendor/gridstack-all.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/gridstack-all.js' %}"></script>
+    <script src="{% static 'dist/vendor/tom-select.complete.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/tom-select.complete.min.js' %}"></script>
+    <script src="{% static 'dist/vendor/html5-qrcode.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/html5-qrcode.min.js' %}"></script>
     {# Django JS i18n catalog — defines gettext/ngettext/interpolate before the app bundle (same-origin, CSP 'self') #}
     <script src="{% url 'javascript-catalog' %}"></script>
     {# Application modules bundle #}

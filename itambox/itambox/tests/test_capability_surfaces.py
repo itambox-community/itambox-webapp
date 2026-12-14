@@ -6,6 +6,7 @@ three readers to the same source.
 """
 
 import os
+import re
 from collections import namedtuple
 from io import StringIO
 from pathlib import Path
@@ -222,13 +223,49 @@ def _attribute(name: str, value: str) -> str:
 class TestAssetCacheBusting:
     """A redeploy of the same release must not leave browsers on the old assets."""
 
-    def test_the_shells_stamp_both_assets_with_the_build(self):
-        css_stamp = "?v={{ settings.VERSION }}-{% asset_version 'dist/itambox.css' %}"
-        js_stamp = "{% asset_version 'dist/itambox.js' %}"
-        for name in ("base.html", "base_public.html"):
-            markup = (_APP_ROOT / "templates" / name).read_text(encoding="utf-8")
-            assert css_stamp in markup, f"{name} does not stamp the stylesheet"
-            assert js_stamp in markup, f"{name} does not stamp the bundle"
+    _STAMP_TEMPLATE = "?v={{ settings.VERSION }}-{% asset_version '<path>' %}"
+
+    @classmethod
+    def _expected_stamp(cls, asset_path: str) -> str:
+        return cls._STAMP_TEMPLATE.replace("<path>", asset_path)
+
+    def test_the_shells_stamp_built_and_vendor_assets(self):
+        base_markup = (_APP_ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+        public_markup = (_APP_ROOT / "templates" / "base_public.html").read_text(encoding="utf-8")
+        graphiql_markup = (_APP_ROOT / "templates" / "graphql" / "graphiql.html").read_text(encoding="utf-8")
+        receipt_markup = (
+            _APP_ROOT / "compliance" / "templates" / "compliance" / "custody" / "receipt_success.html"
+        ).read_text(encoding="utf-8")
+        sign_error_markup = (
+            _APP_ROOT / "compliance" / "templates" / "compliance" / "custody" / "sign_error.html"
+        ).read_text(encoding="utf-8")
+
+        for asset_path in ("dist/itambox.css", "dist/itambox.js"):
+            assert self._expected_stamp(asset_path) in base_markup, f"base.html does not stamp {asset_path}"
+
+        # Public shell keeps CSS stamped and omits the heavy app bundle (ECharts, etc.).
+        assert self._expected_stamp("dist/itambox.css") in public_markup
+        assert "dist/itambox.js" not in public_markup
+        assert "javascript-catalog" not in public_markup
+
+        # Unused Tabler stylesheets stay out of the authenticated shell.
+        assert "tabler-flags.min.css" not in base_markup
+        assert "tabler-payments.min.css" not in base_markup
+
+        # Every vendor CSS/JS reference across these shells carries a build stamp.
+        vendor_ref = re.compile(r"\{%\s*static\s+'(dist/vendor/[^']+)'\s*%\}")
+        for name, markup in (
+            ("base.html", base_markup),
+            ("base_public.html", public_markup),
+            ("graphiql.html", graphiql_markup),
+            ("receipt_success.html", receipt_markup),
+            ("sign_error.html", sign_error_markup),
+        ):
+            refs = vendor_ref.findall(markup)
+            assert refs, f"{name} expected at least one vendor asset reference"
+            for asset_path in refs:
+                expected = f"{{% static {asset_path!r} %}}{self._expected_stamp(asset_path)}"
+                assert expected in markup, f"{name} does not stamp {asset_path}"
 
     def test_the_stamp_follows_the_built_file_not_the_release(self, tmp_path):
         built = tmp_path / "itambox.css"
@@ -237,6 +274,31 @@ class TestAssetCacheBusting:
 
         assert asset_stamp("dist/itambox.css", finder=lambda _path: str(built)) == "1700000000"
         assert asset_stamp("dist/itambox.css", finder=lambda _path: None) == str(settings.VERSION)
+
+    def test_inline_migration_stylesheet_has_no_dead_or_duplicate_rules(self):
+        scss_path = _APP_ROOT / "static" / "src" / "styles" / "_inline-migration.scss"
+        blocks = re.findall(r"\.([a-z0-9-]+)\s*\{([^}]*)\}", scss_path.read_text(encoding="utf-8"), re.S)
+        assert blocks, "_inline-migration.scss should define utility classes"
+
+        normalized: dict[str, list[str]] = {}
+        for class_name, body in blocks:
+            key = " ".join(line.strip() for line in body.strip().splitlines())
+            normalized.setdefault(key, []).append(class_name)
+
+        duplicates = {decl: names for decl, names in normalized.items() if len(names) > 1}
+        assert duplicates == {}, f"Duplicate declarations in _inline-migration.scss: {duplicates}"
+
+        haystack = "\n".join(
+            path.read_text(encoding="utf-8", errors="ignore")
+            for path in _APP_ROOT.rglob("*")
+            if path.is_file()
+            and path.suffix in {".html", ".py", ".ts", ".js", ".scss"}
+            and path != scss_path
+            and "node_modules" not in path.parts
+            and not ("static" in path.parts and "dist" in path.parts)
+        )
+        unused = [name for name, _body in blocks if name not in haystack]
+        assert unused == [], f"Unused classes in _inline-migration.scss: {unused}"
 
 
 class TestTemplateCommentContracts:
