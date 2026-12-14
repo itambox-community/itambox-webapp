@@ -9,6 +9,10 @@ occurrence must say why in place or the gate fails:
 * ``unscoped`` -- ``X._base_manager`` / ``X.all_objects`` inside a view, form,
   serializer, service, background task, GraphQL schema, signal, filter or auth
   module. Annotate with ``# unscoped: <reason>``.
+* ``unscoped-objects`` -- ``Model.objects`` on an ``ExplicitScope*Manager``
+  model inside those same layers without a chained ``.for_scope(...)`` or
+  ``.filter_by_tenant(...)`` call (pure writes ``create`` / ``bulk_create`` and
+  empty ``none`` are exempt). Annotate with ``# unscoped-objects: <reason>``.
 * ``provider-slot`` -- a new ``SingleProviderSlot[...]("name")`` instance.
   Annotate with ``# provider-slot: <reason>``.
 * ``source-text`` -- ``inspect.getsource`` / ``ast.parse`` inside a test module
@@ -48,23 +52,29 @@ SCHEMA_VERSION = 1
 CANONICAL_PYTHON = (3, 12)
 
 RULE_UNSCOPED = "unscoped"
+RULE_UNSCOPED_OBJECTS = "unscoped-objects"
 RULE_PROVIDER_SLOT = "provider-slot"
 RULE_SOURCE_TEXT = "source-text"
 
 # rule -> what an in-place reason has to justify.
 RULES = {
     RULE_UNSCOPED: "reads or writes through an unscoped manager (_base_manager / all_objects)",
+    RULE_UNSCOPED_OBJECTS: ("reads an ExplicitScope model through .objects without .for_scope() / .filter_by_tenant()"),
     RULE_PROVIDER_SLOT: "adds a single-implementation provider slot",
     RULE_SOURCE_TEXT: "asserts on source text (inspect.getsource / ast.parse) in a test module",
 }
 
 # ``# <rule>: <reason>``
-MARKER_PATTERN = r"\b(?P<rule>unscoped|provider-slot|source-text)\s*:"
-ANNOTATION_PATTERN = r"\b(?P<rule>unscoped|provider-slot|source-text)\s*:\s*(?P<reason>\S.*?)\s*$"
+MARKER_PATTERN = r"\b(?P<rule>unscoped-objects|unscoped|provider-slot|source-text)\s*:"
+ANNOTATION_PATTERN = r"\b(?P<rule>unscoped-objects|unscoped|provider-slot|source-text)\s*:\s*(?P<reason>\S.*?)\s*$"
 MARKER_RE = re.compile(MARKER_PATTERN)
 ANNOTATION_RE = re.compile(ANNOTATION_PATTERN)
 
 UNSCOPED_ATTRIBUTES = frozenset({"_base_manager", "all_objects"})
+EXPLICIT_SCOPE_MANAGER_NAMES = frozenset({"ExplicitScopeManager", "ExplicitScopeSoftDeleteManager"})
+EXPLICIT_SCOPE_QUERYSET_NAMES = frozenset({"TenantScopingQuerySet", "TenantScopingSoftDeleteQuerySet"})
+SCOPED_QUERYSET_METHODS = frozenset({"for_scope", "filter_by_tenant"})
+UNSCOPED_OBJECTS_SAFE_METHODS = frozenset({"create", "bulk_create", "none"})
 # Words in a path component (split on ``_`` and ``.``) that put a module in the
 # presentation, service, task, schema, signal, filter or auth layer the
 # unscoped rule governs.
@@ -166,16 +176,153 @@ def _statement_span(statement):
     return statement.lineno, statement.end_lineno
 
 
+def is_model_path(relative_path):
+    if is_test_path(relative_path):
+        return False
+    parts = relative_path.split("/")
+    return "models" in parts[:-1] or parts[-1] == "models.py"
+
+
+def _dotted_leaf(node):
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _is_explicit_objects_rhs(value, managers, querysets):
+    if not isinstance(value, ast.Call):
+        return False
+    func = value.func
+    if _dotted_leaf(func) in managers:
+        return True
+    if isinstance(func, ast.Attribute) and func.attr == "as_manager":
+        return _dotted_leaf(func.value) in querysets
+    if isinstance(func, ast.Call) and isinstance(func.func, ast.Attribute) and func.func.attr == "from_queryset":
+        if _dotted_leaf(func.func.value) in managers:
+            return True
+        if func.args and _dotted_leaf(func.args[0]) in querysets:
+            return True
+    return False
+
+
+def _extract_class_metadata(tree, direct_bases, from_qs_bases, objects_rhs):
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+        direct = []
+        from_qs = []
+        for base in node.bases:
+            if (
+                isinstance(base, ast.Call)
+                and isinstance(base.func, ast.Attribute)
+                and base.func.attr == "from_queryset"
+            ):
+                arg_name = _dotted_leaf(base.args[0]) if base.args else None
+                from_qs.append((_dotted_leaf(base.func.value), arg_name))
+            else:
+                name = _dotted_leaf(base)
+                if name:
+                    direct.append(name)
+        direct_bases[node.name] = direct
+        from_qs_bases[node.name] = from_qs
+        for stmt in node.body:
+            if not isinstance(stmt, ast.Assign):
+                continue
+            for target in stmt.targets:
+                if isinstance(target, ast.Name) and target.id == "objects":
+                    objects_rhs[node.name] = stmt.value
+
+
+def _propagate_managers_and_querysets(direct_bases, from_qs_bases):
+    managers = set(EXPLICIT_SCOPE_MANAGER_NAMES)
+    querysets = set(EXPLICIT_SCOPE_QUERYSET_NAMES)
+    changed = True
+    while changed:
+        changed = False
+        for cls, bases in direct_bases.items():
+            if cls not in querysets and any(base in querysets for base in bases):
+                querysets.add(cls)
+                changed = True
+            if cls not in managers and (
+                any(base in managers for base in bases)
+                or any(recv in managers or qs in querysets for recv, qs in from_qs_bases[cls])
+            ):
+                managers.add(cls)
+                changed = True
+    return managers, querysets
+
+
+def _propagate_model_subclasses(direct_bases, models, non_explicit):
+    changed = True
+    while changed:
+        changed = False
+        for cls, bases in direct_bases.items():
+            if cls not in models and cls not in non_explicit and any(base in models for base in bases):
+                models.add(cls)
+                changed = True
+    return frozenset(models)
+
+
+def discover_explicit_scope_models(root, targets):
+    """Discover model classes backed by ExplicitScope* managers using AST only."""
+    direct_bases = {}
+    from_qs_bases = {}
+    objects_rhs = {}
+    for path, relative_path in iter_source_files(root, targets):
+        if not is_model_path(relative_path):
+            continue
+        try:
+            source = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise PolicyError(f"cannot read {relative_path}: {exc}") from exc
+        try:
+            tree = ast.parse(source, filename=relative_path)
+        except SyntaxError as exc:
+            raise PolicyError(f"cannot parse {relative_path}: {exc}") from exc
+        _extract_class_metadata(tree, direct_bases, from_qs_bases, objects_rhs)
+
+    managers, querysets = _propagate_managers_and_querysets(direct_bases, from_qs_bases)
+    models = {cls for cls, rhs in objects_rhs.items() if _is_explicit_objects_rhs(rhs, managers, querysets)}
+    non_explicit = set(objects_rhs) - models
+    return _propagate_model_subclasses(direct_bases, models, non_explicit)
+
+
+def _chained_attributes(node, parents):
+    """Collect chained attribute names following ``node`` (e.g. ``M.objects.a().b()`` -> ``['a', 'b']``)."""
+    attrs = []
+    current = node
+    while current in parents:
+        parent = parents[current]
+        if isinstance(parent, ast.Attribute) and parent.value is current:
+            attrs.append(parent.attr)
+            current = parent
+        elif isinstance(parent, ast.Call) and parent.func is current:
+            current = parent
+        else:
+            break
+    return attrs
+
+
 class _HatchCollector(ast.NodeVisitor):
     """Collect every rule hit with its enclosing scope path and statement."""
 
-    def __init__(self, check_unscoped, check_provider_slot, check_source_text):
+    def __init__(self, check_unscoped, check_provider_slot, check_source_text, explicit_scope_models=frozenset()):
         self.check_unscoped = check_unscoped
         self.check_provider_slot = check_provider_slot
         self.check_source_text = check_source_text
+        self.explicit_scope_models = explicit_scope_models
+        self.parents = {}
         self.scope = []
         self.statements = []
         self.hits = []
+
+    def collect(self, tree):
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                self.parents[child] = parent
+        self.visit(tree)
 
     def visit(self, node):
         is_statement = isinstance(node, ast.stmt)
@@ -194,9 +341,23 @@ class _HatchCollector(ast.NodeVisitor):
         context = "/".join(_scope_label(item) for item in self.scope)
         self.hits.append((rule, node, context, self.statements[-1] if self.statements else None))
 
+    def _is_unscoped_objects_read(self, node):
+        if node.attr != "objects" or not self.explicit_scope_models:
+            return False
+        if _dotted_leaf(node.value) not in self.explicit_scope_models:
+            return False
+        chained = _chained_attributes(node, self.parents)
+        if any(attr in SCOPED_QUERYSET_METHODS for attr in chained):
+            return False
+        if chained and chained[0] in UNSCOPED_OBJECTS_SAFE_METHODS:
+            return False
+        return True
+
     def visit_Attribute(self, node):
         if self.check_unscoped and node.attr in UNSCOPED_ATTRIBUTES:
             self._record(RULE_UNSCOPED, node)
+        if self.check_unscoped and self._is_unscoped_objects_read(node):
+            self._record(RULE_UNSCOPED_OBJECTS, node)
         if self.check_source_text and self._is_source_text(node):
             self._record(RULE_SOURCE_TEXT, node)
         self.generic_visit(node)
@@ -274,6 +435,7 @@ def _rules_for(relative_path):
 
 def collect_findings(root, targets):
     """Scan sources for unannotated and annotated escape-hatch occurrences."""
+    explicit_scope_models = discover_explicit_scope_models(root, targets)
     findings = collections.Counter()
     annotated = collections.Counter()
     malformed = []
@@ -289,8 +451,8 @@ def collect_findings(root, targets):
             tree = ast.parse(source, filename=relative_path)
         except SyntaxError as exc:
             raise PolicyError(f"cannot parse {relative_path}: {exc}") from exc
-        collector = _HatchCollector(*flags)
-        collector.visit(tree)
+        collector = _HatchCollector(*flags, explicit_scope_models=explicit_scope_models)
+        collector.collect(tree)
         lines = source.splitlines()
         for rule, node, context, statement in collector.hits:
             justified, problem, comment = _find_annotation(lines, statement, rule)
@@ -313,6 +475,10 @@ def compute_policy_fingerprint(targets):
         "annotation_pattern": ANNOTATION_PATTERN,
         "unscoped_attributes": sorted(UNSCOPED_ATTRIBUTES),
         "unscoped_layer_words": sorted(UNSCOPED_LAYER_WORDS),
+        "explicit_scope_manager_names": sorted(EXPLICIT_SCOPE_MANAGER_NAMES),
+        "explicit_scope_queryset_names": sorted(EXPLICIT_SCOPE_QUERYSET_NAMES),
+        "scoped_queryset_methods": sorted(SCOPED_QUERYSET_METHODS),
+        "unscoped_objects_safe_methods": sorted(UNSCOPED_OBJECTS_SAFE_METHODS),
         "provider_slot_name": PROVIDER_SLOT_NAME,
         "source_text_attributes": {key: sorted(value) for key, value in sorted(SOURCE_TEXT_ATTRIBUTES.items())},
         "source_text_names": sorted(SOURCE_TEXT_NAMES),
