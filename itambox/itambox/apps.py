@@ -11,6 +11,7 @@ from itambox.capabilities import (
     Capability,
     registry,
 )
+from itambox.registry import registry as model_registry
 
 
 def _plugin_activation_probe():
@@ -30,6 +31,9 @@ class ITAMBoxConfig(AppConfig):
 
     def ready(self):
         self._register_capabilities()
+        if not getattr(settings, "PLUGINS_ACTIVE", ()):
+            # No plugin will compose, so nothing may register later either.
+            model_registry._freeze_plugins()
 
     def _register_capabilities(self):
         registry.register_all(self._capabilities())

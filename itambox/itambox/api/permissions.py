@@ -35,6 +35,15 @@ class TokenPermissions(BasePermission):
             "Cannot apply {} on a view that does not set `.queryset` or have a `.get_queryset()` method."
         ).format(self.__class__.__name__)
 
+        # Resolve the model without evaluating get_queryset(): a view's queryset
+        # attribute (or serializer Meta model) already names it.
+        declared = getattr(view, "queryset", None)
+        if declared is not None:
+            return declared
+        serializer_class = getattr(view, "serializer_class", None)
+        model = getattr(getattr(serializer_class, "Meta", None), "model", None)
+        if model is not None:
+            return model._default_manager.none()
         if hasattr(view, "get_queryset"):
             queryset = view.get_queryset()
             assert queryset is not None, "{}.get_queryset() returned None".format(view.__class__.__name__)

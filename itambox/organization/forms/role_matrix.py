@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.apps import apps
 from django.utils.translation import gettext_lazy as _
 
+from itambox.registry import registry
 from organization.services.role_permission_policy import ROLE_PERMISSION_TARGETS, active_role_permission_targets
 
 ROLE_PERMISSION_PRESENTATION = {
@@ -376,3 +377,6 @@ def refresh_matrix_models() -> None:
     refreshed = build_matrix_models()
     MATRIX_MODELS.clear()
     MATRIX_MODELS.update(refreshed)
+
+
+registry.register_post_assemble_hook(refresh_matrix_models)
