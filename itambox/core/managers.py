@@ -34,8 +34,10 @@ from core.context import (  # noqa: F401 -- re-exported for existing importers
 from core.tenant_scope import (
     accessible_tenant_ids,
     build_accessible_tenant_permissions_map,
+    expand_to_tenant_group_ancestors,
     get_ancestor_tenant_group_ids,
     get_descendant_tenant_group_ids,
+    live_tenant_group_ids,
 )
 
 _AMBIENT = object()
@@ -149,42 +151,6 @@ def tenant_scope_declaration(model) -> TenantScopeDeclaration:
     )
 
 
-def _descendant_group_ids(group_id):
-    """Ids of ``group_id`` and its live descendants, memoized per context.
-
-    ``_base_manager`` (unscoped): TenantGroup.objects is itself tenant-scoped,
-    so using it here would recurse back into the scoping. ``exclude(seen)``: a
-    parent cycle in bad data must terminate the walk, not hang every scoped
-    request (mirrors the cycle-safe walk in
-    ``organization.access.get_descendant_tenant_group_ids``).
-    """
-    if not group_id:
-        return []
-    cache = _descendant_group_ids_cache.get()
-    if cache is None:
-        cache = {}
-        _descendant_group_ids_cache.set(cache)
-    if group_id in cache:
-        return cache[group_id]
-    TenantGroup = apps.get_model("organization", "TenantGroup")
-    descendant_ids = [group_id]
-    seen = {group_id}
-    to_check = [group_id]
-    while to_check:
-        children = list(
-            TenantGroup._base_manager.filter(parent_id__in=to_check, deleted_at__isnull=True)
-            .exclude(pk__in=seen)
-            .values_list("pk", flat=True)
-        )
-        if not children:
-            break
-        seen.update(children)
-        descendant_ids.extend(children)
-        to_check = children
-    cache[group_id] = descendant_ids
-    return descendant_ids
-
-
 class SoftDeleteQuerySet(models.QuerySet):
     def deleted(self) -> QuerySet:
         return self.filter(deleted_at__isnull=False)
@@ -224,7 +190,7 @@ class TenantScopingQuerySet(models.QuerySet):
         return group_ids
 
     @staticmethod
-    def _group_scope_tenant_ids(active_group, get_descendant_group_ids, Tenant, user=_AMBIENT):
+    def _group_scope_tenant_ids(active_group, Tenant, user=_AMBIENT):
         """Resolve allowed tenant ids for an active tenant-group scope.
 
         A member's group scope must cover EVERY tenant they can reach in the
@@ -244,7 +210,7 @@ class TenantScopingQuerySet(models.QuerySet):
         ambient permission gate's own per-group cache), so this key is
         covered by the same write-invalidation without any change there.
         """
-        allowed_group_ids = get_descendant_group_ids(active_group.pk)
+        allowed_group_ids = get_descendant_tenant_group_ids(active_group.pk, live_only=True)
         if user is _AMBIENT:
             user = get_current_user()
         if user and user.is_superuser:
@@ -280,14 +246,14 @@ class TenantScopingQuerySet(models.QuerySet):
             ).values_list("pk", flat=True)
         )
 
-    def _resolve_allowed_tenant_ids(self, scope, get_descendant_group_ids, Tenant):
+    def _resolve_allowed_tenant_ids(self, scope, Tenant):
         """Resolve the allowed tenant id set for whichever scope (single
         tenant / group / all-accessible) the ``Scope`` carries.
         """
         if scope.kind == Scope.TENANT:
             return [scope.tenant.pk]
         if scope.kind == Scope.GROUP:
-            return self._group_scope_tenant_ids(scope.group, get_descendant_group_ids, Tenant, user=scope.user)
+            return self._group_scope_tenant_ids(scope.group, Tenant, user=scope.user)
         # "All accessible tenants" scope: no single tenant or group is active,
         # but the request is NOT global. This never returns the unscoped
         # queryset, so it can never widen into the superuser/global view.
@@ -403,8 +369,7 @@ class TenantScopingQuerySet(models.QuerySet):
         if group_scope not in ("visible", "all"):
             raise ValueError("group_scope must be 'visible' or 'all'")
         Tenant = apps.get_model("organization", "Tenant")
-        get_descendant_group_ids = _descendant_group_ids
-        allowed_tenant_ids = self._resolve_allowed_tenant_ids(scope, get_descendant_group_ids, Tenant)
+        allowed_tenant_ids = self._resolve_allowed_tenant_ids(scope, Tenant)
         if required_permission is not None:
             allowed_tenant_ids = self._authorized_tenant_ids(
                 scope.user, allowed_tenant_ids, required_permission, mode=permission_mode
@@ -412,11 +377,9 @@ class TenantScopingQuerySet(models.QuerySet):
         if declaration.strategy == TenantScopeDeclaration.SELF_TENANT:
             return self.filter(pk__in=allowed_tenant_ids)
         if declaration.strategy == TenantScopeDeclaration.SELF_GROUP:
-            return self._scope_tenant_group_rows(scope, get_descendant_group_ids)
+            return self._scope_tenant_group_rows(scope)
 
-        qs = self._scope_by_group_field(
-            scope, declaration, allowed_tenant_ids, get_descendant_group_ids, Tenant, group_scope
-        )
+        qs = self._scope_by_group_field(scope, declaration, allowed_tenant_ids, Tenant, group_scope)
         if declaration.strategy == TenantScopeDeclaration.FIELD:
             qs = self._scope_by_tenant_field(qs, declaration, allowed_tenant_ids)
         elif declaration.strategy == TenantScopeDeclaration.LOOKUP:
@@ -443,7 +406,7 @@ class TenantScopingQuerySet(models.QuerySet):
             return qs.exclude(tenant_group__isnull=True)
         return qs
 
-    def _scope_tenant_group_rows(self, scope, get_descendant_group_ids):
+    def _scope_tenant_group_rows(self, scope):
         """Rows of a model that IS the tenant-group tree.
 
         A user sees the groups that contain a tenant they can access, plus
@@ -454,25 +417,12 @@ class TenantScopingQuerySet(models.QuerySet):
         recurses through this (scoped) manager.
         """
         user = scope.user
-        model = self.model
 
-        def expand_to_ancestors(seed_ids):
-            visible_ids = set()
-            frontier = set(seed_ids)
-            while frontier:
-                visible_ids |= frontier
-                parent_ids = set(
-                    model._base_manager.filter(pk__in=frontier, deleted_at__isnull=True).values_list(
-                        "parent_id", flat=True
-                    )
-                )
-                parent_ids.discard(None)
-                frontier = parent_ids - visible_ids
-            return visible_ids
+        expand_to_ancestors = expand_to_tenant_group_ancestors
 
         unrestricted = user is None or getattr(user, "is_superuser", False)
         if scope.kind == Scope.GROUP:
-            scope_ids = expand_to_ancestors(get_descendant_group_ids(scope.group.pk))
+            scope_ids = expand_to_ancestors(get_descendant_tenant_group_ids(scope.group.pk, live_only=True))
             if unrestricted:
                 return self.filter(pk__in=scope_ids)
             # A member never sees a group none of their ACCESSIBLE tenants sit
@@ -483,9 +433,7 @@ class TenantScopingQuerySet(models.QuerySet):
             return self
         return self.filter(pk__in=expand_to_ancestors(self._member_visible_group_ids(user)))
 
-    def _scope_by_group_field(
-        self, scope, declaration, allowed_tenant_ids, get_descendant_group_ids, Tenant, group_scope="visible"
-    ):
+    def _scope_by_group_field(self, scope, declaration, allowed_tenant_ids, Tenant, group_scope="visible"):
         """Narrow by the model's ``tenant_group`` field when it declares one.
 
         ``group_scope="visible"`` is the existential read rule: a row is visible
@@ -499,9 +447,7 @@ class TenantScopingQuerySet(models.QuerySet):
             return self
         allowed_group_ids = []
         if group_scope == "all":
-            allowed_group_ids = self._fully_authorized_group_ids(
-                scope, allowed_tenant_ids, get_descendant_group_ids, Tenant
-            )
+            allowed_group_ids = self._fully_authorized_group_ids(scope, allowed_tenant_ids, Tenant)
         elif scope.kind == Scope.GROUP:
             # Derive the groups from the (possibly permission-narrowed) tenant
             # set, not from every descendant of the selected group: a sibling
@@ -521,7 +467,7 @@ class TenantScopingQuerySet(models.QuerySet):
         return self.filter(models.Q(tenant_group_id__in=allowed_group_ids) | models.Q(tenant_group__isnull=True))
 
     @classmethod
-    def _fully_authorized_group_ids(cls, scope, allowed_tenant_ids, get_descendant_group_ids, Tenant):
+    def _fully_authorized_group_ids(cls, scope, allowed_tenant_ids, Tenant):
         """Groups whose entire live tenant subtree the caller is authorized for.
 
         Used by the bulk write routes: a row scoped to group G is shared with
@@ -530,19 +476,24 @@ class TenantScopingQuerySet(models.QuerySet):
         active scope; a group with no live tenant authorizes nothing.
         """
         if scope.kind == Scope.GROUP:
-            candidates = get_descendant_group_ids(scope.group.pk)
+            candidates = get_descendant_tenant_group_ids(scope.group.pk, live_only=True)
         elif scope.kind == Scope.TENANT and scope.tenant.group:
             candidates = get_ancestor_tenant_group_ids(scope.tenant.group.pk, live_only=True)
         else:
-            TenantGroup = apps.get_model("organization", "TenantGroup")
-            candidates = set(TenantGroup._base_manager.filter(deleted_at__isnull=True).values_list("pk", flat=True))
+            candidates = live_tenant_group_ids()
+        # One query for every live tenant's group, then each candidate's subtree
+        # is evaluated in memory from the cached tree (constant query count).
+        tenants_by_group: dict[int, set[int]] = {}
+        for tenant_id, group_id in Tenant._base_manager.filter(
+            deleted_at__isnull=True, group_id__isnull=False
+        ).values_list("pk", "group_id"):
+            tenants_by_group.setdefault(group_id, set()).add(tenant_id)
         authorized = set(allowed_tenant_ids)
         allowed = []
         for group_id in candidates:
-            subtree = get_descendant_tenant_group_ids(group_id, live_only=True)
-            tenant_ids = set(
-                Tenant._base_manager.filter(group_id__in=subtree, deleted_at__isnull=True).values_list("pk", flat=True)
-            )
+            tenant_ids = set()
+            for subtree_group_id in get_descendant_tenant_group_ids(group_id, live_only=True):
+                tenant_ids |= tenants_by_group.get(subtree_group_id, set())
             if tenant_ids and tenant_ids.issubset(authorized):
                 allowed.append(group_id)
         return allowed

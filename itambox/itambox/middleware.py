@@ -30,12 +30,14 @@ from core.context import (  # noqa: F401 -- re-exported for existing importers
     get_current_tenant_group,
     get_current_user,
     reset_current_csp_nonce,
+    restore_context,
     set_current_all_accessible,
     set_current_csp_nonce,
     set_current_membership,
     set_current_tenant,
     set_current_tenant_group,
     set_current_user,
+    snapshot_scope,
 )
 from core.tenant_access import (
     accessible_tenant_ids,
@@ -44,7 +46,6 @@ from core.tenant_access import (
     get_tenant_access_policy,
 )
 from core.tenant_scope import (
-    _descendant_group_ids_cache,
     get_descendant_tenant_group_ids,
     resolve_default_workspace,
 )
@@ -526,15 +527,9 @@ class TenantMiddleware:
 
     @staticmethod
     def _snapshot_scope():
-        return (
-            get_current_tenant(),
-            get_current_tenant_group(),
-            get_current_membership(),
-            get_current_all_accessible(),
-        )
+        return snapshot_scope()
 
     def process_request(self, request: HttpRequest):
-        _descendant_group_ids_cache.set(None)
         prev = self._snapshot_scope()
         if not hasattr(request, "user") or not request.user.is_authenticated:
             self._clear_request_scope(request)
@@ -588,11 +583,7 @@ class TenantMiddleware:
 
     def process_response(self, request, response, prev=None):
         if prev is not None:
-            prev_tenant, prev_group, prev_membership, prev_all_accessible = prev
-            set_current_tenant(prev_tenant)
-            set_current_tenant_group(prev_group)
-            set_current_membership(prev_membership)
-            set_current_all_accessible(prev_all_accessible)
+            restore_context(prev)
         else:
             set_current_tenant(None)
             set_current_tenant_group(None)
