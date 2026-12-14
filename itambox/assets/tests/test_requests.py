@@ -5,7 +5,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from assets.choices import RequestStatusChoices
@@ -1208,3 +1208,154 @@ class RequestDetailChildScopeTests(TenantTestMixin, TestCase):
         shown = [link.pk for link in response.context["asset_request_fulfillment_links"]]
         self.assertEqual(shown, [links["own"].pk])
         self.assertNotContains(response, "PO-CS-foreign")
+
+
+class AssetRequestServiceUnitTests(SimpleTestCase):
+    """Direct validation coverage for request workflow service helpers (#1163)."""
+
+    def test_apply_approval_allocations_validates_asset_and_quantity(self):
+        from types import SimpleNamespace
+
+        from django.core.exceptions import ValidationError
+
+        from assets.services.requests import _apply_approval_allocations
+
+        req = SimpleNamespace(
+            asset_type="laptop",
+            asset=None,
+            component=None,
+            accessory=None,
+            consumable=None,
+            qty=5,
+            source_location=None,
+        )
+        with self.assertRaises(ValidationError):
+            _apply_approval_allocations(req, {"allocated_asset": SimpleNamespace(name="A1", is_requestable=False)})
+        with self.assertRaises(ValidationError):
+            _apply_approval_allocations(
+                req, {"allocated_asset": SimpleNamespace(name="A1", is_requestable=True, is_issuable=False)}
+            )
+        with self.assertRaises(ValidationError):
+            _apply_approval_allocations(
+                req,
+                {
+                    "allocated_asset": SimpleNamespace(
+                        name="A1", is_requestable=True, is_issuable=True, asset_type="monitor"
+                    )
+                },
+            )
+
+        good_asset = SimpleNamespace(name="A1", is_requestable=True, is_issuable=True, asset_type="laptop")
+        loc = SimpleNamespace(pk=1)
+        self.assertIs(_apply_approval_allocations(req, {"allocated_asset": good_asset, "allocated_location": loc}), loc)
+        self.assertIs(req.asset, good_asset)
+        self.assertIs(req.source_location, loc)
+
+        inv_req = SimpleNamespace(
+            asset_type=None,
+            asset=None,
+            component=object(),
+            accessory=None,
+            consumable=None,
+            qty=5,
+            source_location=None,
+        )
+        with self.assertRaises(ValidationError):
+            _apply_approval_allocations(inv_req, {"qty": 0})
+        with self.assertRaises(ValidationError):
+            _apply_approval_allocations(inv_req, {"qty": 6})
+        _apply_approval_allocations(inv_req, {"qty": 3})
+        self.assertEqual(inv_req.qty, 3)
+
+    def test_validate_receipt_item_and_request_ids_guards(self):
+        from types import SimpleNamespace
+
+        from django.core.exceptions import ValidationError
+
+        from assets.choices import RequestStatusChoices
+        from assets.services.requests import _validate_receipt_item, _validated_request_ids
+
+        with self.assertRaises(ValidationError):
+            _validated_request_ids(["not-an-int"])
+        with self.assertRaises(ValidationError):
+            _validated_request_ids(["1", "1"])
+        self.assertEqual(_validated_request_ids(["2", "3"]), [2, 3])
+
+        valid_data = {"location": SimpleNamespace(tenant_id=1), "supplier": SimpleNamespace(tenant_id=1)}
+        with self.assertRaises(ValidationError):
+            _validate_receipt_item(
+                SimpleNamespace(status=RequestStatusChoices.PENDING, is_group=False, asset_id=None, tenant_id=1),
+                valid_data,
+            )
+        with self.assertRaises(ValidationError):
+            _validate_receipt_item(
+                SimpleNamespace(status=RequestStatusChoices.APPROVED, is_group=True, asset_id=None, tenant_id=1),
+                valid_data,
+            )
+        with self.assertRaises(ValidationError):
+            _validate_receipt_item(
+                SimpleNamespace(status=RequestStatusChoices.APPROVED, is_group=False, asset_id=99, tenant_id=1),
+                valid_data,
+            )
+        with self.assertRaises(ValidationError):
+            _validate_receipt_item(
+                SimpleNamespace(status=RequestStatusChoices.APPROVED, is_group=False, asset_id=None, tenant_id=1),
+                {"location": SimpleNamespace(tenant_id=2), "supplier": SimpleNamespace(tenant_id=1)},
+            )
+        with self.assertRaises(ValidationError):
+            _validate_receipt_item(
+                SimpleNamespace(status=RequestStatusChoices.APPROVED, is_group=False, asset_id=None, tenant_id=1),
+                {"location": SimpleNamespace(tenant_id=1), "supplier": SimpleNamespace(tenant_id=2)},
+            )
+        _validate_receipt_item(
+            SimpleNamespace(status=RequestStatusChoices.APPROVED, is_group=False, asset_id=None, tenant_id=1),
+            valid_data,
+        )
+
+
+class AssetRequestServiceGroupWorkflowTests(TestCase):
+    """Group approve/deny/cancel and invalid-status guards in assets.services.requests."""
+
+    def setUp(self):
+        from core.managers import set_current_tenant
+        from organization.models import Location, Role, Site
+
+        self.tenant = Tenant.objects.create(name="Req Svc Tenant", slug="req-svc-tenant")
+        self.site = Site.objects.create(name="Req Svc Site", slug="req-svc-site", tenant=self.tenant)
+        self.location = Location.objects.create(
+            name="Req Svc Loc", slug="req-svc-loc", site=self.site, tenant=self.tenant
+        )
+        self.staff = User.objects.create_user(username="req_svc_staff", password="pw", is_staff=True)
+        self.requester = User.objects.create_user(username="req_svc_user", password="pw")
+        role = Role.objects.create(
+            tenant=self.tenant,
+            name="Req Svc Approver",
+            permissions=["assets.view_assetrequest", "assets.approve_assetrequest"],
+        )
+        grant(self.staff, self.tenant, role)
+        set_current_tenant(self.tenant)
+
+    def test_group_approve_deny_and_non_pending_rejections(self):
+        from django.core.exceptions import ValidationError
+
+        from assets.choices import RequestStatusChoices
+        from assets.services.requests import approve_asset_request, cancel_asset_request, deny_asset_request
+
+        parent = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, is_group=True)
+        child = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, parent=parent)
+        approve_asset_request(parent, self.staff, allocated_location=self.location, response_notes="Approved")
+        child.refresh_from_db()
+        self.assertEqual(child.status, RequestStatusChoices.APPROVED)
+        self.assertEqual(child.source_location_id, self.location.pk)
+        with self.assertRaises(ValidationError):
+            approve_asset_request(parent, self.staff)
+
+        parent2 = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, is_group=True)
+        child2 = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, parent=parent2)
+        deny_asset_request(parent2, self.staff, response_notes="Denied")
+        child2.refresh_from_db()
+        self.assertEqual(child2.status, RequestStatusChoices.DENIED)
+        with self.assertRaises(ValidationError):
+            deny_asset_request(parent2, self.staff)
+        with self.assertRaises(ValidationError):
+            cancel_asset_request(parent2, self.staff)
