@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 class FakeElement {
-  constructor(matching = [], children = [], parent = null) {
+  constructor(matching = [], children = [], parent = null, isConnected = true) {
     this.matching = matching;
     this.children = children;
     this.parent = parent;
+    this.isConnected = isConnected;
     this.scanned = 0;
   }
   matches(sel) { return this.matching.includes(sel); }
@@ -26,9 +27,13 @@ globalThis.document = {
 
 const mod = await import('./.build/htmx-scope.mjs');
 
-test('settleRoot returns the swapped element, else document', () => {
+test('settleRoot returns the swapped element when connected, else falls back for outerHTML', () => {
   const el = new FakeElement();
   assert.equal(mod.settleRoot({ detail: { target: el } }), el);
+  const detached = new FakeElement([], [], null, false);
+  const connectedParent = new FakeElement();
+  assert.equal(mod.settleRoot({ detail: { target: detached }, target: connectedParent }), connectedParent);
+  assert.equal(mod.settleRoot({ detail: { target: detached }, target: detached }), globalThis.document);
   assert.equal(mod.settleRoot({ detail: {} }), globalThis.document);
   assert.equal(mod.settleRoot(null), globalThis.document);
 });

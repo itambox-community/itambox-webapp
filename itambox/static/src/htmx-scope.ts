@@ -11,10 +11,19 @@
 
 const registered = new WeakSet<object>();
 
-/** Root an afterSettle initializer should scan: the swapped element, else the document. */
+/**
+ * Root an afterSettle initializer should scan: the swapped element when it is
+ * still connected to the document, else the document. `hx-swap="outerHTML"`
+ * replaces `evt.detail.target` with new DOM so the old target is detached; in
+ * that case falling back to `document` ensures the newly inserted subtree is
+ * still initialized.
+ */
 export function settleRoot(evt: Event | null | undefined): ParentNode {
   const target = (evt as CustomEvent | null | undefined)?.detail?.target;
-  return target instanceof Element ? target : document;
+  if (target instanceof Element && target.isConnected) return target;
+  const eventTarget = evt?.target;
+  if (eventTarget instanceof Element && eventTarget.isConnected) return eventTarget;
+  return document;
 }
 
 /**

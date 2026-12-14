@@ -291,7 +291,7 @@
   // Scope to the swapped subtree (evt.detail.target) so OOB toast/poll swaps do not rescan every form.
   document.addEventListener('htmx:afterSettle', function (evt: Event) {
     const target = (evt as CustomEvent).detail?.target;
-    const root: ParentNode = target instanceof Element ? target : document;
+    const root: ParentNode = target instanceof Element && target.isConnected ? target : document;
     setTimeout(function () {
       const forms = Array.from(root.querySelectorAll<HTMLFormElement>('form'));
       if (root instanceof HTMLFormElement) forms.unshift(root);
