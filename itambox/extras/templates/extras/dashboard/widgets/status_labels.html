@@ -8,7 +8,7 @@
   </div>
   {% if chart_type == "list" %}
     <!-- Simple List View -->
-    <div class="row g-2 csp-style-8b511f076fb1">
+    <div class="row g-2 u-text-xs">
       {% for status in status_stats %}
         <div class="col-6">
           <a href="{% url 'assets:statuslabel_detail' status.pk %}"

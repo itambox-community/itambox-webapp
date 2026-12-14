@@ -68,9 +68,10 @@ class PWAInstallabilityTests(SimpleTestCase):
         precache_block = worker_source.split("const PRECACHE_ASSETS = [", 1)[1].split("];", 1)[0]
         precache_urls = re.findall(r"['\"]([^'\"]+)['\"]", precache_block)
 
+        self.assertContains(public_page, css_url)
+        self.assertNotContains(public_page, "dist/itambox.js")
         for asset_url in (css_url, js_url):
             with self.subTest(asset_url=asset_url):
-                self.assertContains(public_page, asset_url)
                 self.assertIn(asset_url, authenticated_shell)
                 self.assertIn(asset_url, precache_urls)
 

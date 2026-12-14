@@ -469,7 +469,7 @@ The canonical API implementation lives in `itambox/api/`. All app-level API code
 
 ### Content Security Policy
 
-`CSPMiddleware` (`itambox/middleware.py`) sets the CSP header. Inline scripts use the per-request `request.csp_nonce`; `script-src` has no `'unsafe-inline'`. Browser styles use the same nonce through `style-src`/`style-src-elem`, while `style-src-attr 'none'` blocks every inline `style=` attribute. Authored HTML/Python emitters and TS/JS DOM-style writes are checked by `scripts/check_inline_styles.py`; static rules live in authored CSS/SCSS and genuinely dynamic rules use the nonce-aware helpers in `core/html_styles.py`. The only source exceptions are documented PDF/standalone emitters in that gate.
+`CSPMiddleware` (`itambox/middleware.py`) sets the CSP header. Inline scripts use the per-request `request.csp_nonce`; `script-src` has no `'unsafe-inline'`. Browser `<style>` elements use the same nonce through `style-src`/`style-src-elem` (no `'unsafe-inline'`), while `style-src-attr 'unsafe-inline'` stays scoped solely to element style attributes so third-party runtime libraries (Bootstrap/Popper, GridStack, TomSelect, ECharts) can position dynamic widgets. First-party authored HTML/Python emitters and TS/JS DOM-style writes are strictly forbidden by `scripts/check_inline_styles.py`; static rules live in authored CSS/SCSS and genuinely dynamic rules use the nonce-aware helpers in `core/html_styles.py`. The only source exceptions are documented PDF/standalone emitters and the middleware `style-src-attr` line in that gate.
 
 ## Business invariants
 
