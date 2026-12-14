@@ -4,6 +4,7 @@
   "changed_tests": [
     "itambox/assets/tests/test_asset_detail_responsive.py",
     "itambox/assets/tests/test_asset_query_counts.py",
+    "itambox/compliance/tests/test_signature_providers.py",
     "itambox/core/tests/test_kernel_leaves.py",
     "itambox/core/tests/test_plugins.py",
     "itambox/core/tests/test_tenant_query_efficiency.py",
@@ -370,6 +371,7 @@
     "itambox/compliance/tests/test_reconciliation.py",
     "itambox/compliance/tests/test_report_persistence.py",
     "itambox/compliance/tests/test_scoping.py",
+    "itambox/compliance/tests/test_signature_providers.py",
     "itambox/compliance/tests/test_tenant_session.py",
     "itambox/compliance/tests/test_verify_modal.py",
     "itambox/core/tests/test_alert_api_tenant_scope.py",

@@ -557,12 +557,15 @@ class TemplateTagTestCase(TestCase):
         super().setUp()
         self._orig_contents = registry._plugin_template_contents.copy()
         self._orig_sources = registry._plugin_template_content_sources.copy()
+        self._orig_frozen = registry._plugins_frozen
         registry._plugin_template_contents.clear()
         registry._plugin_template_content_sources.clear()
+        registry._plugins_frozen = False
 
     def tearDown(self):
         registry._plugin_template_contents = self._orig_contents
         registry._plugin_template_content_sources = self._orig_sources
+        registry._plugins_frozen = self._orig_frozen
         super().tearDown()
 
     def test_template_tag_rendering_and_error_handling(self):
