@@ -46,7 +46,7 @@ class InventoryListTemplateTests(TestCase):
         session.save()
 
     def test_every_list_view_uses_inventory_template_with_tabs(self):
-        for family, names in TAB_ROUTES.items():
+        for names in TAB_ROUTES.values():
             for name in names:
                 with self.subTest(route=name):
                     url = reverse("inventory:%s" % name)
