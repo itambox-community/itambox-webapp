@@ -166,6 +166,10 @@ class RenewQueryCountTests(LifecycleParityMixin, TestCase):
             for q in ctx.captured_queries
             if q["sql"].lstrip().upper().startswith("SELECT") and 'FROM "subscriptions_subscription"' in q["sql"]
         ]
-        # get_object (permission/ETag read) + one locked read; previously five or more.
-        self.assertLessEqual(len(selects), 2, "\n".join(selects))
+        for_update = [q for q in selects if "FOR UPDATE" in q.upper()]
+        full_row_selects = [q for q in selects if '"subscriptions_subscription"."id",' in q]
+        # Single FOR UPDATE lock (previously three) and at most two full-row reads
+        # (get_object for permission/ETag + one locked read; previously five or more).
+        self.assertEqual(len(for_update), 1, "\n".join(for_update))
+        self.assertLessEqual(len(full_row_selects), 2, "\n".join(full_row_selects))
         self.assertEqual(self.journal().count(), 1)

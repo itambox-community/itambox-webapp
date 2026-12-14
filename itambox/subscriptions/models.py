@@ -325,7 +325,7 @@ class Subscription(CustomFieldDataMixin, AutoSlugMixin, BookmarkableMixin, Delet
             and self.linked_contract.tenant_id != self.tenant_id
         ):
             raise ValidationError({"linked_contract": _("Selected contract belongs to a different tenant.")})
-        if not self.pk:
+        if not self.pk or getattr(self, "_row_locked", False):
             return
         previous_status = type(self)._base_manager.filter(pk=self.pk).values_list("status", flat=True).first()
         if previous_status is not None:
