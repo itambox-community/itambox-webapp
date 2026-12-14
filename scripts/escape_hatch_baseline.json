@@ -789,13 +789,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/assets/forms/audit_forms.py",
-      "context": "ClassDef:AssetAuditConfirmForm/FunctionDef:__init__",
-      "statement": "Location.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/assets/forms/bulk_forms.py",
       "context": "ClassDef:AssetBulkEditForm",
       "statement": "Location.objects",
