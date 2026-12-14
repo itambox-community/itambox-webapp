@@ -1317,9 +1317,6 @@ class AssetRequestServiceGroupWorkflowTests(TestCase):
     """Group approve/deny/cancel and invalid-status guards in assets.services.requests."""
 
     def setUp(self):
-        from core.managers import set_current_tenant
-        from organization.models import Location, Role, Site
-
         self.tenant = Tenant.objects.create(name="Req Svc Tenant", slug="req-svc-tenant")
         self.site = Site.objects.create(name="Req Svc Site", slug="req-svc-site", tenant=self.tenant)
         self.location = Location.objects.create(
@@ -1333,16 +1330,33 @@ class AssetRequestServiceGroupWorkflowTests(TestCase):
             permissions=["assets.view_assetrequest", "assets.approve_assetrequest"],
         )
         grant(self.staff, self.tenant, role)
+        manufacturer = Manufacturer.objects.create(name="Req Svc Mfr", slug="req-svc-mfr")
+        asset_role = AssetRole.objects.create(name="Req Svc Role", slug="req-svc-role")
+        self.asset_type = AssetType.objects.create(
+            manufacturer=manufacturer,
+            model="Req Svc Laptop",
+            slug="req-svc-laptop",
+            requestable=True,
+            asset_role=asset_role,
+        )
+        self.asset_type2 = AssetType.objects.create(
+            manufacturer=manufacturer,
+            model="Req Svc Monitor",
+            slug="req-svc-monitor",
+            requestable=True,
+            asset_role=asset_role,
+        )
         set_current_tenant(self.tenant)
 
     def test_group_approve_deny_and_non_pending_rejections(self):
-        from django.core.exceptions import ValidationError
-
-        from assets.choices import RequestStatusChoices
         from assets.services.requests import approve_asset_request, cancel_asset_request, deny_asset_request
 
-        parent = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, is_group=True)
-        child = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, parent=parent)
+        parent = AssetRequest.objects.create(
+            requester=self.staff, asset_type=self.asset_type, is_group=True, qty=2, tenant=self.tenant
+        )
+        child = AssetRequest.objects.create(
+            requester=self.requester, asset_type=self.asset_type, parent=parent, tenant=self.tenant
+        )
         approve_asset_request(parent, self.staff, allocated_location=self.location, response_notes="Approved")
         child.refresh_from_db()
         self.assertEqual(child.status, RequestStatusChoices.APPROVED)
@@ -1350,8 +1364,12 @@ class AssetRequestServiceGroupWorkflowTests(TestCase):
         with self.assertRaises(ValidationError):
             approve_asset_request(parent, self.staff)
 
-        parent2 = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, is_group=True)
-        child2 = AssetRequest.objects.create(requester=self.requester, tenant=self.tenant, parent=parent2)
+        parent2 = AssetRequest.objects.create(
+            requester=self.staff, asset_type=self.asset_type2, is_group=True, qty=2, tenant=self.tenant
+        )
+        child2 = AssetRequest.objects.create(
+            requester=self.requester, asset_type=self.asset_type2, parent=parent2, tenant=self.tenant
+        )
         deny_asset_request(parent2, self.staff, response_notes="Denied")
         child2.refresh_from_db()
         self.assertEqual(child2.status, RequestStatusChoices.DENIED)
