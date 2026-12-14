@@ -1002,7 +1002,7 @@ class TenantResourceGrantBoundaryTests(SimpleTestCase):
         """API, request, import, and seed writers stay above inventory services."""
         surface_calls = {
             PROJECT_ROOT / "inventory" / "api" / "views.py": {"checkout_inventory_item"},
-            PROJECT_ROOT / "assets" / "views" / "request_views.py": {"checkout_inventory_item"},
+            PROJECT_ROOT / "assets" / "services" / "requests.py": {"checkout_inventory_item"},
             PROJECT_ROOT / "core" / "importers" / "snipeit" / "common.py": {
                 "_checkout_inventory_item",
                 "_create_component_allocation",

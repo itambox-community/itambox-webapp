@@ -4,6 +4,7 @@
   "changed_tests": [
     "itambox/assets/tests/test_asset_detail_responsive.py",
     "itambox/assets/tests/test_asset_query_counts.py",
+    "itambox/core/tests/test_import_boundaries.py",
     "itambox/core/tests/test_kernel_leaves.py",
     "itambox/core/tests/test_plugins.py",
     "itambox/core/tests/test_tenant_query_efficiency.py",
@@ -391,6 +392,7 @@
     "itambox/core/tests/test_global_label_template_permissions.py",
     "itambox/core/tests/test_group_scope_accessible_tenants.py",
     "itambox/core/tests/test_identity_provider_ports.py",
+    "itambox/core/tests/test_import_boundaries.py",
     "itambox/core/tests/test_integrity_report.py",
     "itambox/core/tests/test_intune_task_contract.py",
     "itambox/core/tests/test_jobs.py",
