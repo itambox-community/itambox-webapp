@@ -96,7 +96,7 @@ FROZEN_CONTRACT_COPY = {
 FROZEN_STRING_LITERALS = {
     ("itambox/assets/models/lifecycle.py", "Warranty", " – "),
     ("itambox/assets/models/lifecycle.py", "AssetReservation", " – "),
-    ("itambox/organization/models.py", "CostCenter", " – "),
+    ("itambox/organization/models/people.py", "CostCenter", " – "),
     ("itambox/procurement/models.py", "Contract", " – "),
 }
 
