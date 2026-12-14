@@ -547,6 +547,24 @@ class SCIMListQueryCountTests(TestCase):
             f"SCIM Groups list queries grew with group count ({small_group_q} -> {large_group_q})",
         )
 
+    def test_scim_list_serializers_cover_unprefetched_empty_and_no_tenant_paths(self):
+        from users.api.scim.serializers import SCIMGroupSerializer, SCIMUserSerializer
+
+        user, _group = self._add_scim_user_and_group(99)
+        self.assertEqual(SCIMUserSerializer([], many=True, context={"tenant": self.tenant}).data, [])
+        self.assertEqual(SCIMGroupSerializer([], many=True, context={}).data, [])
+
+        # Unprefetched user list (no _scim_memberships attr) batch-loads memberships cleanly.
+        fresh_users = list(User.objects.filter(pk=user.pk))
+        with_tenant = SCIMUserSerializer(fresh_users, many=True, context={"tenant": self.tenant}).data
+        self.assertEqual(len(with_tenant), 1)
+        self.assertEqual(len(with_tenant[0]["groups"]), 1)
+
+        # Provider / tenantless context skips tenant membership and group lookups cleanly.
+        without_tenant = SCIMUserSerializer(list(User.objects.filter(pk=user.pk)), many=True, context={}).data
+        self.assertEqual(len(without_tenant), 1)
+        self.assertEqual(without_tenant[0]["groups"], [])
+
 
 class RoleChangeSignalQueryCountTests(TestCase):
     """Saving a Role invalidates granted users in constant queries without discarding prefetches."""

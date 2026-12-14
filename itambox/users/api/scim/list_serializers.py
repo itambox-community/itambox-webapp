@@ -3,7 +3,7 @@ from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
-from django.db.models import Max, Q
+from django.db.models import F, Max, Q
 from rest_framework import serializers
 
 from organization.models import Membership
@@ -14,36 +14,16 @@ _UNSET = object()
 
 def _batch_user_groups(user_ids: list[int], tenant: Any) -> dict[int, list[Any]]:
     groups_by_user: dict[int, list[Any]] = {uid: [] for uid in user_ids}
-    if tenant is None or not user_ids:
+    if tenant is None:
         return groups_by_user
-    seen: dict[int, set[int]] = {uid: set() for uid in user_ids}
     rows = GroupMembership.objects.filter(
         user_group__tenant=tenant,
         membership__tenant=tenant,
         membership__user_id__in=user_ids,
     ).select_related("user_group", "membership")
     for gm in rows:
-        uid = gm.membership.user_id
-        group = gm.user_group
-        if group.pk not in seen[uid]:
-            seen[uid].add(group.pk)
-            groups_by_user[uid].append(group)
+        groups_by_user[gm.membership.user_id].append(gm.user_group)
     return groups_by_user
-
-
-def _resolve_change_owner(
-    row: dict[str, Any],
-    user_ct_id: int,
-    membership_ct_id: int | None,
-    membership_owner: dict[int, int],
-) -> int | None:
-    ct_id = row["changed_object_type_id"]
-    obj_id = row["changed_object_id"]
-    if ct_id == user_ct_id:
-        return obj_id
-    if membership_ct_id is not None and ct_id == membership_ct_id:
-        return membership_owner.get(obj_id)
-    return None
 
 
 def _batch_user_last_modified(
@@ -54,16 +34,12 @@ def _batch_user_last_modified(
     from core.managers import Scope
     from core.models import ObjectChange
 
-    if not items:
-        return {}
     user_ct = ContentType.objects.get_for_model(items[0])
     user_ids = [item.pk for item in items]
     change_filter = Q(changed_object_type=user_ct, changed_object_id__in=user_ids)
     membership_owner = {m.pk: uid for uid, m in memberships_by_user.items() if m is not None}
-    membership_ct_id: int | None = None
     if membership_owner:
         membership_ct = ContentType.objects.get_for_model(Membership)
-        membership_ct_id = membership_ct.pk
         change_filter |= Q(changed_object_type=membership_ct, changed_object_id__in=list(membership_owner))
 
     latest_by_user: dict[int, datetime] = {}
@@ -75,7 +51,11 @@ def _batch_user_last_modified(
     )
     for row in rows:
         ts = row["latest"]
-        uid = _resolve_change_owner(row, user_ct.pk, membership_ct_id, membership_owner)
+        uid = (
+            row["changed_object_id"]
+            if row["changed_object_type_id"] == user_ct.pk
+            else membership_owner.get(row["changed_object_id"])
+        )
         if ts is not None and uid is not None and (uid not in latest_by_user or ts > latest_by_user[uid]):
             latest_by_user[uid] = ts
 
@@ -88,10 +68,8 @@ def _batch_scim_memberships(items: list[Any], tenant: Any) -> dict[int, Any]:
     memberships_by_user: dict[int, Any] = {}
     missing_items: list[Any] = []
     for item in items:
-        cached = getattr(item, "_scim_membership", _UNSET)
-        if cached is not _UNSET:
-            memberships_by_user[item.pk] = cached
-        elif (prefetched := getattr(item, "_scim_memberships", None)) is not None:
+        prefetched = getattr(item, "_scim_memberships", _UNSET)
+        if prefetched is not _UNSET:
             membership = prefetched[0] if prefetched else None
             item._scim_membership = membership
             memberships_by_user[item.pk] = membership
@@ -124,21 +102,13 @@ class SCIMUserListSerializer(serializers.ListSerializer):
         last_modified_by_user = _batch_user_last_modified(items, memberships_by_user)
 
         child_ctx = self.child.context
-        prev_groups = child_ctx.get("_scim_groups_by_user_id", _UNSET)
-        prev_last_mod = child_ctx.get("_scim_last_modified_by_user_id", _UNSET)
         child_ctx["_scim_groups_by_user_id"] = groups_by_user
         child_ctx["_scim_last_modified_by_user_id"] = last_modified_by_user
         try:
             return [self.child.to_representation(item) for item in items]
         finally:
-            if prev_groups is _UNSET:
-                child_ctx.pop("_scim_groups_by_user_id", None)
-            else:
-                child_ctx["_scim_groups_by_user_id"] = prev_groups
-            if prev_last_mod is _UNSET:
-                child_ctx.pop("_scim_last_modified_by_user_id", None)
-            else:
-                child_ctx["_scim_last_modified_by_user_id"] = prev_last_mod
+            child_ctx.pop("_scim_groups_by_user_id", None)
+            child_ctx.pop("_scim_last_modified_by_user_id", None)
 
 
 class SCIMGroupListSerializer(serializers.ListSerializer):
@@ -150,20 +120,17 @@ class SCIMGroupListSerializer(serializers.ListSerializer):
         if not items:
             return []
         group_ids = [item.pk for item in items]
-        tenant_by_group = {item.pk: item.tenant_id for item in items}
         members_by_group: dict[int, list[Any]] = {gid: [] for gid in group_ids}
-        rows = GroupMembership.objects.filter(user_group_id__in=group_ids).select_related("membership__user")
+        rows = GroupMembership.objects.filter(
+            user_group_id__in=group_ids,
+            membership__tenant_id=F("user_group__tenant_id"),
+        ).select_related("membership__user")
         for gm in rows:
-            if gm.membership.tenant_id == tenant_by_group.get(gm.user_group_id):
-                members_by_group[gm.user_group_id].append(gm)
+            members_by_group[gm.user_group_id].append(gm)
 
         child_ctx = self.child.context
-        prev_members = child_ctx.get("_scim_members_by_group_id", _UNSET)
         child_ctx["_scim_members_by_group_id"] = members_by_group
         try:
             return [self.child.to_representation(item) for item in items]
         finally:
-            if prev_members is _UNSET:
-                child_ctx.pop("_scim_members_by_group_id", None)
-            else:
-                child_ctx["_scim_members_by_group_id"] = prev_members
+            child_ctx.pop("_scim_members_by_group_id", None)
