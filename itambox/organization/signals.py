@@ -203,14 +203,17 @@ def clear_user_group_cache(sender, instance, **kwargs):
 @receiver(post_save, sender=Role)
 def clear_perms_cache_on_role_change(sender, instance, **kwargs):
     grants = instance.role_grants.select_related(
-        "membership__user",
+        "membership",
         "user_group",
-    ).prefetch_related("user_group__group_memberships__membership__user")
+    ).prefetch_related("user_group__group_memberships__membership")
+    user_ids = set()
     for grant in grants:
-        _clear_user_perm_caches(
-            *_role_grant_user_ids(grant),
-            using=kwargs.get("using"),
-        )
+        if grant.membership_id:
+            user_ids.add(grant.membership.user_id)
+        if grant.user_group_id:
+            for group_membership in grant.user_group.group_memberships.all():
+                user_ids.add(group_membership.membership.user_id)
+    _clear_user_perm_caches(*user_ids, using=kwargs.get("using"))
 
 
 @receiver(post_save, sender=Tenant)

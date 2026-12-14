@@ -76,7 +76,7 @@
               <span class="visually-hidden">{% translate "Open user menu" %}</span>
               <div class="ps-1 text-end csp-style-b7ef83b20586">
                 <div class="fw-bold text-truncate small">{% if user.is_authenticated %}{{ user.get_full_name|default:user.username }}{% else %}{% translate "Guest" %}{% endif %}</div>
-                <div class="text-muted text-truncate csp-style-a6c62bdf9337">
+                <div class="text-muted text-truncate u-text-2xs">
                   {% if user.is_staff %}
                     {% translate "Admin" %}
                   {% elif user.is_authenticated %}
