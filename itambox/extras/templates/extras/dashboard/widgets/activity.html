@@ -27,7 +27,7 @@
               <span class="fw-medium">{{ change.user_name }}</span>
             </td>
             {# Full name (resolved from the user FK when it still exists) #}
-            <td class="text-nowrap text-secondary d-none d-lg-table-cell csp-style-1e5172f54813"
+            <td class="text-nowrap text-secondary d-none d-lg-table-cell u-col-w-13"
                 data-label="{% translate "Full Name" %}">
               {% if change.user %}{{ change.user.get_full_name|default:change.user.username }}{% else %}{% translate "Not recorded" %}{% endif %}
             </td>
