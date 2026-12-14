@@ -443,7 +443,21 @@ class GateSuiteDiscoveryTests(unittest.TestCase):
         self.assertIn("id: architecture-policy", config)
         self.assertIn("entry: python scripts/check_architecture.py", config)
         self.assertIn("pass_filenames: false", config)
-        self.assertIn("always_run: true", config)
+        self.assertNotIn("always_run: true", config)
+        self.assertIn("id: eslint", config)
+        self.assertIn("entry: bash -c 'cd itambox && npm run lint:js'", config)
+        self.assertIn("id: tsc", config)
+        self.assertIn("entry: bash -c 'cd itambox && npm run typecheck'", config)
+
+    def test_the_makefile_exposes_frontend_quality_targets(self):
+        makefile = MAKEFILE_PATH.read_text(encoding="utf-8")
+        phony = next(line for line in makefile.splitlines() if line.startswith(".PHONY:"))
+
+        for target in ("lint-js", "typecheck-js", "test-js"):
+            with self.subTest(target=target):
+                self.assertIn(target, phony)
+                self.assertIn(f"\n{target}:\n", makefile)
+                self.assertIn(f"make {target}", makefile)
 
     def test_the_makefile_exposes_the_architecture_targets(self):
         makefile = MAKEFILE_PATH.read_text(encoding="utf-8")
