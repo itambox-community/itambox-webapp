@@ -40,10 +40,10 @@
                     {% endif %}
                   </a>
                 </span>
-                <span class="ms-2 badge {% if notif.level == 'danger' %}bg-red-lt{% elif notif.level == 'warning' %}bg-warning-lt{% elif notif.level == 'success' %}bg-success-lt{% else %}bg-blue-lt{% endif %} text-uppercase px-2 py-0.5 csp-style-061aae1ab3fc">{{ notif.get_level_display }}</span>
+                <span class="ms-2 badge {% if notif.level == 'danger' %}bg-red-lt{% elif notif.level == 'warning' %}bg-warning-lt{% elif notif.level == 'success' %}bg-success-lt{% else %}bg-blue-lt{% endif %} text-uppercase px-2 py-0.5 u-text-2xs">{{ notif.get_level_display }}</span>
               </div>
               <p class="text-secondary mb-0 small">{{ notif.message }}</p>
-              <span class="text-muted d-block mt-1 font-monospace csp-style-932e018c8821">{{ notif.created_at|date:"Y-m-d H:i" }}</span>
+              <span class="text-muted d-block mt-1 font-monospace u-text-xs">{{ notif.created_at|date:"Y-m-d H:i" }}</span>
             </div>
             {% if not notif.is_read %}
               <div class="col-auto ms-auto">
