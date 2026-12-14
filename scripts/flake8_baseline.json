@@ -492,30 +492,6 @@
       "count": 1
     },
     {
-      "path": "itambox/organization/models.py",
-      "code": "C901",
-      "message": "'RoleGrant.clean' is too complex (11)",
-      "source": "    def clean(self):",
-      "context": "Module:body/ClassDef:RoleGrant:body/FunctionDef:clean:self",
-      "count": 1
-    },
-    {
-      "path": "itambox/organization/models.py",
-      "code": "C901",
-      "message": "'RoleGrant.covers_tenant' is too complex (15)",
-      "source": "    def covers_tenant(self, tenant):",
-      "context": "Module:body/ClassDef:RoleGrant:body/FunctionDef:covers_tenant:self",
-      "count": 1
-    },
-    {
-      "path": "itambox/organization/models.py",
-      "code": "C901",
-      "message": "'RoleGrantScope.clean' is too complex (12)",
-      "source": "    def clean(self):",
-      "context": "Module:body/ClassDef:RoleGrantScope:body/FunctionDef:clean:self",
-      "count": 1
-    },
-    {
       "path": "itambox/organization/tests/_membership_form_helpers.py",
       "code": "C901",
       "message": "'membership_post_data' is too complex (11)",
