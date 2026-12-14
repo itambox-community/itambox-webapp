@@ -47,7 +47,9 @@ services:
     volumes:
       - media:/app/media
     ports:
-      - "8000:8000"
+      # Loopback by default: a reverse proxy on the same host reaches it, the LAN
+      # does not. Set ITAMBOX_BIND_ADDRESS=0.0.0.0 to publish on all interfaces.
+      - "${ITAMBOX_BIND_ADDRESS:-127.0.0.1}:8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -73,6 +75,15 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+    healthcheck:
+      # Pure-stdlib /proc scan (the slim image has no pgrep): healthy while a
+      # `manage.py qcluster` process exists. The needle is built by concatenation
+      # so the probe's own command line never matches itself.
+      test: ["CMD", "python", "-c", "import os,sys; n='manage.py qclu'+'ster'; sys.exit(0 if any(n in open('/proc/'+p+'/cmdline','rb').read().replace(b'\\0',b' ').decode('utf-8','replace') for p in os.listdir('/proc') if p.isdigit() and int(p)!=os.getpid() and os.access('/proc/'+p+'/cmdline',os.R_OK)) else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
 
   db:
     # PostgreSQL 18 runs its cluster from /var/lib/postgresql/<major>/docker and
@@ -104,6 +115,9 @@ services:
   valkey:
     image: valkey/valkey:9-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
     restart: unless-stopped
+    # Valkey holds only cache and rate-limit counters (the task queue is the
+    # database), so a bounded LRU cache is safe. Override with VALKEY_MAXMEMORY.
+    command: ["valkey-server", "--maxmemory", "${VALKEY_MAXMEMORY:-256mb}", "--maxmemory-policy", "allkeys-lru"]
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 10s

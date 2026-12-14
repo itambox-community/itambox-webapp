@@ -178,6 +178,13 @@ RUN python -m compileall -q -x '/(\.venv|node_modules|static)/' /app
 
 EXPOSE 8000
 
+# Same probe as the compose `app` service, so a plain `docker run` is monitored too.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=5 \
+    CMD ["python", "-c", "import urllib.request as u,sys; req=u.Request('http://127.0.0.1:8000/health/', headers={'Host':'127.0.0.1','X-Forwarded-Proto':'https'}); sys.exit(0 if u.urlopen(req, timeout=5).status==200 else 1)"]
+
 # Web server. The background worker (django-q2) runs from the same image with
 # `python manage.py qcluster` — see docker-compose.yml.
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+# WEB_CONCURRENCY, GUNICORN_MAX_REQUESTS and GUNICORN_MAX_REQUESTS_JITTER tune it
+# at runtime; `exec` keeps gunicorn as PID 1 so SIGTERM reaches it directly. Workers
+# are recycled after ~1000 requests (+ up to 100 jitter) to bound memory growth.
+CMD ["sh", "-c", "exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers \"${WEB_CONCURRENCY:-3}\" --timeout 120 --max-requests \"${GUNICORN_MAX_REQUESTS:-1000}\" --max-requests-jitter \"${GUNICORN_MAX_REQUESTS_JITTER:-100}\""]
