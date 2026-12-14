@@ -10,6 +10,8 @@
  * document's policy — so the browser blocks it (script-src-elem) and the button
  * would silently do nothing.
  */
+
+import { onSettle } from './htmx-scope';
 (function () {
   function valueOf(id: string): string {
     const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
@@ -69,5 +71,5 @@
   }
 
   // Re-wire after a boosted/HTMX swap brings the page into #page-content-wrapper.
-  document.body.addEventListener('htmx:afterSettle', init);
+  onSettle(() => init(), '#btn-apply-bulk-fill');
 })();

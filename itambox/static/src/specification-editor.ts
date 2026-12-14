@@ -6,6 +6,8 @@
  * fresh form when the proposed definition changes.
  */
 
+import { onSettle, queryWithin } from './htmx-scope';
+
 export type CompositionRefreshState = {
   draftDirty: boolean;
   sectionsCustomized: boolean;
@@ -292,11 +294,11 @@ function bindEditor(form: HTMLFormElement): void {
   syncSectionPositions(form);
 }
 
-function bindAllEditors(): void {
-  document.querySelectorAll<HTMLFormElement>('[data-specification-editor]').forEach(bindEditor);
+function bindAllEditors(root: ParentNode = document): void {
+  queryWithin<HTMLFormElement>(root, '[data-specification-editor]').forEach(bindEditor);
 }
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('DOMContentLoaded', bindAllEditors);
-  document.body?.addEventListener('htmx:afterSettle', bindAllEditors);
+  document.addEventListener('DOMContentLoaded', () => bindAllEditors(document));
+  onSettle((root) => bindAllEditors(root), '[data-specification-editor]');
 }

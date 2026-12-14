@@ -71,5 +71,5 @@
   }
 
   document.addEventListener('DOMContentLoaded', initImportForm);
-  document.body.addEventListener('htmx:afterSettle', initImportForm);
+  document.addEventListener('htmx:afterSettle', initImportForm);
 })();

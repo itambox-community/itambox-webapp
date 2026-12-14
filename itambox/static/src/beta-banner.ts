@@ -35,4 +35,4 @@ if (document.readyState === 'loading') {
 }
 
 // Run on HTMX content swaps
-document.body?.addEventListener('htmx:afterSettle', initBetaBanner);
+document.addEventListener('htmx:afterSettle', initBetaBanner);

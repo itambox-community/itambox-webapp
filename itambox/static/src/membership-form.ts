@@ -16,6 +16,8 @@
  * Follows the permission-matrix.ts / form-toggles.ts init pattern
  * (DOMContentLoaded + htmx:afterSettle + delegated events).
  */
+
+import { onSettle, queryWithin } from './htmx-scope';
 (function () {
   const MANAGED_PREFIX = 'managed';
 
@@ -82,17 +84,17 @@
     }
   }
 
-  function initAll() {
-    document.querySelectorAll('form').forEach(form => syncWho(form as HTMLElement));
-    document.querySelectorAll('[data-managed-formset]').forEach(fs => syncAllRows(fs as HTMLElement));
+  function initAll(root: ParentNode = document) {
+    queryWithin(root, 'form').forEach(form => syncWho(form as HTMLElement));
+    queryWithin(root, '[data-managed-formset]').forEach(fs => syncAllRows(fs as HTMLElement));
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initAll);
+    document.addEventListener('DOMContentLoaded', () => initAll(document));
   } else {
-    initAll();
+    initAll(document);
   }
-  document.body.addEventListener('htmx:afterSettle', initAll);
+  onSettle((root) => initAll(root), 'form, [data-managed-formset]');
 
   document.body.addEventListener('change', (e) => {
     const target = e.target as HTMLElement | null;

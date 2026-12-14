@@ -170,10 +170,10 @@
     updateCurrentUrl();
   }
 
-  document.body.addEventListener('htmx:beforeHistoryUpdate', prepareHistoryUpdate);
-  document.body.addEventListener('htmx:pushedIntoHistory', updatePushedHistory);
-  document.body.addEventListener('htmx:replacedInHistory', updateReplacedHistory);
-  document.body.addEventListener('htmx:historyRestore', updateCurrentUrl);
+  document.addEventListener('htmx:beforeHistoryUpdate', prepareHistoryUpdate);
+  document.addEventListener('htmx:pushedIntoHistory', updatePushedHistory);
+  document.addEventListener('htmx:replacedInHistory', updateReplacedHistory);
+  document.addEventListener('htmx:historyRestore', updateCurrentUrl);
 
   function restoreHistoryUrl(targetHistoryIndex: number | null) {
     if (targetHistoryIndex !== null && targetHistoryIndex !== currentHistoryIndex) {
@@ -227,11 +227,11 @@
     }
   }
 
-  document.body.addEventListener('htmx:historyCacheHit', interceptHistoryNavigation);
-  document.body.addEventListener('htmx:historyCacheMiss', interceptHistoryNavigation);
+  document.addEventListener('htmx:historyCacheHit', interceptHistoryNavigation);
+  document.addEventListener('htmx:historyCacheMiss', interceptHistoryNavigation);
 
   // Intercept HTMX navigation when forms are dirty
-  document.body.addEventListener('htmx:beforeSwap', function (evt: Event) {
+  document.addEventListener('htmx:beforeSwap', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     
     // Only block standard page transitions (GET requests)
@@ -263,7 +263,7 @@
   });
 
   // Clear dirty state of a form when it is submitted via HTMX
-  document.body.addEventListener('htmx:configRequest', function (evt: Event) {
+  document.addEventListener('htmx:configRequest', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     const form = detail.form || (detail.elt ? detail.elt.closest('form') : null);
     if (form) {
@@ -288,9 +288,14 @@
   });
 
   // Initialize new forms after HTMX content swaps (deferred to let other components initialize)
-  document.body.addEventListener('htmx:afterSettle', function () {
+  // Scope to the swapped subtree (evt.detail.target) so OOB toast/poll swaps do not rescan every form.
+  document.addEventListener('htmx:afterSettle', function (evt: Event) {
+    const target = (evt as CustomEvent).detail?.target;
+    const root: ParentNode = target instanceof Element ? target : document;
     setTimeout(function () {
-      document.querySelectorAll<HTMLFormElement>('form').forEach(initForm);
+      const forms = Array.from(root.querySelectorAll<HTMLFormElement>('form'));
+      if (root instanceof HTMLFormElement) forms.unshift(root);
+      forms.forEach(initForm);
     }, 0);
   });
 })();

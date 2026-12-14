@@ -10,6 +10,8 @@
  *
  * For copy buttons, data-copy-feedback sets the temporary success label (default "Copied!").
  */
+
+import { onSettle } from './htmx-scope';
 (function () {
   function handleConfirm(evt: Event): void {
     const btn = evt.currentTarget as HTMLButtonElement;
@@ -94,7 +96,7 @@
     alert(msg);
   }
 
-  function bind(root: Document | HTMLElement): void {
+  function bind(root: ParentNode): void {
     root.querySelectorAll<HTMLButtonElement>('[data-confirm]').forEach(function (btn) {
       if ((btn as any)._inlineActionsBound) return;
       (btn as any)._inlineActionsBound = true;
@@ -136,7 +138,7 @@
     bind(document);
   });
 
-  document.body.addEventListener('htmx:afterSettle', function () {
-    bind(document);
+  onSettle(function (root) {
+    bind(root);
   });
 })();

@@ -2,6 +2,7 @@
 {% translate "No Email" as no_email %}
 {# templates/assets/custody/sign_portal.html #}
 {% load static %}
+{% load utility_tags %}
 <!DOCTYPE html>
 <html lang="en">
   <head>
@@ -9,7 +10,7 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{% translate "Custody Signoff & EULA Acceptance - ITAMbox" %}</title>
-    <link href="{% static 'dist/vendor/tabler/css/tabler.min.css' %}"
+    <link href="{% static 'dist/vendor/tabler/css/tabler.min.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/tabler/css/tabler.min.css' %}"
           rel="stylesheet" />
     <style nonce="{{ request.csp_nonce }}">
         body {
@@ -114,6 +115,8 @@
         </div>
         <form method="post"
               id="custody-sign-form"
+              data-signature-required-message="{% translate 'Please draw your signature to accept the custody agreement.' as msg %}{{ msg }}"
+              data-decline-confirm-message="{% translate 'Decline this custody transfer? This cannot be undone.' as msg %}{{ msg }}"
               {% if is_preview %}data-preview-block="{% translate 'Sign-off submission is disabled in preview mode.' %}"{% endif %}>
           {% csrf_token %}
           <input type="hidden"
@@ -151,152 +154,7 @@
         </form>
       </div>
     </div>
-    <script nonce="{{ request.csp_nonce }}">
-        document.addEventListener("DOMContentLoaded", function () {
-            const canvas = document.getElementById("signature-canvas");
-            const ctx = canvas.getContext("2d");
-            const clearBtn = document.getElementById("clear-canvas-btn");
-            const form = document.getElementById("custody-sign-form");
-            const signatureInput = document.getElementById("signature-input");
-            const signatureRequiredMessage = "{% translate 'Please draw your signature to accept the custody agreement.' as msg %}{{ msg|escapejs }}";
-            const declineConfirmMessage = "{% translate 'Decline this custody transfer? This cannot be undone.' as msg %}{{ msg|escapejs }}";
-
-            let pathDrawn = false;
-
-            // Size the backing store to the displayed size times the device
-            // pixel ratio. Assigning canvas.width wipes the bitmap, so only
-            // resize when the size really changed (mobile browsers fire
-            // "resize" while scrolling) and repaint what was already drawn.
-            function resizeCanvas() {
-                const rect = canvas.getBoundingClientRect();
-                // Capped at 2 to keep the submitted PNG small.
-                const ratio = Math.min(window.devicePixelRatio || 1, 2);
-                const width = Math.round(rect.width * ratio);
-                const height = Math.round(rect.height * ratio);
-                if (width === canvas.width && height === canvas.height) {
-                    return;
-                }
-                let previous = null;
-                if (pathDrawn && canvas.width > 0 && canvas.height > 0) {
-                    previous = document.createElement("canvas");
-                    previous.width = canvas.width;
-                    previous.height = canvas.height;
-                    previous.getContext("2d").drawImage(canvas, 0, 0);
-                }
-                canvas.width = width;
-                canvas.height = height;
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
-                if (previous) {
-                    ctx.drawImage(previous, 0, 0, width, height);
-                }
-                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-                ctx.strokeStyle = "#000000";
-                ctx.lineWidth = 3;
-                ctx.lineCap = "round";
-                ctx.lineJoin = "round";
-            }
-
-            resizeCanvas();
-            window.addEventListener("resize", resizeCanvas);
-
-            let isDrawing = false;
-            let lastX = 0;
-            let lastY = 0;
-
-            function startDrawing(e) {
-                isDrawing = true;
-                const coords = getCoords(e);
-                lastX = coords.x;
-                lastY = coords.y;
-                pathDrawn = true;
-            }
-
-            function draw(e) {
-                if (!isDrawing) return;
-                const coords = getCoords(e);
-
-                ctx.beginPath();
-                ctx.moveTo(lastX, lastY);
-                ctx.lineTo(coords.x, coords.y);
-                ctx.stroke();
-
-                lastX = coords.x;
-                lastY = coords.y;
-            }
-
-            function stopDrawing() {
-                isDrawing = false;
-            }
-
-            function getCoords(e) {
-                const rect = canvas.getBoundingClientRect();
-                if (e.touches && e.touches.length > 0) {
-                    return {
-                        x: e.touches[0].clientX - rect.left,
-                        y: e.touches[0].clientY - rect.top
-                    };
-                }
-                return {
-                    x: e.clientX - rect.left,
-                    y: e.clientY - rect.top
-                };
-            }
-
-            // Mouse Events
-            canvas.addEventListener("mousedown", startDrawing);
-            canvas.addEventListener("mousemove", draw);
-            canvas.addEventListener("mouseup", stopDrawing);
-            canvas.addEventListener("mouseleave", stopDrawing);
-
-            // Touch Events
-            canvas.addEventListener("touchstart", function (e) {
-                e.preventDefault();
-                startDrawing(e);
-            });
-            canvas.addEventListener("touchmove", function (e) {
-                e.preventDefault();
-                draw(e);
-            });
-            canvas.addEventListener("touchend", function (e) {
-                e.preventDefault();
-                stopDrawing();
-            });
-
-            // Clear Pad Button
-            clearBtn.addEventListener("click", function () {
-                ctx.save();
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.restore();
-                signatureInput.value = "empty";
-                pathDrawn = false;
-            });
-
-            // Form Submit validation
-            form.addEventListener("submit", function (e) {
-                if (form.dataset.previewBlock) {
-                    e.preventDefault();
-                    alert(form.dataset.previewBlock);
-                    return;
-                }
-                const submitter = e.submitter;
-                if (submitter && submitter.value === 'decline') {
-                    // Declining is final; ask once before submitting it.
-                    if (!window.confirm(declineConfirmMessage)) {
-                        e.preventDefault();
-                        return;
-                    }
-                    signatureInput.value = 'empty';
-                    return;
-                }
-                if (!pathDrawn) {
-                    e.preventDefault();
-                    alert(signatureRequiredMessage);
-                    return;
-                }
-                signatureInput.value = canvas.toDataURL("image/png");
-            });
-        });
-    </script>
+    <script src="{% static 'dist/sign-portal.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/sign-portal.js' %}"
+            defer></script>
   </body>
 </html>
