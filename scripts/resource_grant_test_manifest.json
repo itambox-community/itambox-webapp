@@ -13,6 +13,7 @@
     "itambox/core/tests/test_tenant_scope_resolution.py",
     "itambox/inventory/tests/test_list_template_decoupling.py",
     "itambox/itambox/tests/test_capability_surfaces.py",
+    "itambox/subscriptions/tests/test_lifecycle_service.py",
     "scripts/tests/test_check_escape_hatches.py",
     "scripts/tests/test_ci_workflow_policy.py"
   ],
@@ -546,6 +547,7 @@
     "itambox/subscriptions/tests/test_form_fk_scoping.py",
     "itambox/subscriptions/tests/test_form_scoping.py",
     "itambox/subscriptions/tests/test_graphql.py",
+    "itambox/subscriptions/tests/test_lifecycle_service.py",
     "itambox/subscriptions/tests/test_models.py",
     "itambox/subscriptions/tests/test_subscription_archive.py",
     "itambox/subscriptions/tests/test_subscription_tenant_isolation.py",
