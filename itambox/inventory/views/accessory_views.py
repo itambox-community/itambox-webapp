@@ -33,6 +33,7 @@ from .stock_actions import StockAdjustView, StockCreateModalView
 
 
 class AccessoryListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = Accessory.objects.select_related("tenant", "manufacturer", "category").prefetch_related("tags")
     filterset = filters.AccessoryFilterSet
     filterset_form = forms.AccessoryFilterForm
@@ -236,6 +237,7 @@ class AccessoryBulkDeleteView(ObjectBulkDeleteView):
 
 
 class AccessoryStockListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = AccessoryStock.objects.select_related("accessory", "location").all()
 
     def get_queryset(self):
@@ -278,6 +280,7 @@ class AccessoryStockDeleteView(ObjectDeleteView):
 
 
 class AccessoryAssignmentListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = AccessoryAssignment.objects.select_related(
         "accessory", "assigned_holder", "assigned_location", "assigned_asset"
     ).all()
