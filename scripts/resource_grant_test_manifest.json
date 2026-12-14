@@ -6,6 +6,7 @@
     "itambox/assets/tests/test_asset_query_counts.py",
     "itambox/assets/tests/test_bulk_action_authorization.py",
     "itambox/assets/tests/test_bulk_scan.py",
+    "itambox/compliance/tests/test_signature_providers.py",
     "itambox/core/tests/test_import_boundaries.py",
     "itambox/core/tests/test_kernel_leaves.py",
     "itambox/core/tests/test_plugins.py",
@@ -17,7 +18,8 @@
     "itambox/itambox/tests/test_capability_surfaces.py",
     "itambox/subscriptions/tests/test_lifecycle_service.py",
     "scripts/tests/test_check_escape_hatches.py",
-    "scripts/tests/test_ci_workflow_policy.py"
+    "scripts/tests/test_ci_workflow_policy.py",
+    "scripts/tests/test_typing_policy.py"
   ],
   "baseline_tests": [
     "itambox/assets/api/tests/test_specification_api_adapters.py",
@@ -376,6 +378,7 @@
     "itambox/compliance/tests/test_reconciliation.py",
     "itambox/compliance/tests/test_report_persistence.py",
     "itambox/compliance/tests/test_scoping.py",
+    "itambox/compliance/tests/test_signature_providers.py",
     "itambox/compliance/tests/test_tenant_session.py",
     "itambox/compliance/tests/test_verify_modal.py",
     "itambox/core/tests/test_alert_api_tenant_scope.py",
@@ -581,7 +584,8 @@
     "scripts/tests/test_e2e_gate.py",
     "scripts/tests/test_exception_policy.py",
     "scripts/tests/test_localization_catalog_gate.py",
-    "scripts/tests/test_release_sbom.py"
+    "scripts/tests/test_release_sbom.py",
+    "scripts/tests/test_typing_policy.py"
   ],
   "supporting_files": [
     "itambox/assets/tests/data/graphql_schema_text.graphql",

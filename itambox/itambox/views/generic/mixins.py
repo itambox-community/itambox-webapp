@@ -1,7 +1,6 @@
 from contextlib import contextmanager
 
 from django.apps import apps
-from django.contrib.auth.mixins import AccessMixin
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured, PermissionDenied
 from django.db import router, transaction
 from django.http import Http404
@@ -95,25 +94,6 @@ class CachedObjectMixin:
         if getattr(self, "_cached_object", None) is None:
             self._cached_object = super().get_object(*args, **kwargs)
         return self._cached_object
-
-
-class ObjectPermissionRequiredMixin(AccessMixin):
-    additional_permissions = list()
-
-    def get_required_permission(self):
-        raise NotImplementedError
-
-    def has_permission(self):
-        user = self.request.user
-        permission_required = self.get_required_permission()
-        if user.has_perms((permission_required, *self.additional_permissions)):
-            return True
-        return False
-
-    def dispatch(self, request, *args, **kwargs):
-        if not self.has_permission():
-            return self.handle_no_permission()
-        return super().dispatch(request, *args, **kwargs)
 
 
 class GetReturnURLMixin:

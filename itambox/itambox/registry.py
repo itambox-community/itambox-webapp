@@ -137,7 +137,7 @@ class Registry:
 
     Follows NetBox's extras.registry pattern — a single source of truth
     for which models support which features, search indexes, filter sets,
-    table classes, event rules, webhooks, and export templates.
+    and table classes.
     """
 
     def __init__(self):
@@ -147,9 +147,6 @@ class Registry:
         self._search_indexes = defaultdict(list)
         self._filter_sets = {}
         self._table_classes = {}
-        self._event_rules = []
-        self._webhooks = []
-        self._export_templates = defaultdict(list)
         # Plugin registries
         self._plugin_template_contents = defaultdict(list)
         self._plugin_template_content_sources = defaultdict(list)
@@ -162,6 +159,7 @@ class Registry:
         self._plugin_graphql = []
         self._plugin_signature_providers = []
         self._plugins_frozen = False
+        self._post_assemble_hooks = []
         self._generic_presentation_lock = RLock()
         self._generic_presentation_registrations = {}
         self._generic_presentation_feature_owners = {}
@@ -184,18 +182,6 @@ class Registry:
     @property
     def table_classes(self):
         return self._table_classes
-
-    @property
-    def event_rules(self):
-        return list(self._event_rules)
-
-    @property
-    def webhooks(self):
-        return list(self._webhooks)
-
-    @property
-    def export_templates(self):
-        return dict(self._export_templates)
 
     def register_feature(self, model, feature_name):
         """Register that a model supports a named feature (e.g., 'bookmarkable', 'taggable')."""
@@ -242,29 +228,6 @@ class Registry:
 
     def get_table_class(self, model):
         return self._table_classes.get(model)
-
-    def register_event_rule(self, rule):
-        self._event_rules.append(rule)
-
-    def get_event_rules(self, model=None, action=None):
-        rules = self._event_rules
-        if model is not None:
-            rules = [r for r in rules if r["model"] == model]
-        if action is not None:
-            rules = [r for r in rules if action in r.get("events", [])]
-        return rules
-
-    def register_webhook(self, webhook_config):
-        self._webhooks.append(webhook_config)
-
-    def get_webhooks(self):
-        return list(self._webhooks)
-
-    def register_export_template(self, model, template):
-        self._export_templates[model].append(template)
-
-    def get_export_templates(self, model):
-        return self._export_templates.get(model, [])
 
     def register_generic_presentation(
         self,
@@ -504,7 +467,7 @@ class Registry:
         self._plugin_template_content_sources[model].append(plugin_name)
 
     def get_plugin_template_contents(self, model):
-        return self._plugin_template_contents.get(model, [])
+        return tuple(self._plugin_template_contents.get(model, ()))
 
     def _register_plugin_menu(self, plugin_name, menu_cls):
         self._guard_plugin_registration()
@@ -512,7 +475,7 @@ class Registry:
         self._plugin_menu_sources.append(plugin_name)
 
     def get_plugin_menus(self):
-        return self._plugin_menus
+        return tuple(self._plugin_menus)
 
     def _register_plugin_menu_item(self, plugin_name, item_cls):
         self._guard_plugin_registration()
@@ -520,7 +483,7 @@ class Registry:
         self._plugin_menu_item_sources.append(plugin_name)
 
     def get_plugin_menu_items(self):
-        return self._plugin_menu_items
+        return tuple(self._plugin_menu_items)
 
     def _register_plugin_viewset(self, plugin_name, prefix, viewset, basename=None):
         self._guard_plugin_registration()
@@ -529,7 +492,7 @@ class Registry:
         self._plugin_viewsets[plugin_name].append((prefix, viewset, basename))
 
     def get_plugin_viewsets(self):
-        return self._plugin_viewsets
+        return {name: tuple(rows) for name, rows in self._plugin_viewsets.items()}
 
     def _register_plugin_permission_target(self, plugin_name, model_label):
         self._guard_plugin_registration()
@@ -557,6 +520,15 @@ class Registry:
     def get_plugin_signature_providers(self):
         return tuple(self._plugin_signature_providers)
 
+    def register_post_assemble_hook(self, callback):
+        """Register a host callback run once after the last plugin composed, before the freeze."""
+        if callback not in self._post_assemble_hooks:
+            self._post_assemble_hooks.append(callback)
+
+    def _run_post_assemble_hooks(self):
+        for callback in tuple(self._post_assemble_hooks):
+            callback()
+
     def _freeze_plugins(self):
         """Make plugin registrations read-only once assembly has completed."""
         self._plugins_frozen = True
@@ -569,9 +541,6 @@ class Registry:
         self._search_indexes.clear()
         self._filter_sets.clear()
         self._table_classes.clear()
-        self._event_rules.clear()
-        self._webhooks.clear()
-        self._export_templates.clear()
         self._plugin_template_contents.clear()
         self._plugin_template_content_sources.clear()
         self._plugin_menus.clear()
@@ -582,6 +551,9 @@ class Registry:
         self._plugin_permission_targets.clear()
         self._plugin_graphql.clear()
         self._plugin_signature_providers.clear()
+        self._custom_field_data_validators.clear()
+        self._custom_field_data_definition_providers.clear()
+        self._post_assemble_hooks.clear()
         self._plugins_frozen = False
 
 
