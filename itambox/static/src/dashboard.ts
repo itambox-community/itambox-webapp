@@ -264,14 +264,14 @@ const echartsLib: EChartsLib = {
   }
 
   // --- HTMX lifecycle: prevent history caching for the dashboard ---
-  document.body.addEventListener('htmx:beforeHistorySave', function (evt: Event) {
+  document.addEventListener('htmx:beforeHistorySave', function (evt: Event) {
     if (document.getElementById('dashboard-grid')) {
       evt.preventDefault();
     }
   });
 
   // --- HTMX lifecycle: forget the GridStack handle before navigating away ---
-  document.body.addEventListener('htmx:beforeSwap', function (evt: Event) {
+  document.addEventListener('htmx:beforeSwap', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     const target = detail.target as HTMLElement | undefined;
     if (!target || !target.querySelector) return;
@@ -290,7 +290,7 @@ const echartsLib: EChartsLib = {
   // Any element HTMX removes releases its chart instance and ResizeObserver
   // registration here instead of leaking them; aborted swaps never reach this
   // event, so the charts on an untouched DOM stay alive.
-  document.body.addEventListener('htmx:beforeCleanupElement', function (evt: Event) {
+  document.addEventListener('htmx:beforeCleanupElement', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     const element = (detail.elt || detail.target) as HTMLElement | undefined;
     if (!element || !element.querySelectorAll) return;
@@ -298,7 +298,7 @@ const echartsLib: EChartsLib = {
   });
 
   // --- HTMX lifecycle: reinitialize after history restore or content swap ---
-  document.body.addEventListener('htmx:afterSettle', function () {
+  document.addEventListener('htmx:afterSettle', function () {
     const gridEl = document.getElementById('dashboard-grid');
     if (gridEl) {
       if (!gridEl.classList.contains('grid-stack')) {

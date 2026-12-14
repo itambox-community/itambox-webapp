@@ -98,7 +98,7 @@
     toggleChannelFields();
   });
 
-  document.body.addEventListener("htmx:afterSettle", () => {
+  document.addEventListener("htmx:afterSettle", () => {
     initScheduleForm();
     toggleCategoryFields();
     toggleChannelFields();

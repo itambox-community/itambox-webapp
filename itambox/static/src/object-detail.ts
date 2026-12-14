@@ -201,7 +201,7 @@
   } else {
     init();
   }
-  document.body.addEventListener('htmx:afterSettle', onSettle);
+  document.addEventListener('htmx:afterSettle', onSettle);
   window.addEventListener('resize', function () {
     document.querySelectorAll(TAB_BAR_SELECTOR).forEach(function (bar: any) {
       if (bar._tabScrollUpdate) bar._tabScrollUpdate();

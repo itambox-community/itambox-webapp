@@ -147,7 +147,7 @@
   }
 
   // Re-run whenever new content settles in #modal-placeholder
-  document.body.addEventListener('htmx:afterSettle', function () {
+  document.addEventListener('htmx:afterSettle', function () {
     const modal = document.getElementById('table-config-modal') as (HTMLElement & { _tableConfigSetup?: boolean }) | null;
     if (modal) setupModal(modal);
   });
@@ -162,7 +162,7 @@
   // the modal placeholder content (e.g. opening a different modal)
   if (!_boundBeforeSwap) {
     _boundBeforeSwap = true;
-    document.body.addEventListener('htmx:beforeSwap', function (evt: Event) {
+    document.addEventListener('htmx:beforeSwap', function (evt: Event) {
       const detail = (evt as CustomEvent).detail;
       const placeholder = document.getElementById('modal-placeholder');
       if (!placeholder) return;

@@ -7,6 +7,8 @@
  *  - Toggles target checkout form fields depending on the selected target_type.
  *  - Listens for 'quickAddSuccess' to dynamically insert and select options.
  */
+
+import { onSettle, queryWithin } from './htmx-scope';
 (function () {
   let pendingModalTrigger: HTMLElement | null = null;
   let pendingEscapeModal: HTMLElement | null = null;
@@ -49,7 +51,7 @@
     if (evt.target instanceof HTMLElement) openedModals.delete(evt.target);
   });
 
-  document.body.addEventListener('htmx:beforeRequest', function (evt: Event) {
+  document.addEventListener('htmx:beforeRequest', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     const target = detail?.target as HTMLElement | undefined;
     const requestElement = detail?.elt as HTMLElement | undefined;
@@ -62,7 +64,7 @@
   });
 
   // 1. HTMX Auto-Show and auto-cleanup listener
-  document.body.addEventListener('htmx:afterSettle', function (evt: Event) {
+  document.addEventListener('htmx:afterSettle', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     if (!detail || !detail.target) return;
 
@@ -100,7 +102,7 @@
 
   // 1b. Dismiss only the existing explicit Cancel-link contract. Generic
   // anchors may be legitimate modal content and must keep their navigation.
-  document.body.addEventListener('htmx:beforeRequest', function (evt: Event) {
+  document.addEventListener('htmx:beforeRequest', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     const elt = detail?.elt as HTMLElement | undefined;
     if (!elt || !elt.matches('a[data-no-dirty-track="true"]') || detail?.boosted !== true) return;
@@ -135,8 +137,8 @@
     if (assetDiv) assetDiv.classList.toggle('d-none', targetType !== 'asset');
   }
 
-  function initCheckoutForms(root: HTMLElement | Document = document) {
-    const selects = root.querySelectorAll('select[name=target_type]');
+  function initCheckoutForms(root: ParentNode = document) {
+    const selects = queryWithin(root, 'select[name=target_type]');
     selects.forEach((select) => {
       const form = select.closest('form');
       if (form) {
@@ -147,7 +149,7 @@
 
   // Bind checkout form toggles
   document.addEventListener('DOMContentLoaded', () => initCheckoutForms());
-  document.body.addEventListener('htmx:afterSettle', () => initCheckoutForms());
+  onSettle((root) => initCheckoutForms(root), 'select[name=target_type]');
   document.body.addEventListener('shown.bs.modal', () => initCheckoutForms());
 
   document.body.addEventListener('change', (e) => {
