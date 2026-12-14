@@ -17,6 +17,7 @@ from scripts.check_escape_hatches import (
     collect_findings,
     compare_baseline,
     compute_policy_fingerprint,
+    discover_explicit_scope_models,
     load_baseline,
     main,
     write_baseline,
@@ -146,6 +147,139 @@ class UnscopedRuleTests(ScanCase):
             "itambox/assets/views.py",
         )
 
+        self.assertEqual(result.findings, {})
+
+
+class UnscopedObjectsRuleTests(unittest.TestCase):
+    MODELS_MODULE = """
+        class BaseScoped:
+            objects = ExplicitScopeSoftDeleteManager()
+
+        class Asset(BaseScoped):
+            pass
+
+        class CustomQuerySet(TenantScopingQuerySet):
+            pass
+
+        class CustomManager(ExplicitScopeSoftDeleteManager.from_queryset(CustomQuerySet)):
+            pass
+
+        class License:
+            objects = CustomManager()
+
+        class AuditRecord:
+            objects = CustomQuerySet.as_manager()
+
+        class PlainThing:
+            objects = SoftDeleteManager()
+        """
+
+    def scan_with_models(self, body, relative):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            write(root, "itambox/assets/models/asset.py", self.MODELS_MODULE)
+            write(root, relative, body)
+            return collect_findings(root, ["itambox", "scripts"])
+
+    def test_discovers_direct_inherited_custom_manager_and_queryset_models(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            write(root, "itambox/assets/models/asset.py", self.MODELS_MODULE)
+            discovered = discover_explicit_scope_models(root, ["itambox"])
+        self.assertEqual(discovered, frozenset({"BaseScoped", "Asset", "License", "AuditRecord"}))
+        self.assertNotIn("PlainThing", discovered)
+
+    def test_unscoped_objects_read_in_governed_layers_fails(self):
+        body = """
+            def load(pk):
+                a = Asset.objects.filter(pk=pk)
+                b = models.License.objects.get(pk=pk)
+                c = AuditRecord.objects.all()
+                return a, b, c
+            """
+        for relative in (
+            "itambox/assets/services/lookup.py",
+            "itambox/assets/views.py",
+            "itambox/assets/tasks/run.py",
+            "itambox/assets/schema.py",
+        ):
+            with self.subTest(relative=relative):
+                result = self.scan_with_models(body, relative)
+                self.assertEqual(
+                    sorted(result.findings),
+                    [
+                        ("unscoped-objects", relative, "FunctionDef:load", "Asset.objects"),
+                        ("unscoped-objects", relative, "FunctionDef:load", "AuditRecord.objects"),
+                        ("unscoped-objects", relative, "FunctionDef:load", "models.License.objects"),
+                    ],
+                )
+
+    def test_for_scope_and_filter_by_tenant_pass(self):
+        body = """
+            def load(pk):
+                a = Asset.objects.for_scope(Scope.current()).filter(pk=pk)
+                b = Asset.objects.select_related("tenant").for_scope(Scope.current()).get(pk=pk)
+                c = License.objects.filter(active=True).filter_by_tenant()
+                d = AuditRecord.objects.filter_by_tenant().first()
+                return a, b, c, d
+            """
+        result = self.scan_with_models(body, "itambox/assets/services/lookup.py")
+        self.assertEqual(result.findings, {})
+        self.assertEqual(result.malformed, [])
+
+    def test_pure_writes_empty_none_and_non_explicit_models_pass(self):
+        body = """
+            def write_and_plain():
+                Asset.objects.create(name="x")
+                Asset.objects.bulk_create([])
+                empty = Asset.objects.none()
+                plain = PlainThing.objects.filter(pk=1)
+                return empty, plain
+            """
+        result = self.scan_with_models(body, "itambox/assets/services/lookup.py")
+        self.assertEqual(result.findings, {})
+
+    def test_unscoped_objects_annotation_justifies_and_malformed_fails(self):
+        justified = self.scan_with_models(
+            """
+            def listing():
+                # unscoped-objects: generic ObjectListView applies for_scope downstream
+                return Asset.objects.all()
+            """,
+            "itambox/assets/views.py",
+        )
+        self.assertEqual(justified.findings, {})
+        self.assertEqual(justified.annotated["unscoped-objects"], 1)
+
+        # Wrong rule marker must not silence unscoped-objects.
+        wrong_rule = self.scan_with_models(
+            """
+            def listing():
+                # unscoped: wrong marker for .objects
+                return Asset.objects.all()
+            """,
+            "itambox/assets/views.py",
+        )
+        self.assertEqual(len(wrong_rule.findings), 1)
+
+        malformed = self.scan_with_models(
+            """
+            def listing():
+                # unscoped-objects:
+                return Asset.objects.all()
+            """,
+            "itambox/assets/views.py",
+        )
+        self.assertEqual(len(malformed.malformed), 1)
+
+    def test_non_governed_layers_ignore_unscoped_objects(self):
+        result = self.scan_with_models(
+            """
+            def helper():
+                return Asset.objects.filter(pk=1)
+            """,
+            "itambox/assets/models/helpers.py",
+        )
         self.assertEqual(result.findings, {})
 
 
@@ -353,6 +487,15 @@ class BaselineTests(unittest.TestCase):
         original = compute_policy_fingerprint(["itambox"])
         with mock.patch.object(
             check_escape_hatches, "UNSCOPED_LAYER_WORDS", check_escape_hatches.UNSCOPED_LAYER_WORDS - {"auth"}
+        ):
+            self.assertNotEqual(original, compute_policy_fingerprint(["itambox"]))
+
+    def test_fingerprint_tracks_unscoped_objects_policy(self):
+        original = compute_policy_fingerprint(["itambox"])
+        with mock.patch.object(
+            check_escape_hatches,
+            "SCOPED_QUERYSET_METHODS",
+            check_escape_hatches.SCOPED_QUERYSET_METHODS - {"for_scope"},
         ):
             self.assertNotEqual(original, compute_policy_fingerprint(["itambox"]))
 

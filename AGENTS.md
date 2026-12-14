@@ -415,6 +415,7 @@ directly above it, or it fails `scripts/check_escape_hatches.py`:
 | Rule | Pattern | Where it applies |
 |---|---|---|
 | `unscoped` | `X._base_manager` / `X.all_objects` | production views, forms, serializers, services, tasks, GraphQL schemas, signals, filters and auth (path contains a `view(s)`, `form(s)`, `serializer(s)`, `service(s)`, `task(s)`, `schema`, `signal(s)`, `filter(s)` or `auth` component) |
+| `unscoped-objects` | `Model.objects` on an `ExplicitScope*Manager` model without `.for_scope(...)` / `.filter_by_tenant(...)` (pure writes `create` / `bulk_create` and `none` are exempt) | same governed production layers as `unscoped` |
 | `provider-slot` | a new `SingleProviderSlot` instance | production code |
 | `source-text` | `inspect.getsource` / `ast.parse` | test modules, except `scripts/tests` |
 
