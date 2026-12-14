@@ -241,7 +241,16 @@ class AssetDetailPreloadedContextTests(TenantTestMixin, TestCase):
 
         self.assertEqual(
             context["tab_counts"],
-            {"software": 2, "requests": 0, "audits": 0, "licenses": 1, "warranties": 1, "reservations": 0},
+            {
+                "software": 2,
+                "requests": 0,
+                "audits": 0,
+                "licenses": 1,
+                "warranties": 1,
+                "reservations": 0,
+                "maintenances": 0,
+                "components": 0,
+            },
         )
         self.assertEqual(context["current_warranty_end"], self.asset.current_warranty_end)
 

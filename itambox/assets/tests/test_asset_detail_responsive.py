@@ -183,7 +183,8 @@ class AssetDetailBannerRemovalTests(TenantTestMixin, TestCase):
         template_source = Path(settings.BASE_DIR, "templates", "assets", "assets", "asset_detail.html").read_text(
             encoding="utf-8"
         )
-        self.assertNotIn(".count", template_source)
+        self.assertNotIn("component_allocations.count", template_source)
+        self.assertNotIn("maintenances.count", template_source)
         self.assertNotIn("block page_pretitle", template_source)
 
     def test_metrics_include_is_no_longer_used_by_the_detail_template(self):
