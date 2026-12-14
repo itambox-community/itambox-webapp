@@ -31,7 +31,7 @@
                      value="{% if form.owner_tenant.name %}{{ form.owner_tenant.name }}{% else %}{% translate "Not set" %}{% endif %}"
                      disabled
                      readonly>
-              <small class="form-hint text-muted mt-1 csp-style-6131b67a6494">
+              <small class="form-hint text-muted mt-1 d-block u-text-xs">
                 {% translate "A role belongs to the tenant it was created in and cannot be moved." %}
               </small>
             </div>
@@ -77,7 +77,7 @@
               <thead class="table-light">
                 <tr>
                   <th class="csp-style-b8b699ddacaf">{% translate "Resource" %}</th>
-                  <th class="text-center csp-style-99ef5965e15e">
+                  <th class="text-center u-col-w-13">
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Read" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
@@ -87,7 +87,7 @@
                              title="{% translate 'Toggle all Read' %}">
                     </div>
                   </th>
-                  <th class="text-center csp-style-99ef5965e15e">
+                  <th class="text-center u-col-w-13">
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Create" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
@@ -97,7 +97,7 @@
                              title="{% translate 'Toggle all Create' %}">
                     </div>
                   </th>
-                  <th class="text-center csp-style-99ef5965e15e">
+                  <th class="text-center u-col-w-13">
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Edit" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
@@ -107,7 +107,7 @@
                              title="{% translate 'Toggle all Edit' %}">
                     </div>
                   </th>
-                  <th class="text-center csp-style-99ef5965e15e">
+                  <th class="text-center u-col-w-13">
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Delete" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
@@ -117,7 +117,7 @@
                              title="{% translate 'Toggle all Delete' %}">
                     </div>
                   </th>
-                  <th class="text-center csp-style-99ef5965e15e">
+                  <th class="text-center u-col-w-13">
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "All" %}</div>
                     <div class="csp-style-048e9971e577"></div>
                   </th>

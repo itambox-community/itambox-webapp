@@ -9,6 +9,7 @@
     "itambox/core/tests/test_tenant_query_efficiency.py",
     "itambox/core/tests/test_tenant_scope_resolution.py",
     "itambox/inventory/tests/test_list_template_decoupling.py",
+    "itambox/itambox/tests/test_capability_surfaces.py",
     "scripts/tests/test_check_escape_hatches.py",
     "scripts/tests/test_ci_workflow_policy.py"
   ],
@@ -476,6 +477,7 @@
     "itambox/inventory/tests/test_stock_action_permissions.py",
     "itambox/inventory/tests/test_stock_fanout.py",
     "itambox/itambox/tests/test_api_tenant_scope.py",
+    "itambox/itambox/tests/test_capability_surfaces.py",
     "itambox/itambox/tests/test_generic_presentation_registry.py",
     "itambox/itambox/tests/test_notification_download_links.py",
     "itambox/itambox/tests/test_rest_api_options.py",
