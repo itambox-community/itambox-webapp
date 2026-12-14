@@ -2,7 +2,7 @@
   "schema_version": 2,
   "canonical_python": "3.12",
   "next_sequence": 85,
-  "policy_sha256": "513591a6f0d0d090fe0be831630afc826ad14b36f680cd348bfddae7da622069",
+  "policy_sha256": "a0f12a1b07538ce51941ab81148907e840fac3e6dd9eed213557394a7f04eaaf",
   "config": {
     "config_file": "pyproject.toml",
     "working_directory": "itambox",
@@ -515,8 +515,7 @@
       "note": "Slice 10 AC14 admission: explicit DRF base serializer hook and OpenAPI display contracts. Framework inbound hooks use the documented DRF Any boundary; fields and representation results remain concrete.",
       "scope": "symbols",
       "symbols": [
-        "BaseModelSerializer",
-        "ValidatedModelSerializer"
+        "BaseModelSerializer"
       ]
     },
     {
@@ -529,7 +528,6 @@
       "symbols": [
         "ChoiceField",
         "ContentTypeField",
-        "RelatedObjectCountField",
         "SerializedPKRelatedField",
         "validate_gfk_target_tenant"
       ]

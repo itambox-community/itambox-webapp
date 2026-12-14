@@ -1,8 +1,7 @@
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from functools import cached_property
 from typing import Any
 
-from django.db.models import Manager
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
@@ -95,34 +94,3 @@ class BaseModelSerializer(serializers.ModelSerializer[Any]):
     # typing: third-party-untyped: DRF model serializer hooks accept each concrete child model
     def get_display(self, obj: Any) -> str:
         return str(obj)
-
-
-class ValidatedModelSerializer(BaseModelSerializer):
-    # typing: third-party-untyped: DRF supplies model metadata through an unparameterized hook
-    def get_unique_together_constraints(self, model: Any) -> Iterator[tuple[set[tuple[str, ...]], Manager[Any]]]:
-        return iter(())
-
-    def validate(self, data: dict[str, object]) -> dict[str, object]:
-        if self.nested:
-            return data
-
-        attrs = data.copy()
-        opts = self.Meta.model._meta
-        m2m_values = {}
-        for field in [*opts.local_many_to_many, *opts.related_objects]:
-            if field.name in attrs:
-                m2m_values[field.name] = attrs.pop(field.name)
-
-        if self.instance is None:
-            instance = self.Meta.model(**attrs)
-        else:
-            instance = self.instance
-            for k, v in attrs.items():
-                setattr(instance, k, v)
-        instance._m2m_values = m2m_values
-        instance.full_clean(validate_unique=False)
-
-        if "custom_field_data" in attrs:
-            data["custom_field_data"] = instance.custom_field_data
-
-        return data

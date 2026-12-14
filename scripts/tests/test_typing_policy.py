@@ -1233,14 +1233,13 @@ class CommittedRecordTests(unittest.TestCase):
                 ),
                 "itambox/itambox/api/base.py": (
                     "symbols",
-                    ["BaseModelSerializer", "ValidatedModelSerializer"],
+                    ["BaseModelSerializer"],
                 ),
                 "itambox/itambox/api/fields.py": (
                     "symbols",
                     [
                         "ChoiceField",
                         "ContentTypeField",
-                        "RelatedObjectCountField",
                         "SerializedPKRelatedField",
                         "validate_gfk_target_tenant",
                     ],

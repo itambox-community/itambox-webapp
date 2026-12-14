@@ -1,3 +1,5 @@
+from types import MappingProxyType
+
 from django.apps import AppConfig
 
 from itambox.plugins.runtime import PluginStartupError
@@ -27,9 +29,9 @@ class PluginConfig(AppConfig):
     :func:`itambox.plugins.get_plugin_config`.
     """
 
-    settings_schema = {}
-    middleware = []
-    django_apps = []
+    settings_schema = MappingProxyType({})
+    middleware = ()
+    django_apps = ()
 
     version = ""
     description = ""
@@ -48,7 +50,9 @@ class PluginConfig(AppConfig):
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
-        original = cls.__dict__.get("ready")
+        original = getattr(cls, "ready", None)
+        if original is AppConfig.ready:
+            original = None
         if original is not None and getattr(original, "_itambox_composed", False):
             return
 

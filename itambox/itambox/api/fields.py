@@ -164,15 +164,3 @@ class SerializedPKRelatedField(PrimaryKeyRelatedField[Model]):
     # typing: third-party-untyped: DRF relation hooks may receive a PK-only proxy or arbitrary model value
     def to_representation(self, value: Model | PKOnlyObject) -> object:
         return self.serializer(value, nested=self.nested, context={"request": self.context["request"]}).data
-
-
-@extend_schema_field(OpenApiTypes.INT64)
-class RelatedObjectCountField(serializers.ReadOnlyField):
-    """
-    Represents a read-only integer count of related objects.
-    """
-
-    # typing: third-party-untyped: DRF field constructors accept extensible keyword options
-    def __init__(self, relation: str, **kwargs: Any) -> None:
-        self.relation = relation
-        super().__init__(**kwargs)

@@ -588,6 +588,8 @@ class RegistryTests(TestCase):
 
         config = SimpleNamespace(name="plugin_pkg", signature_providers=[PluginESign])
         before = list(platform_registry._plugin_signature_providers)
+        was_frozen = platform_registry._plugins_frozen
+        platform_registry._plugins_frozen = False
         try:
             _compose_signature_providers(config)
             self.assertIsInstance(signature_providers.get("plugin_esign"), PluginESign)
@@ -598,6 +600,7 @@ class RegistryTests(TestCase):
                 _compose_signature_providers(SimpleNamespace(name="bad_pkg", signature_providers="not-a-list"))
         finally:
             platform_registry._plugin_signature_providers[:] = before
+            platform_registry._plugins_frozen = was_frozen
             signature_providers.unregister("plugin_esign")
             signature_providers._plugin_entries_loaded = len(before)
 

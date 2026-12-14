@@ -2,7 +2,6 @@ import logging
 
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.exceptions import FieldDoesNotExist
-from django.db.models import Count
 from django.db.models.fields.related import ManyToOneRel, RelatedField
 from django.utils.module_loading import import_string
 from rest_framework.serializers import ListSerializer
@@ -10,7 +9,6 @@ from rest_framework.views import get_view_name as drf_get_view_name
 
 from itambox.api.base import BaseModelSerializer
 from itambox.api.exceptions import SerializerNotFound
-from itambox.api.fields import RelatedObjectCountField
 
 # Re-exported: this was this module's public name before the helper moved to the
 # leaf module that breaks the base <-> utils cycle.
@@ -90,25 +88,6 @@ def get_prefetches_for_serializer(serializer_class, fields=None, omit=None):
                 prefetch_fields.append(f"{field.name}__{subfield}")
 
     return prefetch_fields
-
-
-def get_annotations_for_serializer(serializer_class, fields=None, omit=None):
-    if fields is not None and omit is not None:
-        raise TypeError("Cannot specify both 'fields' and 'omit' parameters.")
-
-    model = serializer_class.Meta.model
-    fields_to_include = fields or serializer_class.Meta.fields
-    fields_to_omit = omit or []
-
-    annotations = {}
-    for field_name, field in serializer_class._declared_fields.items():
-        if field_name in fields_to_omit:
-            continue
-        if field_name in fields_to_include and type(field) is RelatedObjectCountField:
-            related_field = getattr(model, field.relation).field
-            annotations[field_name] = Count(related_field.name)
-
-    return annotations
 
 
 def title(s):
