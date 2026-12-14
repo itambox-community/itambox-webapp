@@ -159,7 +159,7 @@ test('dashboard charts render with ECharts, keep their data and tooltips, and ne
   expect(statusState.counts, 'the tooltip value comes from the rendered dataset').toContain(tooltipValue);
 
   // A repeated initialization pass must not create duplicate instances.
-  await page.evaluate(() => document.body.dispatchEvent(new Event('htmx:afterSettle')));
+  await page.evaluate(() => document.body.dispatchEvent(new Event('htmx:afterSettle', { bubbles: true })));
   await expect.poll(async () => (await readChartState(statusChart)).canvases).toBe(1);
   expect((await readChartState(statusChart)).instanceId).toBe(statusState.instanceId);
   expect((await readChartState(ageChart)).canvases).toBe(1);
@@ -338,7 +338,7 @@ test('empty chart datasets and hostile labels stay safe at runtime', async ({ pa
     host.append(empty, hostile);
     document.body.append(host);
   });
-  await page.evaluate(() => document.body.dispatchEvent(new Event('htmx:afterSettle')));
+  await page.evaluate(() => document.body.dispatchEvent(new Event('htmx:afterSettle', { bubbles: true })));
 
   const empty = page.locator('#e2e-empty-chart');
   await expect(empty).toContainText('No assets assigned to active status labels.');
@@ -359,7 +359,9 @@ test('empty chart datasets and hostile labels stay safe at runtime', async ({ pa
   await page.evaluate(() => {
     const host = document.getElementById('e2e-chart-probe-host');
     if (host) {
-      document.body.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', { detail: { elt: host } }));
+      document.body.dispatchEvent(
+        new CustomEvent('htmx:beforeCleanupElement', { bubbles: true, detail: { elt: host } }),
+      );
       host.remove();
     }
   });
