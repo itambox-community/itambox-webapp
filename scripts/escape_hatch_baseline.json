@@ -2876,13 +2876,6 @@
     {
       "rule": "unscoped-objects",
       "path": "itambox/inventory/views/accessory_views.py",
-      "context": "ClassDef:AccessoryCheckoutView/FunctionDef:get_queryset",
-      "statement": "Accessory.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/accessory_views.py",
       "context": "ClassDef:AccessoryDeleteView",
       "statement": "Accessory.objects",
       "count": 1
@@ -2906,13 +2899,6 @@
       "path": "itambox/inventory/views/accessory_views.py",
       "context": "ClassDef:AccessoryListView",
       "statement": "Accessory.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/accessory_views.py",
-      "context": "ClassDef:AccessoryListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -2948,13 +2934,6 @@
       "path": "itambox/inventory/views/accessory_views.py",
       "context": "ClassDef:AccessoryStockListView",
       "statement": "AccessoryStock.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/accessory_views.py",
-      "context": "ClassDef:AccessoryStockListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -2995,13 +2974,6 @@
     {
       "rule": "unscoped-objects",
       "path": "itambox/inventory/views/component_views.py",
-      "context": "ClassDef:ComponentCheckoutView/FunctionDef:get_queryset",
-      "statement": "Component.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/component_views.py",
       "context": "ClassDef:ComponentDeleteView",
       "statement": "Component.objects",
       "count": 1
@@ -3025,13 +2997,6 @@
       "path": "itambox/inventory/views/component_views.py",
       "context": "ClassDef:ComponentListView",
       "statement": "Component.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/component_views.py",
-      "context": "ClassDef:ComponentListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -3071,13 +3036,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/component_views.py",
-      "context": "ClassDef:ComponentStockListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableAssignmentListView",
       "statement": "ConsumableAssignment.objects",
@@ -3107,13 +3065,6 @@
     {
       "rule": "unscoped-objects",
       "path": "itambox/inventory/views/consumable_views.py",
-      "context": "ClassDef:ConsumableCheckoutView/FunctionDef:get_queryset",
-      "statement": "Consumable.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableDeleteView",
       "statement": "Consumable.objects",
       "count": 1
@@ -3137,13 +3088,6 @@
       "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableListView",
       "statement": "Consumable.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/consumable_views.py",
-      "context": "ClassDef:ConsumableListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -3179,13 +3123,6 @@
       "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableStockListView",
       "statement": "ConsumableStock.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/consumable_views.py",
-      "context": "ClassDef:ConsumableStockListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {

@@ -967,9 +967,7 @@ class TenantResourceGrantBoundaryTests(SimpleTestCase):
             PROJECT_ROOT / "inventory" / "services.py",
             PROJECT_ROOT / "inventory" / "tables.py",
             PROJECT_ROOT / "inventory" / "forms" / "base_forms.py",
-            PROJECT_ROOT / "inventory" / "views" / "accessory_views.py",
-            PROJECT_ROOT / "inventory" / "views" / "component_views.py",
-            PROJECT_ROOT / "inventory" / "views" / "consumable_views.py",
+            PROJECT_ROOT / "inventory" / "views" / "base_views.py",
             PROJECT_ROOT / "itambox" / "api" / "permissions.py",
             PROJECT_ROOT / "extras" / "export_views.py",
         )
@@ -983,6 +981,9 @@ class TenantResourceGrantBoundaryTests(SimpleTestCase):
             PROJECT_ROOT / "inventory" / "forms" / "accessory_forms.py",
             PROJECT_ROOT / "inventory" / "forms" / "component_forms.py",
             PROJECT_ROOT / "inventory" / "forms" / "consumable_forms.py",
+            PROJECT_ROOT / "inventory" / "views" / "accessory_views.py",
+            PROJECT_ROOT / "inventory" / "views" / "component_views.py",
+            PROJECT_ROOT / "inventory" / "views" / "consumable_views.py",
         )
         for path in raw_only_surfaces:
             for line, reason in _resource_grant_boundary_violations(

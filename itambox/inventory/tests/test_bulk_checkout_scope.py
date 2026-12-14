@@ -90,3 +90,15 @@ class BulkCheckoutScopeTests(TenantTestMixin, TestCase):
         with patch.object(base_views, "checkout_inventory_item", side_effect=flaky):
             self._post()
         self.assertEqual(ConsumableAssignment.objects.count(), 1)
+
+    def test_list_and_stock_list_scope_bulk_checkout_asset_holders(self):
+        for url_name in ("inventory:consumable_list", "inventory:consumable_stock_list"):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200)
+            holders = list(response.context["asset_holders"])
+            self.assertIn(self.holder, holders)
+            self.assertNotIn(self.other_holder, holders)
+
+            partial = self.client.get(reverse(url_name), HTTP_HX_REQUEST="true")
+            self.assertEqual(partial.status_code, 200)
+            self.assertNotIn("asset_holders", partial.context)
