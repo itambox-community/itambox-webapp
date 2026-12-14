@@ -5,9 +5,6 @@
 {# --- Page Title --- #}
 {% block title %}{{ object.name }} ({{ object.asset_tag }}{% translate ") - ITAMbox" %}{% endblock %}
 {# --- Page Header --- #}
-{% block page_pretitle %}
-  {% translate "Asset Details" %}
-{% endblock %}
 {% block extra_page_actions %}
   {# Check In Button (if assigned) #}
   {% if assignment and assignment.is_active %}
@@ -68,7 +65,7 @@
          aria-label="{% translate 'Components' %}"
          title="{% translate 'Components' %}">
         <i class="mdi mdi-chip me-1 text-teal" aria-hidden="true"></i>
-        {% translate "Components" %} <span class="badge bg-teal-lt ms-2">{{ object.component_allocations.count }}</span>
+        {% translate "Components" %} <span class="badge bg-teal-lt ms-2">{{ tab_counts.components }}</span>
       </a>
     </li>
   {% endif %}
@@ -114,7 +111,7 @@
        aria-label="{% translate 'Maintenances' %}"
        title="{% translate 'Maintenances' %}">
       <i class="mdi mdi-tools me-1 text-red" aria-hidden="true"></i>
-      {% translate "Maintenances" %} <span class="badge bg-red-lt ms-2">{{ object.maintenances.count }}</span>
+      {% translate "Maintenances" %} <span class="badge bg-red-lt ms-2">{{ tab_counts.maintenances }}</span>
     </a>
   </li>
   <li class="nav-item" role="presentation">

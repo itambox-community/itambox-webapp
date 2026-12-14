@@ -32,6 +32,7 @@ from .stock_actions import StockAdjustView, StockCreateModalView
 
 
 class ConsumableListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = Consumable.objects.select_related("tenant", "manufacturer", "category").prefetch_related("tags")
     filterset = filters.ConsumableFilterSet
     filterset_form = forms.ConsumableFilterForm
@@ -201,6 +202,7 @@ class ConsumableBulkDeleteView(ObjectBulkDeleteView):
 
 
 class ConsumableStockListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = ConsumableStock.objects.select_related("consumable", "location").all()
 
     def get_queryset(self):
@@ -243,6 +245,7 @@ class ConsumableStockDeleteView(ObjectDeleteView):
 
 
 class ConsumableAssignmentListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = ConsumableAssignment.objects.select_related(
         "consumable", "assigned_holder", "assigned_location", "assigned_asset"
     ).all()

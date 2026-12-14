@@ -34,6 +34,7 @@ from .stock_actions import StockAdjustView, StockCreateModalView
 
 
 class ComponentListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = Component.objects.select_related("manufacturer", "category").prefetch_related("tags")
     filterset = filters.ComponentFilterSet
     filterset_form = forms.ComponentFilterForm
@@ -118,6 +119,7 @@ class ComponentCloneView(ObjectCloneView):
 
 
 class ComponentStockListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = ComponentStock.objects.select_related("component", "location")
 
     def get_queryset(self):
@@ -160,6 +162,7 @@ class ComponentStockDeleteView(ObjectDeleteView):
 
 
 class ComponentAllocationListView(ObjectListView):
+    template_name = "inventory/inventory_list.html"
     queryset = ComponentAllocation.objects.select_related(
         "component", "assigned_holder", "assigned_location", "assigned_asset"
     ).prefetch_related("tags")
