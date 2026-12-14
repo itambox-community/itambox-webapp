@@ -24,7 +24,7 @@ def require_loopback_http_url(value: str) -> None:
     try:
         parsed = urlsplit(value)
         hostname = parsed.hostname
-        parsed.port  # Validate port syntax before any request is made.
+        _ = parsed.port  # Validate port syntax before any request is made.
     except ValueError as error:
         raise ValueError("--base-url must be a valid loopback HTTP origin") from error
     is_loopback_host = hostname is not None and (

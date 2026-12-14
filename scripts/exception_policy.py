@@ -20,10 +20,10 @@ Three ideas carry the policy:
   Neither an annotation nor a baseline entry is permission -- that is the
   difference between this gate and a style check.
 
-Bare handlers (``except:``) are deliberately *not* this gate's job. Flake8 E722
-is selected in ``setup.cfg`` and ``scripts/flake8_baseline.json`` records zero
-of them, so the existing lint ratchet already refuses new ones. This module
-recognises them only so the gate can cross-check that the division still holds.
+Bare handlers (``except:``) are deliberately *not* this gate's job. Ruff E722
+is selected in ``pyproject.toml`` with zero exceptions, so the lint gate
+already refuses new ones. This module recognises them only so the gate can
+cross-check that the division still holds.
 """
 
 import ast

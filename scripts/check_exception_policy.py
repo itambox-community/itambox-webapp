@@ -28,9 +28,10 @@ Three properties matter, and each is enforced separately:
   can tell a relocation from genuinely new debt -- a diagnostic only; a move
   still requires the reviewed baseline update.
 
-Bare handlers (``except:``) belong to Flake8 E722, which is already selected in
-``setup.cfg`` with an empty baseline. This gate reports them only to cross-check
-that the division of labour still holds; it is not the ratchet for them.
+Bare handlers (``except:``) belong to Ruff E722, which is selected in
+``pyproject.toml`` with zero exceptions. This gate reports them only to
+cross-check that the division of labour still holds; it is not the ratchet
+for them.
 
 The canonical baseline is generated with Python 3.12. The gate refuses to run on
 any other interpreter: ``ast.unparse`` normalisation is version-sensitive, so
