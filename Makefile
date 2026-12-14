@@ -10,7 +10,7 @@
 UV := uv
 UV_DEV := $(UV) run --locked --group dev
 
-.PHONY: help setup run migrate seed test coverage coverage-diff coverage-baseline openapi-check openapi-write exception-check exception-baseline escape-hatch-check architecture-check architecture-baseline architecture-issues typecheck lint lint-templates lint-styles inline-style-check localization-check format format-check format-templates format-styles e2e clean
+.PHONY: help setup run migrate seed test test-js coverage coverage-diff coverage-baseline openapi-check openapi-write exception-check exception-baseline escape-hatch-check architecture-check architecture-baseline architecture-issues typecheck typecheck-js lint lint-js lint-templates lint-styles inline-style-check localization-check format format-check format-templates format-styles e2e clean
 
 FORMAT_TARGETS := itambox scripts
 
@@ -34,6 +34,7 @@ help:
 	@echo "  make migrate       - Run database migrations"
 	@echo "  make seed          - Wipe database and seed mock organization and assets data"
 	@echo "  make test          - Run all automated unit and integration tests"
+	@echo "  make test-js       - Run frontend JavaScript/TypeScript unit tests"
 	@echo "  make coverage      - Run the suite with branch coverage and check the quality gates"
 	@echo "  make coverage-diff - Check differential coverage of the current branch (needs make coverage first)"
 	@echo "  make coverage-baseline - Record the measured coverage as the reviewed baseline"
@@ -45,7 +46,9 @@ help:
 	@echo "  make architecture-baseline - Record reviewed architecture-boundary cleanup"
 	@echo "  make architecture-issues - Freeze tracking-issue states into the issue-state snapshot"
 	@echo "  make typecheck     - Check the statically typed modules (mypy + django-stubs allowlist)"
+	@echo "  make typecheck-js  - Type-check frontend TypeScript sources with tsc"
 	@echo "  make lint          - Run pre-commit style and syntax checks on all files"
+	@echo "  make lint-js       - Check frontend TypeScript/JavaScript sources with ESLint"
 	@echo "  make lint-templates - Check all authored Django templates with djLint"
 	@echo "  make localization-check - Check source/catalog parity and placeholders"
 	@echo "  make lint-styles   - Check all authored CSS/SCSS with Stylelint"
@@ -74,6 +77,9 @@ seed:
 
 test:
 	cd itambox && $(UV_DEV) pytest
+
+test-js:
+	cd itambox && npm run test:unit
 
 coverage:
 	cd itambox && $(UV_DEV) pytest $(COVERAGE_ARGS)
@@ -133,8 +139,14 @@ architecture-issues:
 typecheck:
 	PYTHONPATH= $(UV_DEV) python scripts/check_typing_policy.py
 
+typecheck-js:
+	cd itambox && npm run typecheck
+
 lint:
 	$(UV_DEV) pre-commit run --all-files
+
+lint-js:
+	cd itambox && npm run lint:js
 
 # Full authored-template inventory; the central djLint configuration in
 # pyproject.toml owns profile, scope exclusions, and the 13 explicit partial

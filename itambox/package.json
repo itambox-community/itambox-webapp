@@ -17,6 +17,7 @@
     "build:vendor": "node copy-vendor.mjs",
     "build": "node bundle.mjs",
     "build:all": "npm run build:scss && npm run build:vendor && npm run build",
+    "lint:js": "eslint static/src",
     "lint:styles": "stylelint \"static/src/**/*.{css,scss}\"",
     "lint:styles:fix": "stylelint \"static/src/**/*.{css,scss}\" --fix",
     "openapi:generate": "openapi-typescript schema.yaml -o tests/openapi_client/schema.d.ts",
