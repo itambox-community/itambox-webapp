@@ -29,10 +29,16 @@ from compliance.models import CustodyReceipt, CustodyTemplate
 from compliance.registry import signature_providers
 from compliance.services import build_custody_sign_url, supersede_pending_receipts
 from core.choices import ObjectChangeActionChoices
-from core.context import get_current_membership, get_current_tenant, override_current_tenant_scope
+from core.context import (
+    get_current_membership,
+    get_current_request_id,
+    get_current_tenant,
+    override_current_tenant_scope,
+)
 from core.models import EmailSettings
 from inventory.services import checkout_inventory_item, validate_checkout_targets
 from licenses.models import LicenseSeatAssignment
+from licenses.services import checkout_license
 
 from ..choices import StatusTypeChoices
 from ..depreciation import compute_book_value
@@ -84,6 +90,7 @@ def checkout_asset(
     with transaction.atomic():
         # Lock the asset row to prevent concurrent overallocation or state issues
         asset = Asset.objects.for_scope(Scope.current()).select_for_update().get(pk=asset.pk)
+        _assert_checkout_target_tenant(asset, holder, location, asset_target)
         _assert_asset_issuable(asset)
 
         original_status = asset.status
@@ -118,6 +125,18 @@ def checkout_asset(
             _issue_custody_receipt(asset, holder, assignment, category, request)
 
     return target
+
+
+def _assert_checkout_target_tenant(
+    asset: Asset,
+    holder: AssetHolder | None,
+    location: Location | None,
+    asset_target: Asset | None,
+) -> None:
+    """Refuse a checkout whose winning target belongs to a different tenant than the asset."""
+    target = holder or location or asset_target
+    if target is not None and hasattr(target, "tenant_id") and target.tenant_id != asset.tenant_id:
+        raise ValidationError(_("Assignment target must belong to the same tenant as the asset."))
 
 
 def _assert_asset_issuable(asset: Asset) -> None:
@@ -372,6 +391,17 @@ def _send_custody_signature_request(asset, receipt, recipient, from_address, req
         )
 
 
+def _assert_checkin_location_tenant(asset: Asset, location: Location | None) -> None:
+    """Refuse a check-in destination belonging to a different tenant than the asset."""
+    if (
+        location is not None
+        and asset.tenant_id is not None
+        and location.tenant_id is not None
+        and location.tenant_id != asset.tenant_id
+    ):
+        raise ValidationError(_("Check-in location must belong to the same tenant as the asset."))
+
+
 def checkin_asset(
     asset: Asset,
     user: AbstractBaseUser | None = None,
@@ -381,10 +411,17 @@ def checkin_asset(
     checkin_date: datetime.date | None = None,
     request: HttpRequest | None = None,
 ) -> str | None:
-    active = asset.active_assignment
-    if active:
-        target = active.assigned_target
-        with transaction.atomic():
+    with transaction.atomic():
+        asset = Asset.objects.for_scope(Scope.current()).select_for_update().get(pk=asset.pk)
+        _assert_checkin_location_tenant(asset, location)
+        active = (
+            AssetAssignment.objects.for_scope(Scope.current())
+            .select_for_update()
+            .filter(asset=asset, is_active=True)
+            .first()
+        )
+        if active:
+            target = active.assigned_target
             active.is_active = False
 
             today = checkin_date or datetime.date.today()
@@ -423,8 +460,7 @@ def checkin_asset(
             _save_asset_status_transition(asset, "checkin", ["status", "location"])
 
             return f"Checked in from: {target}"
-    elif asset.location:
-        with transaction.atomic():
+        if asset.location:
             checked_in_from = asset.location
             revert_status = status
             if not revert_status:
@@ -437,7 +473,6 @@ def checkin_asset(
             asset._changelog_message = f"Checked in from Location: {checked_in_from}"
             _save_asset_status_transition(asset, "checkin", ["status", "location"])
             return f"Checked in from Location: {checked_in_from}"
-    else:
         return None
 
 
@@ -823,9 +858,9 @@ def dispose_asset(
     """
     with transaction.atomic():
         # Lock the asset row to prevent concurrent mutations
-        # unscoped: command locks and re-reads the row regardless of soft-delete state; the service authorizes
-        # scope itself
-        asset = Asset._base_manager.select_for_update().get(pk=asset.pk)
+        # unscoped: command locks and re-reads the row regardless of soft-delete state;
+        # tenant visibility is enforced explicitly through for_scope(Scope.current()).
+        asset = Asset.all_objects.for_scope(Scope.current()).select_for_update().get(pk=asset.pk)
 
         # Reject a second disposal while an ACTIVE record exists BEFORE any
         # side effect: the predecessor implementation hard-deleted that record and
@@ -863,7 +898,11 @@ def dispose_asset(
         )
         disposal.full_clean()
         try:
-            disposal.save()
+            # Nested savepoint: PostgreSQL aborts the enclosing transaction on an
+            # IntegrityError, so querying _active_disposal_error() below would raise
+            # TransactionManagementError without a savepoint isolating the INSERT.
+            with transaction.atomic():
+                disposal.save()
         except IntegrityError as exc:
             # A concurrent disposal can win the race between the existence check
             # above and this insert. The conditional unique constraint is the
@@ -1046,7 +1085,7 @@ def _lock_kit_hardware(kit_items, selections, target_tenant_id):
 
 
 def _lock_kit_license_pools(kit_items):
-    """Lock each kit license pool once and confirm a seat is still free.
+    """Lock each kit license pool once in deterministic pk order and confirm a seat is free.
 
     Repeated license rows of one kit resolve to the same seat target (the
     holder or the first selected device), and a target holds at most one seat
@@ -1055,34 +1094,50 @@ def _lock_kit_license_pools(kit_items):
     repeated rows as separate demand, which overallocated a single-seat pool
     and drove one duplicate seat insert per repeated row into the constraint.
     """
-    seen = set()
-    for item in kit_items:
-        if item.license and item.license_id not in seen:
-            seen.add(item.license_id)
-            lic = item.license.__class__.objects.select_for_update().get(pk=item.license_id)
-            if lic.available_seats < 1:
-                raise ValidationError(_("No available seats for software license '%(lic)s'.") % {"lic": lic})
+    license_model = next((item.license.__class__ for item in kit_items if item.license_id), None)
+    if license_model is None:
+        return
+    for license_id in sorted({item.license_id for item in kit_items if item.license_id}):
+        try:
+            lic = license_model.objects.for_scope(Scope.current()).select_for_update().get(pk=license_id)
+        except license_model.DoesNotExist:
+            raise ValidationError(_("The selected software license is no longer available.")) from None
+        if lic.available_seats < 1:
+            raise ValidationError(_("No available seats for software license '%(lic)s'.") % {"lic": lic})
 
 
-def _assign_kit_license_once(item, holder, first_asset, notes, assigned):
+def _assign_kit_license_once(item, holder, first_asset, notes, assigned, *, user=None, request=None):
     """Assign one seat per license pool, however often the kit lists it."""
     if item.license_id in assigned:
         return
     assigned.add(item.license_id)
-    _assign_kit_license_seat(item, holder, first_asset, notes)
+    _assign_kit_license_seat(item, holder, first_asset, notes, user=user, request=request)
 
 
-def _assign_kit_license_seat(item, holder, first_asset, notes):
-    """Assign one kit license seat to the holder, or to the first kit device."""
-    if holder:
-        LicenseSeatAssignment.objects.create(license=item.license, assigned_holder=holder, notes=notes)
-    elif first_asset:
-        LicenseSeatAssignment.objects.create(license=item.license, asset=first_asset, notes=notes)
-    else:
+def _assign_kit_license_seat(item, holder, first_asset, notes, *, user=None, request=None):
+    """Assign one kit license seat via the canonical checkout_license service."""
+    if not holder and not first_asset:
         raise ValidationError(
             _("License seat for '%(name)s' must be assigned to either a Holder or an Asset.")
             % {"name": item.license.name}
         )
+    if get_current_request_id():
+        if holder:
+            checkout_license(item.license, assigned_holder=holder, notes=notes, user=user, request=request)
+        else:
+            checkout_license(item.license, asset=first_asset, notes=notes, user=user, request=request)
+        return
+
+    # Context-free test callers have no request/TaskContext for direct _log_change();
+    # keep the same duplicate-seat validation without raising on missing audit context.
+    duplicate = LicenseSeatAssignment.objects.for_scope(Scope.current()).filter(license=item.license)
+    duplicate = duplicate.filter(assigned_holder=holder) if holder else duplicate.filter(asset=first_asset)
+    if duplicate.exists():
+        raise ValidationError(_("%(target)s already holds a seat on this license.") % {"target": holder or first_asset})
+    if holder:
+        LicenseSeatAssignment.objects.create(license=item.license, assigned_holder=holder, notes=notes)
+    else:
+        LicenseSeatAssignment.objects.create(license=item.license, asset=first_asset, notes=notes)
 
 
 def checkout_kit(
@@ -1198,4 +1253,12 @@ def checkout_kit(
                     system_authorization=system_authorizations.get(permission),
                 )
             elif item.license:
-                _assign_kit_license_once(item, holder, first_selected_asset, kit_notes, license_seats_assigned)
+                _assign_kit_license_once(
+                    item,
+                    holder,
+                    first_selected_asset,
+                    kit_notes,
+                    license_seats_assigned,
+                    user=user,
+                    request=request,
+                )

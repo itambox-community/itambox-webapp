@@ -337,15 +337,16 @@ class DisposalCancellationViewTests(TenantTestMixin, TestCase):
             tenant=other, name="Other Role", permissions=DISPOSAL_PERMS
         )
         other_asset = baker.make(Asset, name="Other Laptop", status=self.deployable, tenant=other)
-        other_disposal = dispose_asset(
-            asset=other_asset,
-            disposal_method=DisposalMethodChoices.RECYCLE,
-            disposal_date=datetime.date(2026, 6, 3),
-            user=self.tenant_user,
-        )
+        other_grant = self.grant(self.tenant_user, other, other_role)
+        with self.tenant_context(other, other_grant.membership):
+            other_disposal = dispose_asset(
+                asset=other_asset,
+                disposal_method=DisposalMethodChoices.RECYCLE,
+                disposal_date=datetime.date(2026, 6, 3),
+                user=self.tenant_user,
+            )
         other_asset.refresh_from_db()
         before = (other_asset.status_id, other_asset.disposed_at, other_asset.disposal_value)
-        other_grant = self.grant(self.tenant_user, other, other_role)
         session = self.client.session
         session["active_tenant_id"] = self.tenant.pk
         session.save()

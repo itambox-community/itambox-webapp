@@ -17,6 +17,7 @@ from django.utils.translation import ngettext
 
 from assets import services
 from assets.models import Asset, StatusLabel
+from core.managers import Scope
 from core.models import Job, Notification
 from core.tasks.context import TaskContext
 from core.tasks.utils import TaskResult, TaskStatus, classify_task_error, reverse_job_detail
@@ -53,7 +54,7 @@ def _checkin_item(
     """
     try:
         with transaction.atomic():
-            asset = Asset.objects.select_for_update().get(pk=pk)
+            asset = Asset.objects.for_scope(Scope.current()).select_for_update().get(pk=pk)
             # location=None → checkin_asset() preserves the asset's current location.
             result = services.checkin_asset(
                 asset,
@@ -139,7 +140,18 @@ def _run_checkin(
 ) -> TaskResult:
     """Resolve check-in overrides, process every asset and finalize the job."""
     status = StatusLabel.objects.filter(pk=status_id).first() if status_id else None
-    location = Location.objects.filter(pk=location_id).first() if location_id else None
+    location = None
+    if location_id:
+        location = Location.objects.for_scope(Scope.current()).filter(pk=location_id).first()
+        if location is None:
+            job.mark_failed("Selected check-in location is not available in tenant scope.")
+            return TaskResult(
+                TaskStatus.TERMINAL,
+                "checkin.location_not_found",
+                {"location_id": location_id},
+                "Selected check-in location is not available in tenant scope.",
+                True,
+            )
     resolved_date = _parse_date(checkin_date)
 
     success_count = 0

@@ -18,6 +18,7 @@ from django.utils.translation import ngettext
 
 from assets import services
 from assets.models import Asset, StatusLabel
+from core.managers import Scope
 from core.models import Job, Notification
 from core.tasks.context import TaskContext
 from core.tasks.utils import TaskResult, TaskStatus, classify_task_error, reverse_job_detail
@@ -54,7 +55,7 @@ def _checkout_item(
     """
     try:
         with transaction.atomic():
-            asset = Asset.objects.select_for_update().get(pk=pk)
+            asset = Asset.objects.for_scope(Scope.current()).select_for_update().get(pk=pk)
             services.checkout_asset(
                 asset=asset,
                 **{target_kwarg: target},
@@ -178,7 +179,9 @@ def _resolve_checkout_target(target_type_str, target_pk):
         app_label=app_label,
         model=model_name,
     ).model_class()
-    return target_model.objects.get(pk=target_pk)
+    if target_model is None:
+        raise ContentType.DoesNotExist(f"Checkout target model {app_label}.{model_name} is unavailable.")
+    return target_model.objects.for_scope(Scope.current()).get(pk=target_pk)
 
 
 def _deny_permission(job, *, tenant_id, user_id) -> TaskResult:

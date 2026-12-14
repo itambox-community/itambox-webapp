@@ -17207,3 +17207,9 @@ msgstr "Das Zuweisungsziel muss zum selben Mandanten wie die Lizenz gehören."
 
 msgid "The selected target belongs to a different tenant than the subscription."
 msgstr "Das ausgewählte Ziel gehört zu einem anderen Mandanten als das Abonnement."
+
+msgid "Check-in location must belong to the same tenant as the asset."
+msgstr "Der Rückgabestandort muss zum selben Mandanten wie das Asset gehören."
+
+msgid "The selected software license is no longer available."
+msgstr "Die ausgewählte Softwarelizenz ist nicht mehr verfügbar."

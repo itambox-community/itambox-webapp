@@ -313,17 +313,25 @@ class Asset(CustomFieldDataMixin, BookmarkableMixin, SubscribableMixin, Deletabl
     def issuable(cls):
         """Return live assets eligible for a new checkout or issuance."""
         assignment_model = apps.get_model("assets", "AssetAssignment")
-        active_assignments = assignment_model.all_objects.filter(asset_id=OuterRef("pk"), is_active=True)
+        active_assignments = assignment_model.all_objects.filter(
+            asset_id=OuterRef("pk"),
+            is_active=True,
+            deleted_at__isnull=True,
+        )
         queryset = cls.objects.filter(status__type=StatusTypeChoices.DEPLOYABLE).filter(~Exists(active_assignments))
         return cls.exclude_disposed(queryset)
 
     @property
     def has_active_assignment(self):
-        """Whether any non-cancelled assignment still owns this asset."""
+        """Whether any live non-cancelled assignment still owns this asset."""
         if not self.pk:
             return False
         assignment_model = apps.get_model("assets", "AssetAssignment")
-        return assignment_model.all_objects.filter(asset_id=self.pk, is_active=True).exists()
+        return assignment_model.all_objects.filter(
+            asset_id=self.pk,
+            is_active=True,
+            deleted_at__isnull=True,
+        ).exists()
 
     @property
     def is_issuable(self):
