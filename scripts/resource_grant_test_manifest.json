@@ -270,6 +270,7 @@
     "itambox/users/tests/test_user_config_api.py",
     "itambox/users/tests/test_user_object_scope.py",
     "itambox/users/tests/test_views.py",
+    "scripts/tests/test_check_escape_hatches.py",
     "scripts/tests/test_check_flake8_baseline_paths.py",
     "scripts/tests/test_check_plugin_api.py",
     "scripts/tests/test_ci_workflow_policy.py",

@@ -1,6 +1,546 @@
 {
   "schema_version": 1,
   "canonical_python": "3.12",
-  "policy_sha256": "d43680f43f330c6a5d0265dcd1eb4b7b8efe68f8b5086a847ab684b28ed8af66",
-  "findings": []
+  "policy_sha256": "590c2e1f3171de3ff791e392cd07e4f2578f78003377556c6b05f3ed058bbb04",
+  "findings": [
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/signals.py",
+      "context": "FunctionDef:auto_fulfill_asset_requests",
+      "statement": "AssetRequest._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/signals.py",
+      "context": "FunctionDef:ensure_canonical_missing_status",
+      "statement": "StatusLabel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/tasks/disposal.py",
+      "context": "FunctionDef:_dispose_item",
+      "statement": "AssetDisposal.all_objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/tasks/requests.py",
+      "context": "FunctionDef:notify_new_request_task",
+      "statement": "AssetRequest.all_objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/__init__.py",
+      "context": "ClassDef:MembershipBackend/FunctionDef:_ambient_tenant",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/__init__.py",
+      "context": "ClassDef:MembershipBackend/FunctionDef:_group_scope_tenants",
+      "statement": "Tenant._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/discovery.py",
+      "context": "FunctionDef:_live_mapped_tenant_slug",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_create_user_and_binding",
+      "statement": "self.UserModel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_finish_identity_phase_b",
+      "statement": "IdentityModel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_finish_identity_phase_b",
+      "statement": "self.UserModel._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_finish_identity_phase_b",
+      "statement": "tenant_model._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_former_oidc_candidates",
+      "statement": "self.UserModel._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_select_identity_binding",
+      "statement": "IdentityModel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "FunctionDef:_get_usable_oidc_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/providers.py",
+      "context": "FunctionDef:_sole_live_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/providers.py",
+      "context": "FunctionDef:_tenants_by_slug",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/saml.py",
+      "context": "FunctionDef:_has_active_membership",
+      "statement": "membership_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/saml.py",
+      "context": "FunctionDef:_is_sole_live_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/saml.py",
+      "context": "FunctionDef:_live_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/context.py",
+      "context": "ClassDef:TaskContext/FunctionDef:__enter__",
+      "statement": "membership_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/context.py",
+      "context": "ClassDef:TaskContext/FunctionDef:_resolve_principal_and_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/context.py",
+      "context": "ClassDef:TaskContext/FunctionDef:_resolve_principal_and_tenant",
+      "statement": "user_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_claim_run",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_complete_run",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_mark_enqueue_failed",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_repair_run",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_retry_or_exhaust",
+      "statement": "run_model._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_run_counts",
+      "statement": "evidence_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_run_counts",
+      "statement": "grant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_scope_failure",
+      "statement": "_model('TenantResourceGrantExpiryRun')._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:coordinate_resource_grant_expiry",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:coordinate_resource_grant_expiry",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:sweep_expired_resource_grants",
+      "statement": "grant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:sweep_expired_resource_grants",
+      "statement": "run_model._base_manager",
+      "count": 3
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:sweep_expired_resource_grants",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/signals.py",
+      "context": "FunctionDef:capture_prior_soft_delete_state",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_schedule_alert_dispatch/FunctionDef:dispatch_alert",
+      "statement": "AlertRule._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/labels.py",
+      "context": "FunctionDef:resolve_label_objects",
+      "statement": "model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_approved_scope_tenants_removed",
+      "statement": "ScheduledReportScopeAuthorization._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_archived_cross_tenant_scope_is_authorized",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_claim_fire",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_claim_retry",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_complete_retry_claim",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_persist_summary_state",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_release_retry_claim",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_renew_retry_claim",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_resolve_report_scope",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_retry_channel_target",
+      "statement": "NotificationChannel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_retry_channel_target",
+      "statement": "through._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_run_now_invoker_denial",
+      "statement": "get_user_model()._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_run_scheduled_report_in_context",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_stored_scope_tenants_are_live",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:retry_failed_deliveries",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:retry_failed_deliveries",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_claim_delivery",
+      "statement": "Event._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_claim_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_enqueue_recovered_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_finish_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:recover_pending_webhook_deliveries",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:redeliver_webhook_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:send_webhook_test",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:send_webhook_test",
+      "statement": "WebhookEndpoint._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:MembershipFilterSet",
+      "statement": "Role._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:MembershipFilterSet",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:RoleFilterSet",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "FunctionDef:_tenant_filter_managed_by_queryset",
+      "statement": "Tenant._base_manager",
+      "count": 3
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:_group_user_ids",
+      "statement": "GroupMembership._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:_membership_user_ids",
+      "statement": "Membership._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:_role_grant_id_user_ids",
+      "statement": "RoleGrant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:bind_asset_holder_on_membership",
+      "statement": "AssetHolder._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_group_membership_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_membership_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_role_grant_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_role_grant_scope_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/users/filters.py",
+      "context": "ClassDef:UserGroupFilterSet",
+      "statement": "Role._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/users/filters.py",
+      "context": "ClassDef:UserGroupFilterSet",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/users/signals.py",
+      "context": "FunctionDef:user_pre_save",
+      "statement": "User._base_manager",
+      "count": 1
+    }
+  ]
 }

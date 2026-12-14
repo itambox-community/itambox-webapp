@@ -414,7 +414,7 @@ directly above it, or it fails `scripts/check_escape_hatches.py`:
 
 | Rule | Pattern | Where it applies |
 |---|---|---|
-| `unscoped` | `X._base_manager` / `X.all_objects` | production views, forms, serializers and services (path contains a `view(s)`, `form(s)`, `serializer(s)` or `service(s)` component) |
+| `unscoped` | `X._base_manager` / `X.all_objects` | production views, forms, serializers, services, tasks, GraphQL schemas, signals, filters and auth (path contains a `view(s)`, `form(s)`, `serializer(s)`, `service(s)`, `task(s)`, `schema`, `signal(s)`, `filter(s)` or `auth` component) |
 | `provider-slot` | a new `SingleProviderSlot` instance | production code |
 | `source-text` | `inspect.getsource` / `ast.parse` | test modules, except `scripts/tests` |
 

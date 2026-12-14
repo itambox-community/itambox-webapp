@@ -6,7 +6,9 @@ import textwrap
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
+from scripts import check_escape_hatches
 from scripts.check_escape_hatches import (
     CANONICAL_PYTHON,
     RULES,
@@ -67,11 +69,44 @@ class UnscopedRuleTests(ScanCase):
             with self.subTest(relative=relative):
                 self.assertEqual(self.rules(self.scan(self.BODY, relative)), ["unscoped", "unscoped"])
 
+    def test_tasks_schemas_signals_filters_and_auth_are_governed(self):
+        for relative in (
+            "itambox/core/tasks/context.py",
+            "itambox/core/tasks.py",
+            "itambox/assets/tasks.py",
+            "itambox/assets/schema.py",
+            "itambox/assets/signals.py",
+            "itambox/assets/filters.py",
+            "itambox/core/auth/__init__.py",
+            "itambox/core/auth/backends.py",
+        ):
+            with self.subTest(relative=relative):
+                self.assertEqual(self.rules(self.scan(self.BODY, relative)), ["unscoped", "unscoped"])
+
+    def test_annotation_justifies_the_newly_governed_layers(self):
+        body = """
+            def get(pk):
+                # unscoped: reviewed
+                return Thing._base_manager.get(pk=pk)
+            """
+        for relative in (
+            "itambox/a/tasks/run.py",
+            "itambox/a/schema.py",
+            "itambox/a/signals.py",
+            "itambox/a/filters.py",
+            "itambox/a/auth/backend.py",
+        ):
+            with self.subTest(relative=relative):
+                result = self.scan(body, relative)
+                self.assertEqual(result.findings, {})
+                self.assertEqual(len(result.annotated), 1)
+
     def test_other_layers_and_tests_are_not_governed(self):
         for relative in (
             "itambox/assets/models.py",
             "itambox/core/managers.py",
-            "itambox/assets/signals.py",
+            "itambox/assets/models/asset.py",
+            "itambox/core/context.py",
             "itambox/assets/tests/test_views.py",
             "itambox/assets/test_services.py",
             "itambox/assets/migrations/0001_services.py",
@@ -313,6 +348,13 @@ class BaselineTests(unittest.TestCase):
                 write_baseline({}, path, self.fingerprint())
             with self.assertRaises(PolicyError):
                 load_baseline(path, "0" * 64)
+
+    def test_fingerprint_tracks_unscoped_layer_words(self):
+        original = compute_policy_fingerprint(["itambox"])
+        with mock.patch.object(
+            check_escape_hatches, "UNSCOPED_LAYER_WORDS", check_escape_hatches.UNSCOPED_LAYER_WORDS - {"auth"}
+        ):
+            self.assertNotEqual(original, compute_policy_fingerprint(["itambox"]))
 
     def test_fingerprint_tracks_targets(self):
         self.assertNotEqual(compute_policy_fingerprint(["itambox"]), compute_policy_fingerprint(["scripts"]))
