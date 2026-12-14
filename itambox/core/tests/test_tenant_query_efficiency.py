@@ -455,3 +455,138 @@ class TenantGroupTreeQueryEfficiencyTests(TestCase):
         )
         self.assertEqual(get_descendant_tenant_group_ids(None), set())
         self.assertEqual(get_ancestor_tenant_group_ids(None), set())
+
+
+class SCIMListQueryCountTests(TestCase):
+    """SCIM User and Group list endpoints must stay constant-query as cardinality grows."""
+
+    def setUp(self):
+        from django.utils import timezone
+
+        self.tenant = Tenant.objects.create(name="SCIM Perf Tenant", slug="scim-perf")
+        self.admin = User.objects.create_user(username="scim_perf_admin", email="admin@scim.test", password="pw")
+        self.admin_role = Role.objects.create(
+            tenant=self.tenant,
+            name="SCIM Admin",
+            permissions=["organization.change_membership", "users.view_usergroup"],
+        )
+        grant(self.admin, self.tenant, self.admin_role)
+        self.token = Token.objects.create(
+            user=self.admin,
+            tenant=self.tenant,
+            expires=timezone.now() + timezone.timedelta(days=1),
+        )
+        self.headers = {"HTTP_AUTHORIZATION": f"Bearer {self.token.key}"}
+        self.member_role = Role.objects.create(
+            tenant=self.tenant,
+            name="SCIM Member",
+            permissions=["assets.view_asset"],
+        )
+
+    def _add_scim_user_and_group(self, index: int):
+        from django.contrib.contenttypes.models import ContentType
+
+        from core.models import ObjectChange
+        from users.models import GroupMembership, UserGroup
+
+        user = User.objects.create_user(
+            username=f"scim_u_{index}",
+            email=f"u{index}@scim.test",
+            password="pw",
+        )
+        membership = grant(user, self.tenant, self.member_role).membership
+        group = UserGroup.objects.create(tenant=self.tenant, name=f"SCIM Group {index}")
+        GroupMembership.objects.create(user_group=group, membership=membership)
+        ObjectChange.objects.create(
+            changed_object_type=ContentType.objects.get_for_model(User),
+            changed_object_id=user.pk,
+            object_repr=str(user),
+            action="create",
+            tenant=self.tenant,
+        )
+        return user, group
+
+    def _measure_scim_get(self, path: str):
+        self.assertEqual(self.client.get(path, **self.headers).status_code, 200)  # warm caches
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(path, **self.headers)
+        self.assertEqual(response.status_code, 200)
+        return len(ctx.captured_queries), response.json()
+
+    def test_scim_user_and_group_lists_are_constant_query(self):
+        for i in range(2):
+            self._add_scim_user_and_group(i)
+
+        users_url = f"/api/tenants/{self.tenant.slug}/scim/v2/Users"
+        groups_url = f"/api/tenants/{self.tenant.slug}/scim/v2/Groups"
+
+        small_user_q, small_users = self._measure_scim_get(users_url)
+        small_group_q, small_groups = self._measure_scim_get(groups_url)
+        self.assertGreaterEqual(len(small_users["Resources"]), 3)
+        self.assertEqual(len(small_groups["Resources"]), 2)
+        self.assertTrue(any(r["groups"] for r in small_users["Resources"]))
+        self.assertTrue(all(r["members"] for r in small_groups["Resources"]))
+
+        for i in range(2, 8):
+            self._add_scim_user_and_group(i)
+
+        large_user_q, large_users = self._measure_scim_get(users_url)
+        large_group_q, large_groups = self._measure_scim_get(groups_url)
+        self.assertGreaterEqual(len(large_users["Resources"]), 9)
+        self.assertEqual(len(large_groups["Resources"]), 8)
+        self.assertEqual(
+            small_user_q,
+            large_user_q,
+            f"SCIM Users list queries grew with user count ({small_user_q} -> {large_user_q})",
+        )
+        self.assertEqual(
+            small_group_q,
+            large_group_q,
+            f"SCIM Groups list queries grew with group count ({small_group_q} -> {large_group_q})",
+        )
+
+
+class RoleChangeSignalQueryCountTests(TestCase):
+    """Saving a Role invalidates granted users in constant queries without discarding prefetches."""
+
+    def test_role_save_cache_invalidation_is_constant_in_grant_count(self):
+        from organization.models import RoleGrant
+        from users.models import GroupMembership, UserGroup
+
+        tenant = Tenant.objects.create(name="Signal Perf Tenant", slug="signal-perf")
+        role = Role.objects.create(tenant=tenant, name="Shared Role", permissions=["assets.view_asset"])
+
+        def add_grants(start: int, end: int):
+            users = []
+            for i in range(start, end):
+                direct_user = User.objects.create_user(username=f"sig_direct_{i}", password="pw")
+                grant(direct_user, tenant, role)
+                group_user = User.objects.create_user(username=f"sig_group_{i}", password="pw")
+                membership = grant(
+                    group_user,
+                    tenant,
+                    Role.objects.create(tenant=tenant, name=f"Aux {i}", permissions=[]),
+                ).membership
+                ug = UserGroup.objects.create(tenant=tenant, name=f"Sig UG {i}")
+                GroupMembership.objects.create(user_group=ug, membership=membership)
+                RoleGrant.objects.create(user_group=ug, role=role)
+                users.extend([direct_user, group_user])
+            return users
+
+        add_grants(0, 2)
+        with CaptureQueriesContext(connection) as small_ctx:
+            role.description = "v1"
+            role.save(update_fields=["description"])
+        small_queries = len(small_ctx.captured_queries)
+
+        add_grants(2, 8)
+        with CaptureQueriesContext(connection) as large_ctx:
+            role.description = "v2"
+            role.save(update_fields=["description"])
+        large_queries = len(large_ctx.captured_queries)
+
+        self.assertEqual(
+            small_queries,
+            large_queries,
+            f"Role post_save invalidation queries scaled with grant count ({small_queries} -> {large_queries})",
+        )
