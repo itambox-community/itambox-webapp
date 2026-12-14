@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from django.contrib.contenttypes.models import ContentType
 from django.db import router, transaction
 
 from core.managers import Scope
@@ -24,9 +23,10 @@ def _lock(subscription, queryset=None):
 
 
 def _journal(subscription, user, comment):
+    # Pass content_object directly so JournalEntry.save() derives tenant from
+    # the already-locked Subscription instance without an extra GFK SELECT.
     JournalEntry.objects.create(
-        model=ContentType.objects.get_for_model(Subscription),
-        object_id=subscription.pk,
+        content_object=subscription,
         user=user,
         comment=comment,
     )
