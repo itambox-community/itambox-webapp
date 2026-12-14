@@ -32,10 +32,6 @@ class AssetAuditConfirmForm(TenantScopedFormMixin, forms.Form):
 
     def __init__(self, *args, asset=None, **kwargs):
         super().__init__(*args, **kwargs)
-        # Re-evaluate querysets at instantiation time so TenantScopingManager
-        # picks up the active tenant context from the current request.
-        self.fields["location"].queryset = Location.objects.all().order_by("name")
-        self.fields["status"].queryset = StatusLabel.objects.exclude(type=StatusLabel.TYPE_ARCHIVED).order_by("name")
         if asset:
             self.fields["location"].initial = asset.location_id
             self.fields["status"].initial = asset.status_id
