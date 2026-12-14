@@ -6,6 +6,29 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-14
+
+Patch release hardening explicit tenant scoping, transactional integrity, audit state handling, frontend HTMX swaps, and container/CI hygiene. No database migrations.
+
+### Security
+
+- Explicit tenant scoping (`for_scope(Scope.current())`) is now consistently enforced across generic UI views, recycle-bin restore/purge, nested/GFK serializers, background job access, asset check-in/check-out/disposal services and bulk tasks, procurement line writes, subscription and license seat assignments, compliance receipts, inventory bulk checkouts, organization tenant views, and attachment/dashboard queries.
+- API tokens now require an explicit or active tenant and fail closed rather than falling back to an arbitrary tenant record.
+- Tenant OIDC configuration resolution uses strict per-tenant validation without inheriting global OIDC credentials.
+- `CSPMiddleware` validates session-bound nonces instead of reflecting client-supplied header values and drops the unused external font allowlist entry. `TenantMiddleware` rejects malformed `switch_tenant` query parameters before touching the session, and `CurrentUserMiddleware` releases contextvars across `BaseException`.
+- REST delete operations now preserve `changelog_message` on the audited row, `ChangeLoggingMixin` resets transient audit attributes after `save()`/`delete()`, and bulk edits run atomically with row locks and audited tag updates.
+
+### Fixed
+
+- Hardware asset `checkin_asset` locks the asset and active assignment row under `transaction.atomic()`, `dispose_asset` isolates the disposal insert in a nested savepoint so concurrent-disposal races report a clean validation error on PostgreSQL, `Asset.issuable()`/`has_active_assignment` ignore soft-deleted active assignments, kit license checkout routes through `checkout_license`, and multi-quantity asset request group creation rolls back atomically on child failures.
+- Inventory bulk checkouts isolate per-item failures with nested savepoints, and the low-stock dashboard widget evaluates distinct models without double-counting items across multiple stock locations.
+- Object detail HTMX refreshes swap `#page-content-wrapper` rather than replacing `document.body`.
+
+### Changed
+
+- The runtime container image drops build-only dev headers and installs runtime shared libraries explicitly; `.dockerignore` excludes local build artifacts and caches.
+- Frontend asset build caching and CI workflow checks are tightened for deterministic builds.
+
 ## [1.0.5] - 2026-12-13
 
 Patch release with the gate-health work from the 1.0.4 review. No database migrations.
@@ -629,7 +652,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.5...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.6...HEAD
+[1.0.6]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.6
 [1.0.5]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.5
 [1.0.4]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.4
 [1.0.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.3
