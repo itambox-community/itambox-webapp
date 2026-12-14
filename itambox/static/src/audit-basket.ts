@@ -239,4 +239,4 @@ function initAuditBasket(): void {
 }
 
 document.addEventListener('DOMContentLoaded', initAuditBasket);
-document.body.addEventListener('htmx:afterSettle', initAuditBasket);
+document.addEventListener('htmx:afterSettle', initAuditBasket);

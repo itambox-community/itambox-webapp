@@ -19,8 +19,9 @@ class FakeEvent {
 }
 
 class FakeEventTarget {
-  constructor() {
+  constructor(parent = null) {
     this.listeners = new Map();
+    this.parent = parent;
   }
 
   addEventListener(type, listener) {
@@ -31,6 +32,7 @@ class FakeEventTarget {
 
   dispatchEvent(event) {
     for (const listener of this.listeners.get(event.type) || []) listener(event);
+    if (this.parent) this.parent.dispatchEvent(event);
     return !event.defaultPrevented;
   }
 }
@@ -40,10 +42,16 @@ function harness({ initialCacheMiss = false } = {}) {
   let confirmResult = false;
   let confirmationCount = 0;
   let currentContent = 'page A';
-  const body = new FakeEventTarget();
+  const documentTarget = new FakeEventTarget();
+  const body = new FakeEventTarget(documentTarget);
   const document = {
     body,
-    addEventListener() {},
+    addEventListener(type, listener) {
+      documentTarget.addEventListener(type, listener);
+    },
+    dispatchEvent(event) {
+      return documentTarget.dispatchEvent(event);
+    },
     querySelectorAll(selector) {
       assert.equal(selector, 'form[data-dirty="true"]');
       return dirty ? [form] : [];

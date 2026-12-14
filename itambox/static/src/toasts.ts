@@ -35,7 +35,7 @@
     initTooltips();
   });
 
-  document.body.addEventListener('htmx:beforeSwap', function () {
+  document.addEventListener('htmx:beforeSwap', function () {
     // Scan for and remove active/lingering tooltip DOM nodes to prevent orphans
     const activeTooltips = document.querySelectorAll('.tooltip');
     activeTooltips.forEach(function (el) {
@@ -43,7 +43,7 @@
     });
   });
 
-  document.body.addEventListener('htmx:afterSwap', function (evt: Event) {
+  document.addEventListener('htmx:afterSwap', function (evt: Event) {
     const detail = (evt as CustomEvent).detail;
     
     // Always check for and initialize any new toasts in #django-messages container

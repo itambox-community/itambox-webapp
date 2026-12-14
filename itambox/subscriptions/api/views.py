@@ -10,6 +10,7 @@ from itambox.api.openapi import MATURITY_EXTENSION
 from itambox.api.permissions import StrictTenantPermission, TokenPermissions
 from itambox.api.viewsets import ITAMBoxModelViewSet
 from itambox.capabilities import STABLE
+from subscriptions import services as lifecycle
 from subscriptions.filters import SubscriptionAssignmentFilterSet, SubscriptionFilterSet
 from subscriptions.models import Subscription, SubscriptionAssignment, SubscriptionStatusChoices
 
@@ -84,33 +85,37 @@ class SubscriptionViewSet(ITAMBoxModelViewSet):
             response["ETag"] = etag
         return response
 
-    def _execute_lifecycle_action(self, request, method_name, *args, **kwargs):
-        subscription = self.get_object_with_snapshot()
+    def _execute_lifecycle_action(self, request, service_call, *args, **kwargs):
+        subscription = self.get_object()
         self._validate_etag(request, subscription)
 
-        with transaction.atomic(using=router.db_for_write(Subscription)):
-            locked = self.get_queryset().select_for_update(of=("self",)).get(pk=subscription.pk)
-            self._validate_etag(request, locked)
-            try:
-                getattr(locked, method_name)(*args, **kwargs)
-            except DjangoValidationError as exc:
-                raise drf_serializers.ValidationError(exc.messages) from exc
+        try:
+            result = service_call(
+                subscription,
+                *args,
+                user=request.user,
+                queryset=self.get_queryset(),
+                precondition=lambda locked: self._validate_etag(request, locked),
+                **kwargs,
+            )
+        except DjangoValidationError as exc:
+            raise drf_serializers.ValidationError(exc.messages) from exc
 
-        qs = self.get_queryset().get(pk=subscription.pk)
-        response = Response(SubscriptionSerializer(qs, context={"request": request}).data)
-        if etag := self._get_etag(qs):
+        locked = result.subscription
+        response = Response(SubscriptionSerializer(locked, context={"request": request}).data)
+        if etag := self._get_etag(locked):
             response["ETag"] = etag
         return response
 
     @extend_schema(request=None, responses=SubscriptionSerializer, extensions={MATURITY_EXTENSION: STABLE})
     @action(detail=True, methods=["post"])
     def suspend(self, request, pk=None):
-        return self._execute_lifecycle_action(request, "suspend")
+        return self._execute_lifecycle_action(request, lifecycle.suspend)
 
     @extend_schema(request=None, responses=SubscriptionSerializer, extensions={MATURITY_EXTENSION: STABLE})
     @action(detail=True, methods=["post"])
     def resume(self, request, pk=None):
-        return self._execute_lifecycle_action(request, "resume")
+        return self._execute_lifecycle_action(request, lifecycle.resume)
 
     @extend_schema(
         request=SubscriptionRenewSerializer,
@@ -123,7 +128,7 @@ class SubscriptionViewSet(ITAMBoxModelViewSet):
         serializer.is_valid(raise_exception=True)
         return self._execute_lifecycle_action(
             request,
-            "renew",
+            lifecycle.renew,
             serializer.validated_data["renewal_date"],
             cost=serializer.validated_data.get("renewal_cost"),
         )
@@ -137,7 +142,7 @@ class SubscriptionViewSet(ITAMBoxModelViewSet):
     def cancel(self, request, pk=None):
         serializer = SubscriptionCancelSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return self._execute_lifecycle_action(request, "cancel", **serializer.validated_data)
+        return self._execute_lifecycle_action(request, lifecycle.cancel, **serializer.validated_data)
 
 
 class SubscriptionAssignmentViewSet(ITAMBoxModelViewSet):

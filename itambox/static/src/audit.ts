@@ -8,6 +8,8 @@
  *  - Playing the embedded audio cue on success
  *  - Spring animation on the Verify Physical Presence button
  */
+
+import { onSettle } from './htmx-scope';
 (function () {
   if (window._itamboxAuditReady) return;
   window._itamboxAuditReady = true;
@@ -74,7 +76,7 @@
   document.addEventListener('playAuditFailSound', handleAuditFail);
 
   document.addEventListener("DOMContentLoaded", focusBarcodeScanInput);
-  document.body.addEventListener("htmx:afterSettle", focusBarcodeScanInput);
+  onSettle(() => focusBarcodeScanInput(), '#barcode-scan-input');
 })();
 
 

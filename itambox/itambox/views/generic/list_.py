@@ -26,7 +26,6 @@ from itambox.views.generic.extensions import (
     validate_generic_display_form,
 )
 from itambox.views.generic.mixins import (
-    TenantScopingViewMixin,
     user_can_mutate_model,
 )
 from itambox.views.generic.table_context import TableContextBuilder
@@ -36,7 +35,7 @@ from itambox.views.htmx import BaseHTMXView
 logger = logging.getLogger(__name__)
 
 
-class ObjectListView(TenantScopingViewMixin, PermissionRequiredMixin, LoginRequiredMixin, BaseHTMXView, ListView):
+class ObjectListView(PermissionRequiredMixin, LoginRequiredMixin, BaseHTMXView, ListView):
     filterset = None
     filterset_form = None
     table = None
@@ -129,6 +128,17 @@ class ObjectListView(TenantScopingViewMixin, PermissionRequiredMixin, LoginRequi
         else:
             queryset = super().get_queryset()
 
+        # The one scoping step of the list, applied before the filters run:
+        # `for_scope` applies the active scope and narrows it to the tenants the
+        # caller holds the view permission in (`get_scope_permissions`), the same
+        # rule as the REST/GraphQL list paths (#1088).
+        if model and hasattr(queryset, "for_scope"):
+            queryset = queryset.for_scope(
+                Scope.current(),
+                required_permission=self.get_scope_permissions(model),
+                permission_mode="any",
+            )
+
         filter_params = self._resolve_filter_params(model)
         self._resolved_filter_params = filter_params
         self.filter_form = None
@@ -156,20 +166,6 @@ class ObjectListView(TenantScopingViewMixin, PermissionRequiredMixin, LoginRequi
             queryset = filter_list_provider_queryset(
                 self._get_list_presentation(model),
                 queryset,
-            )
-
-        # A tenant-group/all-accessible scope can reach a tenant the caller holds
-        # no view permission in; `filter_by_tenant()` above (via
-        # `TenantScopingViewMixin`) narrows only to REACHABLE tenants, same gap as
-        # the REST/GraphQL list paths (#1088). Re-narrow to the tenants actually
-        # authorized for the view permission this list already requires
-        # (`get_permission_required`) -- a no-op in single-tenant scope, where the
-        # ambient `PermissionRequiredMixin` check already anchors the same perm.
-        if model and hasattr(queryset, "for_scope"):
-            queryset = queryset.for_scope(
-                Scope.current(),
-                required_permission=self.get_scope_permissions(model),
-                permission_mode="any",
             )
 
         return queryset

@@ -325,7 +325,7 @@ class Subscription(CustomFieldDataMixin, AutoSlugMixin, BookmarkableMixin, Delet
             and self.linked_contract.tenant_id != self.tenant_id
         ):
             raise ValidationError({"linked_contract": _("Selected contract belongs to a different tenant.")})
-        if not self.pk:
+        if not self.pk or getattr(self, "_row_locked", False):
             return
         previous_status = type(self)._base_manager.filter(pk=self.pk).values_list("status", flat=True).first()
         if previous_status is not None:
@@ -333,6 +333,11 @@ class Subscription(CustomFieldDataMixin, AutoSlugMixin, BookmarkableMixin, Delet
 
     def save(self, *args, **kwargs):
         if self._state.adding or self.pk is None:
+            result = super().save(*args, **kwargs)
+            self._loaded_status = self.status
+            return result
+        if getattr(self, "_row_locked", False):
+            # The lifecycle service holds the row lock and a fresh snapshot; skip the re-read.
             result = super().save(*args, **kwargs)
             self._loaded_status = self.status
             return result
@@ -359,68 +364,79 @@ class Subscription(CustomFieldDataMixin, AutoSlugMixin, BookmarkableMixin, Delet
             self.refresh_from_db()
             self._prechange_snapshot = None
 
-    def renew(self, new_renewal_date, cost=None):
+    def _apply_renew(self, new_renewal_date, cost=None):
+        """Apply a renewal to an already locked, fresh row. Returns whether state changed."""
+        if (
+            self.status == SubscriptionStatusChoices.ACTIVE
+            and self.renewal_date == new_renewal_date
+            and (cost is None or self.renewal_cost == cost)
+        ):
+            return False
+        self.validate_transition(SubscriptionStatusChoices.ACTIVE)
+        self.renewal_date = new_renewal_date
+        if cost is not None:
+            self.renewal_cost = cost
+        self.status = SubscriptionStatusChoices.ACTIVE
+        self.save(update_fields=["renewal_date", "renewal_cost", "status", "updated_at"])
+        return True
+
+    def _apply_cancel(self, cancellation_date=None, reason=""):
+        if self.status == SubscriptionStatusChoices.CANCELLED:
+            return False
+        self.validate_transition(SubscriptionStatusChoices.CANCELLED)
+        self.cancellation_date = cancellation_date or timezone.now().date()
+        self.status = SubscriptionStatusChoices.CANCELLED
+        if reason:
+            existing = self.notes or ""
+            self.notes = f"{existing}\n[{timezone.now().date()}] Cancelled: {reason}".strip()
+        self.save(update_fields=["cancellation_date", "status", "notes", "updated_at"])
+        return True
+
+    def _apply_suspend(self):
+        if self.status == SubscriptionStatusChoices.SUSPENDED:
+            return False
+        self.validate_transition(SubscriptionStatusChoices.SUSPENDED)
+        self.status = SubscriptionStatusChoices.SUSPENDED
+        self.save(update_fields=["status", "updated_at"])
+        return True
+
+    def _apply_resume(self):
+        if self.status == SubscriptionStatusChoices.ACTIVE:
+            return False
+        self.validate_transition(SubscriptionStatusChoices.ACTIVE)
+        self.status = SubscriptionStatusChoices.ACTIVE
+        self.save(update_fields=["status", "updated_at"])
+        return True
+
+    def _apply_expire(self):
+        if self.status == SubscriptionStatusChoices.EXPIRED:
+            return False
+        if self.renewal_date and self.renewal_date >= timezone.localdate():
+            return False
+        self.validate_transition(SubscriptionStatusChoices.EXPIRED)
+        self.status = SubscriptionStatusChoices.EXPIRED
+        self.save(update_fields=["status", "updated_at"])
+        return True
+
+    def _locked_transition(self, apply, *args, **kwargs):
         with transaction.atomic():
             self._refresh_from_locked_row()
-            if (
-                self.status == SubscriptionStatusChoices.ACTIVE
-                and self.renewal_date == new_renewal_date
-                and (cost is None or self.renewal_cost == cost)
-            ):
-                return False
-            self.validate_transition(SubscriptionStatusChoices.ACTIVE)
-            self.renewal_date = new_renewal_date
-            if cost is not None:
-                self.renewal_cost = cost
-            self.status = SubscriptionStatusChoices.ACTIVE
-            self.save(update_fields=["renewal_date", "renewal_cost", "status", "updated_at"])
-            return True
+            return apply(*args, **kwargs)
+
+    def renew(self, new_renewal_date, cost=None):
+        return self._locked_transition(self._apply_renew, new_renewal_date, cost)
 
     def cancel(self, cancellation_date=None, reason=""):
-        with transaction.atomic():
-            self._refresh_from_locked_row()
-            if self.status == SubscriptionStatusChoices.CANCELLED:
-                return False
-            self.validate_transition(SubscriptionStatusChoices.CANCELLED)
-            self.cancellation_date = cancellation_date or timezone.now().date()
-            self.status = SubscriptionStatusChoices.CANCELLED
-            if reason:
-                existing = self.notes or ""
-                self.notes = f"{existing}\n[{timezone.now().date()}] Cancelled: {reason}".strip()
-            self.save(update_fields=["cancellation_date", "status", "notes", "updated_at"])
-            return True
+        return self._locked_transition(self._apply_cancel, cancellation_date, reason)
 
     def suspend(self):
-        with transaction.atomic():
-            self._refresh_from_locked_row()
-            if self.status == SubscriptionStatusChoices.SUSPENDED:
-                return False
-            self.validate_transition(SubscriptionStatusChoices.SUSPENDED)
-            self.status = SubscriptionStatusChoices.SUSPENDED
-            self.save(update_fields=["status", "updated_at"])
-            return True
+        return self._locked_transition(self._apply_suspend)
 
     def resume(self):
-        with transaction.atomic():
-            self._refresh_from_locked_row()
-            if self.status == SubscriptionStatusChoices.ACTIVE:
-                return False
-            self.validate_transition(SubscriptionStatusChoices.ACTIVE)
-            self.status = SubscriptionStatusChoices.ACTIVE
-            self.save(update_fields=["status", "updated_at"])
-            return True
+        return self._locked_transition(self._apply_resume)
 
     def expire(self):
-        with transaction.atomic():
-            self._refresh_from_locked_row()
-            if self.status == SubscriptionStatusChoices.EXPIRED:
-                return False
-            if self.renewal_date and self.renewal_date >= timezone.localdate():
-                return False
-            self.validate_transition(SubscriptionStatusChoices.EXPIRED)
-            self.status = SubscriptionStatusChoices.EXPIRED
-            self.save(update_fields=["status", "updated_at"])
-            return True
+        return self._locked_transition(self._apply_expire)
 
 
 class SubscriptionAssignment(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
