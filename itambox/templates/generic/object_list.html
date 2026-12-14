@@ -14,7 +14,8 @@
     <div class="col-12 js-selection-scope {% if filter_form %}col-md-9 order-2 order-md-1{% endif %}"
          id="object-list-main-col">
       <div class="card">
-        {% block list_card_header %}{% endblock list_card_header %}
+        {% block list_card_header %}
+        {% endblock list_card_header %}
         {% include "generic/includes/beta_banner.html" %}
         {% include "generic/includes/worker_status_banner.html" %}
         <div id="object-list-dynamic-content"
@@ -86,7 +87,8 @@
   {% if table_config_form %}
     {% include "core/modals/table_config.html" %}
   {% endif %}
-  {% block extra_list_modals %}{% endblock extra_list_modals %}
+  {% block extra_list_modals %}
+  {% endblock extra_list_modals %}
 {% endblock page_modals %}
 {% block title %}{% if title %}{{ title }}{% else %}{% translate "List View" %}{% endif %} {% translate "- ITAMbox" %}{% endblock %}
 {% block page_header %}

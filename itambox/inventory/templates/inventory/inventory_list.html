@@ -2,76 +2,76 @@
 {% load i18n %}
 {# Inventory list pages: Catalog/Stocks/Assignments tabs and the bulk check-out modal. #}
 {% block list_card_header %}
-        {% if app_label == "inventory" and model_name in "component,componentstock,componentallocation" %}
-          <div class="card-header">
-            <ul class="nav nav-tabs card-header-tabs">
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'component' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:component_list' %}">
-                  <i class="mdi mdi-book-open-outline me-2"></i>{% translate "Catalog" %}
-                </a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'componentstock' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:componentstock_list' %}">
-                  <i class="mdi mdi-warehouse me-2"></i>{% translate "Stocks" %}
-                </a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'componentallocation' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:componentallocation_list' %}">
-                  <i class="mdi mdi-account-arrow-right me-2"></i>{% translate "Allocations" %}
-                </a>
-              </li>
-            </ul>
-          </div>
-        {% elif app_label == "inventory" and model_name in "accessory,accessorystock,accessoryassignment" %}
-          <div class="card-header">
-            <ul class="nav nav-tabs card-header-tabs">
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'accessory' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:accessory_list' %}">
-                  <i class="mdi mdi-book-open-outline me-2"></i>{% translate "Catalog" %}
-                </a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'accessorystock' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:accessorystock_list' %}">
-                  <i class="mdi mdi-warehouse me-2"></i>{% translate "Stocks" %}
-                </a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'accessoryassignment' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:accessoryassignment_list' %}">
-                  <i class="mdi mdi-account-arrow-right me-2"></i>{% translate "Assignments" %}
-                </a>
-              </li>
-            </ul>
-          </div>
-        {% elif app_label == "inventory" and model_name in "consumable,consumablestock,consumableassignment" %}
-          <div class="card-header">
-            <ul class="nav nav-tabs card-header-tabs">
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'consumable' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:consumable_list' %}">
-                  <i class="mdi mdi-book-open-outline me-2"></i>{% translate "Catalog" %}
-                </a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'consumablestock' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:consumablestock_list' %}">
-                  <i class="mdi mdi-warehouse me-2"></i>{% translate "Stocks" %}
-                </a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link {% if model_name == 'consumableassignment' %}active fw-bold{% endif %}"
-                   href="{% url 'inventory:consumableassignment_list' %}">
-                  <i class="mdi mdi-account-arrow-right me-2"></i>{% translate "Consumptions" %}
-                </a>
-              </li>
-            </ul>
-          </div>
-        {% endif %}
+  {% if app_label == "inventory" and model_name in "component,componentstock,componentallocation" %}
+    <div class="card-header">
+      <ul class="nav nav-tabs card-header-tabs">
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'component' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:component_list' %}">
+            <i class="mdi mdi-book-open-outline me-2"></i>{% translate "Catalog" %}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'componentstock' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:componentstock_list' %}">
+            <i class="mdi mdi-warehouse me-2"></i>{% translate "Stocks" %}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'componentallocation' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:componentallocation_list' %}">
+            <i class="mdi mdi-account-arrow-right me-2"></i>{% translate "Allocations" %}
+          </a>
+        </li>
+      </ul>
+    </div>
+  {% elif app_label == "inventory" and model_name in "accessory,accessorystock,accessoryassignment" %}
+    <div class="card-header">
+      <ul class="nav nav-tabs card-header-tabs">
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'accessory' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:accessory_list' %}">
+            <i class="mdi mdi-book-open-outline me-2"></i>{% translate "Catalog" %}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'accessorystock' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:accessorystock_list' %}">
+            <i class="mdi mdi-warehouse me-2"></i>{% translate "Stocks" %}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'accessoryassignment' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:accessoryassignment_list' %}">
+            <i class="mdi mdi-account-arrow-right me-2"></i>{% translate "Assignments" %}
+          </a>
+        </li>
+      </ul>
+    </div>
+  {% elif app_label == "inventory" and model_name in "consumable,consumablestock,consumableassignment" %}
+    <div class="card-header">
+      <ul class="nav nav-tabs card-header-tabs">
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'consumable' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:consumable_list' %}">
+            <i class="mdi mdi-book-open-outline me-2"></i>{% translate "Catalog" %}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'consumablestock' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:consumablestock_list' %}">
+            <i class="mdi mdi-warehouse me-2"></i>{% translate "Stocks" %}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if model_name == 'consumableassignment' %}active fw-bold{% endif %}"
+             href="{% url 'inventory:consumableassignment_list' %}">
+            <i class="mdi mdi-account-arrow-right me-2"></i>{% translate "Consumptions" %}
+          </a>
+        </li>
+      </ul>
+    </div>
+  {% endif %}
 {% endblock list_card_header %}
 {% block extra_list_modals %}
   {% if model_name_str == "inventory.consumable" or model_name_str == "inventory.consumablestock" or model_name_str == "inventory.accessory" or model_name_str == "inventory.accessorystock" or model_name_str == "inventory.component" or model_name_str == "inventory.componentstock" %}
