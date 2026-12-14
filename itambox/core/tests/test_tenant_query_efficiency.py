@@ -1,4 +1,5 @@
 import json
+import uuid
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -502,6 +503,7 @@ class SCIMListQueryCountTests(TestCase):
             changed_object_id=user.pk,
             object_repr=str(user),
             action="create",
+            request_id=uuid.uuid4(),
             tenant=self.tenant,
         )
         return user, group
