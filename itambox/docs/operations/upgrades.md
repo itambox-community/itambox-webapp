@@ -14,6 +14,31 @@ ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as the official cont
 declaration is recorded in the
 [upgrade qualification record](upgrade-qualification.md).
 
+## 1.0.6 to 1.1.0
+
+No database migrations are introduced by the operational defaults below. They apply to the
+bundled `docker-compose.yml` and the container image; review them before upgrading a
+source-built or image-based deployment.
+
+- **App port binds to loopback by default.** Compose now publishes `127.0.0.1:8000:8000`
+  instead of `0.0.0.0:8000`. A reverse proxy on the same host keeps working unchanged. If the
+  proxy runs on another host or you intentionally expose the port, set
+  `ITAMBOX_BIND_ADDRESS=0.0.0.0` (or a specific interface address) in `.env` before
+  `docker compose up -d`. Otherwise remote clients lose access after the upgrade.
+- **Worker health check.** The `worker` service now has a health check that is healthy while
+  a `manage.py qcluster` process is running, so `docker compose ps` shows a stalled worker.
+  It does not by itself restart the container.
+- **Valkey memory bound.** Valkey starts with `--maxmemory 256mb --maxmemory-policy allkeys-lru`.
+  It only holds cache and rate-limit counters (the task queue is the database), so eviction
+  is safe. Raise the ceiling with `VALKEY_MAXMEMORY` (for example `512mb`).
+- **Gunicorn tuning.** The image honors `WEB_CONCURRENCY` (default `3`) and recycles each
+  worker after `GUNICORN_MAX_REQUESTS` requests (default `1000`) plus up to
+  `GUNICORN_MAX_REQUESTS_JITTER` (default `100`) to bound memory growth. The image also
+  carries a `HEALTHCHECK` on `/health/`, matching the compose `app` service. The container
+  entrypoint and existing environment variables are unchanged.
+
+Rollback: remove the new variables and redeploy the previous revision; no data is affected.
+
 ## 1.0.5 to 1.0.6
 
 No database migrations run. Upgrade with the normal release procedure and verify that

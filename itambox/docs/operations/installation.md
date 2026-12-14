@@ -338,7 +338,7 @@ path but does not make demo seed credentials suitable for production.
 
 Production settings redirect HTTP to HTTPS and set secure-only session and CSRF cookies. Before starting the long-running services, route the external HTTPS host to the app's HTTP upstream on port 8000, preserve the `Host` header, and set `X-Forwarded-Proto: https`. Do not present `http://localhost:8000` as the user-facing URL.
 
-Restrict the published port to the trusted proxy or firewall boundary; `docker-compose.yml` publishes port 8000 but does not provide TLS itself.
+Restrict the published port to the trusted proxy or firewall boundary; `docker-compose.yml` publishes port 8000 on `127.0.0.1` by default (set `ITAMBOX_BIND_ADDRESS=0.0.0.0` when the proxy runs on another host) but does not provide TLS itself.
 
 ## 5. Verify
 
