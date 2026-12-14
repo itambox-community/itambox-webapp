@@ -15,7 +15,8 @@
     "itambox/itambox/tests/test_capability_surfaces.py",
     "itambox/subscriptions/tests/test_lifecycle_service.py",
     "scripts/tests/test_check_escape_hatches.py",
-    "scripts/tests/test_ci_workflow_policy.py"
+    "scripts/tests/test_ci_workflow_policy.py",
+    "scripts/tests/test_typing_policy.py"
   ],
   "baseline_tests": [
     "itambox/assets/api/tests/test_specification_api_adapters.py",
@@ -577,7 +578,8 @@
     "scripts/tests/test_e2e_gate.py",
     "scripts/tests/test_exception_policy.py",
     "scripts/tests/test_localization_catalog_gate.py",
-    "scripts/tests/test_release_sbom.py"
+    "scripts/tests/test_release_sbom.py",
+    "scripts/tests/test_typing_policy.py"
   ],
   "supporting_files": [
     "itambox/assets/tests/data/graphql_schema_text.graphql",

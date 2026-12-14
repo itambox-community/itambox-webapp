@@ -1017,6 +1017,8 @@ class CommittedRecordTests(unittest.TestCase):
                     "itambox/assets/api/serializers.py",
                     "itambox/assets/graphql_specifications/scalars.py",
                     "itambox/assets/model_book_value.py",
+                    "itambox/assets/services/request_authorization.py",
+                    "itambox/assets/tasks/bulk_runner.py",
                     "itambox/compliance/audit_services.py",
                     "itambox/inventory/models_stock.py",
                     "itambox/core/auth/oidc.py",
@@ -1030,6 +1032,7 @@ class CommittedRecordTests(unittest.TestCase):
                     "itambox/core/reports/contracts.py",
                     "itambox/core/reports/orchestration.py",
                     "itambox/core/reports/registry.py",
+                    "itambox/core/reports/rows.py",
                     "itambox/core/restore_authority.py",
                     "itambox/extras/services/labels.py",
                     "itambox/extras/tasks/alerts.py",
@@ -1048,6 +1051,7 @@ class CommittedRecordTests(unittest.TestCase):
                     "itambox/core/tasks/utils.py",
                     "itambox/extras/tasks/webhooks.py",
                     "itambox/core/tenant_access.py",
+                    "itambox/core/tenant_scope.py",
                     "itambox/extras/api/serializers.py",
                     "itambox/inventory/api/serializers.py",
                     "itambox/itambox/api/base.py",
@@ -1070,6 +1074,7 @@ class CommittedRecordTests(unittest.TestCase):
                     "itambox/procurement/api/serializers.py",
                     "itambox/subscriptions/api/serializers.py",
                     "itambox/subscriptions/api/views.py",
+                    "itambox/subscriptions/services.py",
                     "itambox/users/api/authentication.py",
                     "itambox/users/api/scim/authentication.py",
                     "itambox/users/api/scim/filters.py",
@@ -1101,6 +1106,8 @@ class CommittedRecordTests(unittest.TestCase):
                     "symbols",
                     ["compute_book_value", "resolve_policy"],
                 ),
+                "itambox/assets/services/request_authorization.py": ("module", []),
+                "itambox/assets/tasks/bulk_runner.py": ("module", []),
                 "itambox/compliance/audit_services.py": (
                     "symbols",
                     [
@@ -1128,7 +1135,7 @@ class CommittedRecordTests(unittest.TestCase):
                         "resolve_verified_oidc_identity",
                     ],
                 ),
-                "itambox/core/context.py": ("symbols", ["SystemAuthorizationContext"]),
+                "itambox/core/context.py": ("module", []),
                 "itambox/core/management/commands/bind_oidc_identity.py": (
                     "symbols",
                     ["configured_oidc_issuers", "validate_oidc_identity_input"],
@@ -1138,23 +1145,13 @@ class CommittedRecordTests(unittest.TestCase):
                 "itambox/core/identity_provisioning.py": ("module", []),
                 "itambox/core/oidc_identity.py": ("module", []),
                 "itambox/core/provider_slot.py": ("module", []),
-                "itambox/core/reports/contracts.py": (
-                    "symbols",
-                    ["ReportDefinition", "ReportRequest", "ReportResult"],
-                ),
+                "itambox/core/reports/contracts.py": ("module", []),
                 "itambox/core/reports/orchestration.py": (
                     "symbols",
                     ["_group_rows", "_resolve_report_scope", "build_report_context"],
                 ),
-                "itambox/core/reports/registry.py": (
-                    "symbols",
-                    [
-                        "discover_report_providers",
-                        "get_registered_report_types",
-                        "get_report_provider",
-                        "register_report_provider",
-                    ],
-                ),
+                "itambox/core/reports/registry.py": ("module", []),
+                "itambox/core/reports/rows.py": ("module", []),
                 "itambox/core/restore_authority.py": ("module", []),
                 "itambox/extras/tasks/alerts.py": (
                     "symbols",
@@ -1199,15 +1196,16 @@ class CommittedRecordTests(unittest.TestCase):
                 "itambox/extras/tasks/labels.py": ("symbols", ["generate_label_pdf_batch_task"]),
                 "itambox/core/tasks/ldap.py": ("symbols", ["sync_tenant_ldap_task"]),
                 "itambox/users/api/scim/provider_patch.py": ("module", []),
-                "itambox/core/tasks/context.py": ("symbols", ["TaskContext"]),
+                "itambox/core/tasks/context.py": ("module", []),
                 "itambox/extras/tasks/reports.py": (
                     "symbols",
                     ["_ReportOutput", "generate_scheduled_report_task"],
                 ),
                 "itambox/core/tasks/retention.py": ("symbols", ["prune_changelog_task"]),
-                "itambox/core/tasks/utils.py": ("symbols", ["reverse_job_detail"]),
+                "itambox/core/tasks/utils.py": ("module", []),
                 "itambox/extras/tasks/webhooks.py": ("symbols", ["send_webhook_task"]),
                 "itambox/core/tenant_access.py": ("module", []),
+                "itambox/core/tenant_scope.py": ("module", []),
                 "itambox/extras/api/serializers.py": (
                     "symbols",
                     [
@@ -1247,10 +1245,7 @@ class CommittedRecordTests(unittest.TestCase):
                         "validate_gfk_target_tenant",
                     ],
                 ),
-                "itambox/itambox/api/serializers/__init__.py": (
-                    "symbols",
-                    ["GenericObjectSerializer", "NestedUserSerializer", "ObjectChangeSerializer"],
-                ),
+                "itambox/itambox/api/serializers/__init__.py": ("module", []),
                 "itambox/licenses/api/serializers.py": (
                     "symbols",
                     ["LicenseSeatAssignmentSerializer", "LicenseSerializer"],
@@ -1372,6 +1367,7 @@ class CommittedRecordTests(unittest.TestCase):
                     "symbols",
                     ["SubscriptionStatusCompatibilitySerializer"],
                 ),
+                "itambox/subscriptions/services.py": ("module", []),
                 "itambox/users/api/scim/identifiers.py": (
                     "symbols",
                     ["get_scim_object_or_404", "identifier_lookup", "identifier_lookup_or_none"],
@@ -1429,27 +1425,22 @@ class CommittedRecordTests(unittest.TestCase):
         entries = {entry["path"]: entry for entry in self.record["checked"]}
 
         expected = {
-            "itambox/core/reports/contracts.py": [
-                "ReportDefinition",
-                "ReportRequest",
-                "ReportResult",
-            ],
-            "itambox/core/reports/orchestration.py": [
-                "_group_rows",
-                "_resolve_report_scope",
-                "build_report_context",
-            ],
-            "itambox/core/reports/registry.py": [
-                "discover_report_providers",
-                "get_registered_report_types",
-                "get_report_provider",
-                "register_report_provider",
-            ],
+            "itambox/core/reports/contracts.py": ("module", []),
+            "itambox/core/reports/orchestration.py": (
+                "symbols",
+                [
+                    "_group_rows",
+                    "_resolve_report_scope",
+                    "build_report_context",
+                ],
+            ),
+            "itambox/core/reports/registry.py": ("module", []),
+            "itambox/core/reports/rows.py": ("module", []),
         }
 
         self.assertEqual(
             {path: (entries[path]["scope"], entries[path]["symbols"]) for path in expected},
-            {path: ("symbols", symbols) for path, symbols in expected.items()},
+            expected,
         )
 
     def test_the_committed_record_admits_the_scim_provider_mutation_service_slice(self):

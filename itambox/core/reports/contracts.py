@@ -1,12 +1,30 @@
 """Contracts shared by the report orchestration and the domain providers."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Protocol, Self, cast
 
 from django.db.models import Q
 
 from .rows import group_key_for, report_row, sample_group_key_for, sample_report_row
+
+
+class _ReportTemplate(Protocol):
+    included_columns: Sequence[str] | None
+    group_by_field: str
+
+
+class _ReportQueryset(Protocol):
+    def count(self) -> int:
+        raise NotImplementedError
+
+    def filter(self, *args: object, **kwargs: object) -> Self:
+        raise NotImplementedError
+
+    def __getitem__(self, key: slice) -> Iterable[object]:
+        raise NotImplementedError
+
 
 PUBLIC_REPORT_TYPES = (
     "asset_summary",
@@ -35,7 +53,7 @@ def record_window_state(queryset: object, records: Sequence[object], row_limit: 
     """
     if len(records) < row_limit:
         return False, None
-    total_rows = queryset.count()
+    total_rows = cast(_ReportQueryset, queryset).count()
     return total_rows > row_limit, total_rows
 
 
@@ -162,7 +180,7 @@ class ReportDefinition:
     # -- metadata-driven helpers ------------------------------------------
 
     def build_columns(self, template: object) -> tuple[str, ...]:
-        return tuple(template.included_columns or self.default_columns)
+        return tuple(cast(_ReportTemplate, template).included_columns or self.default_columns)
 
     def required_permissions(self) -> tuple[str, ...]:
         """Return the permissions declared by this provider's metadata."""
@@ -192,7 +210,7 @@ class ReportDefinition:
             return queryset
         if self.allow_global_tenant:
             criteria |= Q(**{f"{field_path}__isnull": True})
-        return queryset.filter(criteria)
+        return cast(_ReportQueryset, queryset).filter(criteria)
 
     def row_for(
         self,
@@ -210,13 +228,18 @@ class ReportDefinition:
         )
 
     def group_key(self, record: object, request: ReportRequest) -> str:
-        return group_key_for(request.template.group_by_field, self.group_resolvers, record, request)
+        return group_key_for(
+            cast(_ReportTemplate, request.template).group_by_field,
+            self.group_resolvers,
+            record,
+            request,
+        )
 
     def sample_row(self, request: ReportRequest) -> ReportRow:
         return sample_report_row(
             self.sample_cells,
             request.columns,
-            sample_group_key_for(request.template.group_by_field, self.sample_group_keys),
+            sample_group_key_for(cast(_ReportTemplate, request.template).group_by_field, self.sample_group_keys),
         )
 
     # -- domain hooks ------------------------------------------------------
@@ -267,7 +290,7 @@ class ReportDefinition:
         reads a single model never needs to.
         """
         queryset = self.get_queryset(request)
-        records = list(queryset[: self.row_limit])
+        records = list(cast(_ReportQueryset, queryset)[: self.row_limit])
         rows = list(self.build_rows(records, request))
         truncated, total_rows = record_window_state(queryset, records, self.row_limit)
         specification_export = None

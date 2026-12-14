@@ -12,19 +12,19 @@ from django.urls import NoReverseMatch, reverse
 class FrozenCounts(Mapping[str, int]):
     """Small immutable and pickle-safe mapping for task result counters."""
 
-    items: tuple[tuple[str, int], ...] = ()
+    _entries: tuple[tuple[str, int], ...] = ()
 
     def __getitem__(self, key: str) -> int:
-        for item_key, value in self.items:
+        for item_key, value in self._entries:
             if item_key == key:
                 return value
         raise KeyError(key)
 
     def __iter__(self) -> Iterator[str]:
-        return (key for key, _value in self.items)
+        return (key for key, _value in self._entries)
 
     def __len__(self) -> int:
-        return len(self.items)
+        return len(self._entries)
 
 
 class TaskStatus(StrEnum):
