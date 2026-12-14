@@ -2,6 +2,22 @@
 // The source templates keep semantic classes where behavior is dynamic; these
 // stable utility classes cover legacy static declarations during the migration.
 
+.u-text-2xs {
+  font-size: 0.65rem;
+}
+
+.u-text-xs {
+  font-size: 0.75rem;
+}
+
+.u-icon-2xl {
+  font-size: 2rem;
+}
+
+.u-col-w-13 {
+  width: 13%;
+}
+
 .csp-style-00e2b68de3ff {
   width: 20%;
 }
@@ -17,10 +33,6 @@
 .csp-style-05fdc6fe4835 {
   grid-column: 1 / -1;
   min-width: 0;
-}
-
-.csp-style-061aae1ab3fc {
-  font-size: 0.65rem;
 }
 
 .csp-style-0b342f935f33 {
@@ -62,10 +74,6 @@
   font-size: 0.78rem;
 }
 
-.csp-style-1e5172f54813 {
-  width: 13%;
-}
-
 .csp-style-201c3fefb035 {
   background-color: var(--tblr-bg-surface-secondary, #f6f8fb);
   color: var(--tblr-body-color);
@@ -79,20 +87,12 @@
   width: 9rem;
 }
 
-.csp-style-2d4578f85c73 {
-  box-shadow: none;
-}
-
 .csp-style-2d9383cfc6e2 {
   width: 7%;
 }
 
 .csp-style-300e17994aa9 {
   font-size: 1.25rem;
-}
-
-.csp-style-33e94a5a2c44 {
-  max-width: 450px;
 }
 
 .csp-style-36577e76c936 {
@@ -198,11 +198,6 @@
   z-index: 1100;
 }
 
-.csp-style-6131b67a6494 {
-  display: block;
-  font-size: 0.75rem;
-}
-
 .csp-style-66a2d7a4026c {
   border-left: 4px solid #f59f00;
 }
@@ -210,10 +205,6 @@
 .csp-style-6910897c45f7 {
   letter-spacing: 0.05em;
   font-size: 0.7rem !important;
-}
-
-.csp-style-6aa34d7432e7 {
-  display: none;
 }
 
 .csp-style-6f35bc2732c6 {
@@ -239,16 +230,8 @@
   overflow-y: auto;
 }
 
-.csp-style-78092e90d7aa {
-  display: none!important;
-}
-
 .csp-style-7ef9446763d9 {
   max-width: 180px;
-}
-
-.csp-style-84a0e8c4b0db {
-  width: 25%;
 }
 
 .csp-style-87ae4f90fc31 {
@@ -260,23 +243,11 @@
   width: 6%;
 }
 
-.csp-style-8b511f076fb1 {
-  font-size: 0.75rem;
-}
-
-.csp-style-932e018c8821 {
-  font-size: 0.75rem;
-}
-
 .csp-style-96357471f114 {
   height: 150px;
   overflow-y: auto;
   font-size: 8.5pt;
   line-height: 1.4;
-}
-
-.csp-style-99ef5965e15e {
-  width: 13%;
 }
 
 .csp-style-9e4dfaa45d33 {
@@ -287,10 +258,6 @@
 .csp-style-a15f84255590 {
   max-height: 150px;
   object-fit: cover;
-}
-
-.csp-style-a6c62bdf9337 {
-  font-size: 0.65rem;
 }
 
 .csp-style-adad3d83de12 {
@@ -315,15 +282,6 @@
 .csp-style-b5ad8c8a7c27 {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.csp-style-b676192d2b77 {
-  font-size: 2rem;
-  display: block;
-}
-
-.csp-style-b7aa1ec0049d {
-  width: 100%;
 }
 
 .csp-style-b7ef83b20586 {
@@ -352,16 +310,8 @@
   text-decoration: none;
 }
 
-.csp-style-c5510aee071a {
-  font-size: 2rem;
-}
-
 .csp-style-c83eb75e87e3 {
   min-width: 22rem;
-}
-
-.csp-style-ccfdc6c8bf37 {
-  font-size: 2rem;
 }
 
 .csp-style-d10550e0061d {
@@ -379,11 +329,6 @@
 
 .csp-style-e04aaf3f844a {
   max-width: 340px;
-}
-
-.csp-style-e592dfc6c0f2 {
-  max-height: 45vh;
-  overflow-y: auto;
 }
 
 .csp-style-e60746439b49 {
