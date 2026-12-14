@@ -7,7 +7,8 @@ each one removes a guarantee a reader would otherwise rely on, so a *new*
 occurrence must say why in place or the gate fails:
 
 * ``unscoped`` -- ``X._base_manager`` / ``X.all_objects`` inside a view, form,
-  serializer or service module. Annotate with ``# unscoped: <reason>``.
+  serializer, service, background task, GraphQL schema, signal, filter or auth
+  module. Annotate with ``# unscoped: <reason>``.
 * ``provider-slot`` -- a new ``SingleProviderSlot[...]("name")`` instance.
   Annotate with ``# provider-slot: <reason>``.
 * ``source-text`` -- ``inspect.getsource`` / ``ast.parse`` inside a test module
@@ -65,8 +66,28 @@ ANNOTATION_RE = re.compile(ANNOTATION_PATTERN)
 
 UNSCOPED_ATTRIBUTES = frozenset({"_base_manager", "all_objects"})
 # Words in a path component (split on ``_`` and ``.``) that put a module in the
-# presentation or service layer the unscoped rule governs.
-UNSCOPED_LAYER_WORDS = frozenset({"view", "views", "form", "forms", "serializer", "serializers", "service", "services"})
+# presentation, service, task, schema, signal, filter or auth layer the
+# unscoped rule governs.
+UNSCOPED_LAYER_WORDS = frozenset(
+    {
+        "view",
+        "views",
+        "form",
+        "forms",
+        "serializer",
+        "serializers",
+        "service",
+        "services",
+        "task",
+        "tasks",
+        "schema",
+        "signal",
+        "signals",
+        "filter",
+        "filters",
+        "auth",
+    }
+)
 PROVIDER_SLOT_NAME = "SingleProviderSlot"
 SOURCE_TEXT_ATTRIBUTES = {
     "inspect": frozenset({"getsource", "getsourcelines"}),
