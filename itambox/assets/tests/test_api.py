@@ -340,9 +340,28 @@ class ITAMBoxAPITestCase(APITestCase):
             permissions=["assets.add_supplier"],
         )
         grant(self.staff, self.tenant_a, role)
+        foreign_group = TenantGroup.objects.create(name="Foreign API Group", slug="foreign-api-group")
         tenant_group = TenantGroup.objects.create(name="API Scope Group", slug="api-scope-group")
+        self.tenant_a.group = tenant_group
+        self.tenant_a.save(update_fields=["group"])
 
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.staff_token.key}")
+        # An unreachable TenantGroup is hidden by serializer PK scoping (400, not an existence oracle).
+        foreign_response = self.client.post(
+            reverse("api:assets_api:supplier-list"),
+            data={
+                "name": "Foreign Group Supplier",
+                "slug": "foreign-group-supplier",
+                "tenant_group_id": foreign_group.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(foreign_response.status_code, status.HTTP_400_BAD_REQUEST, foreign_response.content)
+        self.assertFalse(Supplier.objects.filter(name="Foreign Group Supplier").exists())
+
+        # Targeting the actor's own TenantGroup resolves the FK and hits the
+        # request-scoped object authorization check (403) instead of a 500 from
+        # ambient tenant injection colliding with the explicit group.
         response = self.client.post(
             reverse("api:assets_api:supplier-list"),
             data={
@@ -352,11 +371,6 @@ class ITAMBoxAPITestCase(APITestCase):
             },
             format="json",
         )
-
-        # The tenant-bound actor is denied by the request-scoped object
-        # validation — the group-scoped supplier is not in their queryset —
-        # but the response is a clean 403 instead of the previous 500 from
-        # the ambient tenant injection colliding with the explicit group.
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.content)
         self.assertFalse(Supplier.objects.filter(name="Group Scoped Supplier").exists())
 

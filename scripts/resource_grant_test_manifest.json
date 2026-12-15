@@ -2,6 +2,7 @@
   "base_commit": "02007464c82b74ea1370ce22234978c294fff8c8",
   "provenance": "All Python test modules changed since base_commit (reset at each release; currently v1.0.6), computed from git diff --name-only --find-renames=20% --diff-filter=d <base_commit> -- plus matching untracked files under itambox/*/tests/test_*.py and scripts/tests/test_*.py. Enforced by itambox/core/tests/test_import_boundaries.py::test_manifest_mandatory_selector_matches_complete_manifest; issue-level rationale lives in PR history.",
   "changed_tests": [
+    "itambox/assets/tests/test_api.py",
     "itambox/assets/tests/test_asset_detail_responsive.py",
     "itambox/assets/tests/test_asset_query_counts.py",
     "itambox/assets/tests/test_bulk_action_authorization.py",
