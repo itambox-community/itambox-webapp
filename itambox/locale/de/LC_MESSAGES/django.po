@@ -12857,7 +12857,7 @@ msgstr ""
 msgid "Owning tenant — always the stock location's tenant."
 msgstr "Zugehöriger Mandant; immer der Mandant des Lagerorts."
 
-#: itambox/extras/models.py:1712
+#: itambox/extras/models/alerts.py:324
 msgid "Unresolved — operator review required"
 msgstr "Ungeklärt; Prüfung durch einen Administrator erforderlich"
 

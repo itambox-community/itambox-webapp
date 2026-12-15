@@ -20,7 +20,7 @@ class ReportObjectPermissionTests(SimpleTestCase):
         view.request.user = Mock()
         view.kwargs = {"pk": 42}
 
-        with patch("extras.views.get_object_or_404", side_effect=Http404):
+        with patch("extras.views.reports.get_object_or_404", side_effect=Http404):
             self.assertFalse(view.has_permission())
 
         view.request.user.has_perms.assert_not_called()
@@ -180,7 +180,7 @@ class ScheduledReportForeignActionScopeTests(TenantTestMixin, TestCase):
 
     def test_foreign_schedule_run_now_is_denied_without_dispatch(self):
         url = reverse("extras:scheduledreport_trigger", kwargs={"pk": self.schedule_b.pk})
-        with patch("extras.views.generate_scheduled_report_task") as dispatch:
+        with patch("extras.views.reports.generate_scheduled_report_task") as dispatch:
             response = self.client.post(url)
 
         self.assertEqual(response.status_code, 403)
@@ -188,7 +188,7 @@ class ScheduledReportForeignActionScopeTests(TenantTestMixin, TestCase):
 
     def test_foreign_schedule_retry_delivery_is_denied_without_retry(self):
         url = reverse("extras:scheduledreport_retry_delivery", kwargs={"pk": self.schedule_b.pk})
-        with patch("extras.views.retry_failed_deliveries") as retry:
+        with patch("extras.views.reports.retry_failed_deliveries") as retry:
             response = self.client.post(url)
 
         self.assertEqual(response.status_code, 403)

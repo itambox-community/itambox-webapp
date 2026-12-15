@@ -65,7 +65,7 @@ FROZEN_CONTRACT_COPY = {
         "Barcode (EAN / UPC / GTIN) — scanning shows assets of this type.",
     ),
     (
-        "itambox/extras/models.py",
+        "itambox/extras/models/alerts.py",
         "Unresolved — operator review required",
     ),
     (
