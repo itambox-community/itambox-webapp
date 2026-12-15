@@ -2,7 +2,7 @@ name: E2E (Playwright)
 
 on:
   push:
-    branches: [master, main]
+    branches: [main]
   pull_request:
     branches: [main]
   # Merge queue entries are synthetic merges of main + queued PR(s); run the

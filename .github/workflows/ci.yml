@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [main]
   # Every pull request runs the full suite, deliberately unfiltered: a change
   # that matches no path filter would leave this workflow's required checks
   # unreported, and a required check that never runs blocks the merge. A rule
@@ -218,7 +218,7 @@ jobs:
 
       # The suite runs on two lanes. The parallel lane carries every test that
       # is safe under xdist (`-n auto --dist=loadscope -m 'not serial_only'`,
-      # ~3480 tests); the serial-only lane runs the tests that require serial
+      # ~9,000+ tests, growing); the serial-only lane runs the tests that require serial
       # semantics (races, migrations, global seed state, timing — the
       # `serial_only` marker, ~23 tests). The two lanes together are the
       # correctness source of truth, exactly matching the serial collection:
