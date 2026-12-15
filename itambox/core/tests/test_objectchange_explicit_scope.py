@@ -124,7 +124,15 @@ class ObjectChangeDetailAccessTests(TenantTestMixin, TestCase):
     def test_pk_enumeration_cannot_bypass_scope(self):
         self._user("oc-viewer", ["core.view_objectchange"])
         visible = {self.row_a.pk, self.row_global.pk}
-        for pk in range(1, ObjectChange.objects.order_by("-pk").first().pk + 3):
+        existing = list(ObjectChange.objects.values_list("pk", flat=True))
+        max_pk = max(existing)
+        # Bound around every existing row (own, foreign, global) and adjacent
+        # absent IDs: PostgreSQL sequences do not reset between tests, so a
+        # naive 1..max_pk sweep walks thousands of empty IDs on parallel workers.
+        candidates = {1, max_pk + 1, max_pk + 2}
+        for pk in existing:
+            candidates.update((pk - 1, pk, pk + 1))
+        for pk in sorted(p for p in candidates if p > 0):
             response = self.client.get(reverse("objectchange", kwargs={"pk": pk}))
             self.assertEqual(response.status_code, 200 if pk in visible else 404, pk)
             self.assertNotIn(self.SECRET.encode(), response.content)
