@@ -81,7 +81,7 @@ class IdentityServiceConcurrencyTests(TransactionTestCase):
             backend = connection.connection
             if backend is None:
                 raise AssertionError("worker connection did not initialize")
-            output["backend_pid"] = backend.get_backend_pid()
+            output["backend_pid"] = backend.info.backend_pid
             user_id = getattr(command.user, "pk", "unknown")
             with connection.cursor() as cursor:
                 cursor.execute(
