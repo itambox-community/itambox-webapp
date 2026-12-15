@@ -6,6 +6,12 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Security
+
+- An unrecognised `ITAMBOX_ENV` value (for example `production` or `staging`) now aborts startup with `ImproperlyConfigured` instead of loading the base settings with the development fallback secret key. Only `dev` and `prod` are accepted; unset still defaults to `prod`.
+- Production settings declare `SESSION_COOKIE_SAMESITE` and `CSRF_COOKIE_SAMESITE` as `Lax` explicitly.
+- New production system check `core.W008` warns when a tenant LDAP `SERVER_URI` uses plaintext `ldap://` without `START_TLS`. The `.env.example` and installation guide examples now use `ldaps://`.
+
 ## [1.1.0] - 2026-12-15
 
 Minor release focused on tenant-isolation verification, hardened Compose and container defaults, domain and frontend cleanups, and tighter lint/typing gates. Supported upgrade origin: `1.0.6`. No database migrations.

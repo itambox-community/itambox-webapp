@@ -102,6 +102,41 @@ def check_production_field_encryption_keys(app_configs, **kwargs):
     return []
 
 
+@register("prod")
+def check_production_ldap_transport(app_configs, **kwargs):
+    """Warn when a tenant LDAP server is reached over plaintext ``ldap://`` without STARTTLS (#1202).
+
+    Non-breaking by design: deployments that terminate TLS at a private network
+    boundary keep working, but the credentials-in-the-clear risk is surfaced.
+    """
+    if not _is_production():
+        return []
+    configs = getattr(settings, "ITAMBOX_TENANT_LDAP_CONFIGS", None)
+    if not isinstance(configs, dict):
+        return []
+    warnings = []
+    for slug, config in sorted(configs.items(), key=lambda item: str(item[0])):
+        if not isinstance(config, dict):
+            continue
+        uri = config.get("SERVER_URI", config.get("server_uri"))
+        if not isinstance(uri, str) or not uri.strip().lower().startswith("ldap://"):
+            continue
+        start_tls = config.get("START_TLS", config.get("start_tls"))
+        if isinstance(start_tls, str):
+            start_tls = start_tls.strip().lower() in ("true", "1", "t", "yes")
+        if start_tls is True:
+            continue
+        warnings.append(
+            Warning(
+                f"Tenant LDAP configuration {slug!r} uses plaintext ldap:// without START_TLS: "
+                "bind credentials and directory data cross the network unencrypted. "
+                "Use ldaps:// or set START_TLS to true.",
+                id="core.W008",
+            )
+        )
+    return warnings
+
+
 @register()
 def check_archive_behaviour_tables(app_configs, **kwargs):
     """Every registered aggregate archive table must match the live model graph (#619).
