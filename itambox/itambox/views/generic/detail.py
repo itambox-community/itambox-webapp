@@ -23,7 +23,9 @@ from itambox.views.generic.extensions import build_detail_provider_context
 from itambox.views.generic.mixins import (
     CachedObjectMixin,
     TenantScopingViewMixin,
+    is_managed_definition,
     user_can_mutate_model,
+    user_may_mutate_row,
 )
 from itambox.views.generic.related_objects import RelatedObjectProvider
 from itambox.views.generic.utils import resolve_view_model
@@ -134,11 +136,14 @@ class ObjectDetailView(
 
     def _build_mutation_context(self, obj, app_label, model_name):
         mutation_allowed = user_can_mutate_model(self.request.user, obj.__class__)
-        can_change = mutation_allowed and self.request.user.has_perm(
+        row_mutable = (
+            mutation_allowed and not is_managed_definition(obj) and user_may_mutate_row(self.request.user, obj)
+        )
+        can_change = row_mutable and self.request.user.has_perm(
             f"{app_label}.change_{model_name}",
             obj=obj,
         )
-        can_delete = mutation_allowed and self.request.user.has_perm(
+        can_delete = row_mutable and self.request.user.has_perm(
             f"{app_label}.delete_{model_name}",
             obj=obj,
         )
@@ -157,29 +162,28 @@ class ObjectDetailView(
 
     def _build_changelog_context(self, obj, content_type):
         context = {}
-        object_change_type_exists = ContentType.objects.filter(app_label="core", model="objectchange").exists()
         if hasattr(obj, "get_changelog_url"):
             # An object's explicit changelog hook wins over the generic route:
             # models or integrations may override it with a specialized URL.
             context["changelog_url"] = obj.get_changelog_url()
-        elif object_change_type_exists:
+        else:
             context["changelog_url"] = (
                 reverse("objectchange_list")
                 + "?"
                 + urlencode({"changed_object_type": content_type.pk, "changed_object_id": obj.pk})
             )
-        if object_change_type_exists:
-            queryset = (
-                ObjectChange.objects.for_scope(Scope.current())
-                .filter(
-                    changed_object_type=content_type,
-                    changed_object_id=obj.pk,
-                )
-                .order_by("-time")[:50]
+        queryset = (
+            ObjectChange.objects.for_scope(Scope.current())
+            .filter(
+                changed_object_type=content_type,
+                changed_object_id=obj.pk,
             )
-            table = ObjectChangeTable(list(queryset))
-            RequestConfig(self.request, paginate={"per_page": 10}).configure(table)
-            context["changelog_table"] = table
+            .select_related("changed_object_type")
+            .order_by("-time")[:50]
+        )
+        table = ObjectChangeTable(list(queryset))
+        RequestConfig(self.request, paginate={"per_page": 10}).configure(table)
+        context["changelog_table"] = table
         return context
 
     def get_context_data(self, **kwargs):

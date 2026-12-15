@@ -1006,7 +1006,7 @@ def custody_template_preview(request, pk):
             serial_number="PREVIEW-SN-88291-XYZ",
         )
 
-    holder = AssetHolder.objects.first()
+    holder = AssetHolder.objects.for_scope(Scope.current()).first()
     if not holder:
         holder = AssetHolder(first_name="Jane", last_name="Doe", email="jane.doe@organization.com", upn="jane.doe")
 

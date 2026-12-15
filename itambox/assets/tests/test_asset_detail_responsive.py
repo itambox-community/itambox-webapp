@@ -8,15 +8,17 @@ contract renders the affected include directly.
 """
 
 from html.parser import HTMLParser
+from pathlib import Path
 from types import SimpleNamespace
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from assets.models import Asset, AssetRole, AssetType, Manufacturer, StatusLabel
+from assets.models import Asset, AssetMaintenance, AssetRole, AssetType, Manufacturer, StatusLabel
 from assets.services import checkout_asset
 from core.tests.mixins import TenantTestMixin
 from organization.models import AssetHolder, Role, Tenant, TenantGroup
@@ -169,6 +171,21 @@ class AssetDetailBannerRemovalTests(TenantTestMixin, TestCase):
         # and must stay; only the removed banner's bare "0 Items Logged" stat is checked.
         self.assertNotIn("Items Logged", body)
         self.assertNotIn("Item Logged", body)
+
+    def test_tab_counts_for_components_and_maintenances_come_from_context(self):
+        self.asset.asset_role.allows_components = True
+        self.asset.asset_role.save()
+        AssetMaintenance.objects.create(asset=self.asset, start_date=timezone.localdate())
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["tab_counts"]["components"], 0)
+        self.assertEqual(response.context["tab_counts"]["maintenances"], 1)
+        template_source = Path(settings.BASE_DIR, "templates", "assets", "assets", "asset_detail.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("component_allocations.count", template_source)
+        self.assertNotIn("maintenances.count", template_source)
+        self.assertNotIn("block page_pretitle", template_source)
 
     def test_metrics_include_is_no_longer_used_by_the_detail_template(self):
         response = self.client.get(self.url)

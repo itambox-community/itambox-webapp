@@ -161,22 +161,33 @@ class StandaloneFilterSetScopeTests(_FilterSurfaceFixture):
     def test_group_scope_leaves_the_base_manager_pickers_unscoped(self):
         """``UserGroupFilterSet`` picks roles and tenants through ``_base_manager``.
 
-        Those two pickers are deliberate: the operator answers "which group grants
-        access to this tenant", so the tenant list must stay complete. Adopting the
-        mixin must not narrow them (WP2 C4).
+        Adopting ``TenantScopedFilterSetMixin`` must not wrap those two pickers
+        in ``TenantScopedModelChoiceField`` (WP2 C4): superusers keep the full
+        cross-tenant list, while non-superusers are narrowed to their accessible
+        tenants so unreachable tenants and roles never leak into the dropdowns.
         """
         from users.filters import UserGroupFilterSet
 
-        _current_user.set(self.member)
+        _current_user.set(self.superuser)
         set_current_tenant(None)
         set_current_tenant_group(self.group)
-        form = UserGroupFilterSet().form
-        self.assertFalse(is_tenant_scoped_field(form.fields["grants_tenant"]))
-        self.assertFalse(is_tenant_scoped_field(form.fields["roles"]))
-        tenant_pks = set(form.fields["grants_tenant"].queryset.values_list("pk", flat=True))
-        self.assertIn(self.other.pk, tenant_pks)
-        role_pks = set(form.fields["roles"].queryset.values_list("pk", flat=True))
-        self.assertIn(self.role_a1.pk, role_pks)
+        super_form = UserGroupFilterSet().form
+        self.assertFalse(is_tenant_scoped_field(super_form.fields["grants_tenant"]))
+        self.assertFalse(is_tenant_scoped_field(super_form.fields["roles"]))
+        super_tenant_pks = set(super_form.fields["grants_tenant"].queryset.values_list("pk", flat=True))
+        self.assertIn(self.other.pk, super_tenant_pks)
+        super_role_pks = set(super_form.fields["roles"].queryset.values_list("pk", flat=True))
+        self.assertIn(self.role_a1.pk, super_role_pks)
+
+        _current_user.set(self.member)
+        member_form = UserGroupFilterSet().form
+        self.assertFalse(is_tenant_scoped_field(member_form.fields["grants_tenant"]))
+        self.assertFalse(is_tenant_scoped_field(member_form.fields["roles"]))
+        member_tenant_pks = set(member_form.fields["grants_tenant"].queryset.values_list("pk", flat=True))
+        self.assertEqual(member_tenant_pks, {self.a1.pk, self.a2.pk})
+        self.assertNotIn(self.other.pk, member_tenant_pks)
+        member_role_pks = set(member_form.fields["roles"].queryset.values_list("pk", flat=True))
+        self.assertIn(self.role_a1.pk, member_role_pks)
 
     def test_choice_free_filter_set_adoption_is_inert(self):
         """A FilterSet with no model-choice filter keeps its behaviour under any scope."""

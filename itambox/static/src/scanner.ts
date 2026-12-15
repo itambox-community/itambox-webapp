@@ -4,6 +4,8 @@ import { ThrottledScanDispatcher } from './scan-gate';
  * Symbologies the camera path has to decode: the QR asset labels plus the 1D
  * codes printed on vendor packaging.
  */
+
+import { onSettle } from './htmx-scope';
 export const SCANNER_FORMATS = [
   'qr_code',
   'ean_8',
@@ -439,4 +441,4 @@ function initScanners(): void {
 }
 
 document.addEventListener('DOMContentLoaded', initScanners);
-document.body.addEventListener('htmx:afterSettle', initScanners);
+onSettle(() => initScanners(), '#audit-open-scanner-btn, #global-open-scanner-btn');

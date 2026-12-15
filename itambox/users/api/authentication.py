@@ -7,6 +7,7 @@ from rest_framework import exceptions
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.request import Request
 
+from core.context import set_current_user
 from core.managers import (
     set_current_all_accessible,
     set_current_membership,
@@ -98,6 +99,11 @@ class TokenAuthentication(BaseAuthentication):
 
     @staticmethod
     def _bind_token_context(token: Token, request: Request | None) -> tuple[User, Token]:
+        # CurrentUserMiddleware ran before DRF token auth saw an anonymous
+        # request, so bind the authenticated user alongside the tenant context.
+        # Without this, Scope.current().user stays None and TenantGroup scoping
+        # treats the caller as unrestricted.
+        set_current_user(token.user)
         set_current_tenant(token.tenant)
         # A token is bound to exactly one tenant (never a group or the
         # all-accessible scope) — clear both explicitly rather than relying on

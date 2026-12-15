@@ -390,4 +390,4 @@ function initScanBasket(): void {
 }
 
 document.addEventListener('DOMContentLoaded', initScanBasket);
-document.body.addEventListener('htmx:afterSettle', initScanBasket);
+document.addEventListener('htmx:afterSettle', initScanBasket);

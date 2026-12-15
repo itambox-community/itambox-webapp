@@ -131,18 +131,13 @@ class GroupScopeResolutionPerfTests(TestCase):
 
         self._activate_group_scope()
 
-        def get_descendant_group_ids(group_id):
-            return [group_id]
-
         first = TenantScopingQuerySet._group_scope_tenant_ids(
             self.region,
-            get_descendant_group_ids,
             Tenant,
         )
         with self.assertNumQueries(0):
             second = TenantScopingQuerySet._group_scope_tenant_ids(
                 self.region,
-                get_descendant_group_ids,
                 Tenant,
             )
         self.assertEqual(first, second)

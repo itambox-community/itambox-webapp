@@ -43,7 +43,7 @@ class GraphQLSecurityTestCase(TestCase):
         self.assignment = grant(self.staff, self.tenant, self.role)
         self.membership = self.assignment.membership
 
-        self.token = Token.objects.create(user=self.staff)
+        self.token = Token.objects.create(user=self.staff, tenant=self.tenant)
 
         self.manufacturer = Manufacturer.objects.create(name="SecGQL Mfr", slug="secgql-mfr")
         self.status = StatusLabel.objects.create(

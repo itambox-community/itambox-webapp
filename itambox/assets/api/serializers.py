@@ -925,20 +925,21 @@ class AssetCheckOutAPISerializer(serializers.Serializer[object]):
         if len(filled) > 1:
             raise serializers.ValidationError(_("You can only check out an asset to ONE target."))
 
-        # Resolve entity references
+        # Resolve entity references within the active tenant scope
+        scope = Scope.current()
         if holder_id:
             try:
-                data["holder"] = AssetHolder.objects.get(pk=holder_id)
+                data["holder"] = AssetHolder.objects.for_scope(scope).get(pk=holder_id)
             except AssetHolder.DoesNotExist:
                 raise serializers.ValidationError({"holder_id": _("Specified holder does not exist.")}) from None
         elif location_id:
             try:
-                data["location"] = Location.objects.get(pk=location_id)
+                data["location"] = Location.objects.for_scope(scope).get(pk=location_id)
             except Location.DoesNotExist:
                 raise serializers.ValidationError({"location_id": _("Specified location does not exist.")}) from None
         elif asset_target_id:
             try:
-                data["asset_target"] = Asset.objects.for_scope(Scope.current()).get(pk=asset_target_id)
+                data["asset_target"] = Asset.objects.for_scope(scope).get(pk=asset_target_id)
             except Asset.DoesNotExist:
                 raise serializers.ValidationError(
                     {"asset_target_id": _("Specified target asset does not exist.")}
@@ -951,6 +952,10 @@ class AssetCheckInAPISerializer(serializers.Serializer):
     status_id = serializers.PrimaryKeyRelatedField(
         queryset=StatusLabel.objects.exclude(type="deployed"), required=False, allow_null=True
     )
-    location_id = serializers.PrimaryKeyRelatedField(queryset=Location.objects, required=False, allow_null=True)
+    location_id = serializers.PrimaryKeyRelatedField(queryset=Location.objects.none(), required=False, allow_null=True)
     checkin_date = serializers.DateField(required=False, allow_null=True)
     notes = serializers.CharField(required=False, default="", allow_blank=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["location_id"].queryset = Location.objects.for_scope(Scope.current())

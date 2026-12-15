@@ -1,4 +1,5 @@
 {% load static %}
+{% load utility_tags %}
 <!--
 GraphiQL - the in-browser GraphQL IDE served for browsers that request
 text/html from the token-authenticated /graphql/ endpoint. Request the endpoint
@@ -7,7 +8,7 @@ with "Accept: application/json" to receive plain JSON.
 <!DOCTYPE html>
 <html>
   <head>
-    <link href="{% static 'dist/vendor/graphiql/graphiql.css' %}"
+    <link href="{% static 'dist/vendor/graphiql/graphiql.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/graphiql/graphiql.css' %}"
           rel="stylesheet" />
     <style nonce="{{ request.csp_nonce }}">
       html,
@@ -23,7 +24,7 @@ with "Accept: application/json" to receive plain JSON.
   <body>
     <div id="editor"></div>
     {% csrf_token %}
-    <script src="{% static 'dist/vendor/graphiql/graphiql-ui.js' %}"
+    <script src="{% static 'dist/vendor/graphiql/graphiql-ui.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/graphiql/graphiql-ui.js' %}"
             nonce="{{ request.csp_nonce }}"></script>
   </body>
 </html>

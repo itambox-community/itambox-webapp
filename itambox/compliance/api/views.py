@@ -15,9 +15,9 @@ from compliance.filters import (
     CustodyReceiptFilterSet,
 )
 from compliance.models import AssetAudit, AuditSession, CustodyReceipt, CustodyTemplate, SignatureProviderConfig
-from core.managers import get_current_tenant
+from core.managers import Scope
 from itambox.api.viewsets import ITAMBoxModelViewSet, ITAMBoxReadOnlyModelViewSet
-from itambox.middleware import get_current_user
+from organization.models import Tenant
 
 from .serializers import (
     AssetAuditSerializer,
@@ -37,25 +37,23 @@ def _scope_by_asset_tenant(queryset):
     default manager is not tenant-scoped — without this filter the list/detail
     endpoints return every tenant's rows.
 
-    When a tenant is active, filter to that tenant's assets.  When no tenant is
-    active, mirror the behaviour of TenantScopingQuerySet.filter_by_tenant():
-    superusers keep an unscoped view (useful for admin / test contexts); all
-    other authenticated principals get an empty queryset (fail-closed).
+    The authorized tenant set comes from ``Scope.current()`` so a single
+    tenant, a tenant group and all-accessible scopes resolve identically to
+    every other scoped surface; system scope (superuser) stays unrestricted and
+    an unresolved scope fails closed.
     """
-    tenant = get_current_tenant()
-    if tenant is not None:
-        return queryset.filter(asset__tenant=tenant)
-    user = get_current_user()
-    if user is not None and not getattr(user, "is_superuser", False):
-        return queryset.none()
-    return queryset
+    scope = Scope.current()
+    if scope.kind == Scope.SYSTEM:
+        return queryset
+    tenant_ids = Tenant.objects.for_scope(scope).values_list("pk", flat=True)
+    return queryset.filter(asset__tenant_id__in=tenant_ids)
 
 
 class CustodyTemplateViewSet(ITAMBoxModelViewSet):
-    # CustodyTemplate has a direct (nullable) tenant FK + TenantScopingSoftDeleteManager
-    # with allow_global_tenant, so BaseViewSet.get_queryset() auto-applies
-    # filter_by_tenant() — returning the active tenant's own templates plus the
-    # shared global (tenant=None) templates. No custom get_queryset needed.
+    # CustodyTemplate has a direct (nullable) tenant FK + ExplicitScopeSoftDeleteManager
+    # with allow_global_tenant, so BaseViewSet.get_queryset() applies
+    # for_scope(Scope.current()) — returning the active tenant's own templates plus
+    # the shared global (tenant=None) templates. No custom get_queryset needed.
     queryset = (
         CustodyTemplate.objects.select_related("tenant", "tenant_group", "category").prefetch_related("tags").all()
     )

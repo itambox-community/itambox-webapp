@@ -3,6 +3,7 @@
 {% translate "The requested custody link is unavailable." as requested_custody_link_unavailable %}
 {# templates/assets/custody/sign_error.html #}
 {% load static %}
+{% load utility_tags %}
 <!DOCTYPE html>
 <html lang="en">
   <head>
@@ -10,7 +11,7 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{{ error_title|default:custody_link_unavailable }} - {% translate "ITAMbox" %}</title>
-    <link href="{% static 'dist/vendor/tabler/css/tabler.min.css' %}"
+    <link href="{% static 'dist/vendor/tabler/css/tabler.min.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/tabler/css/tabler.min.css' %}"
           rel="stylesheet" />
     <style nonce="{{ request.csp_nonce }}">
         body {

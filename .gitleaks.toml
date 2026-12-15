@@ -1,0 +1,37 @@
+title = "ITAMbox gitleaks policy"
+
+# Keep every default rule; the allowlists below only subtract exact, reviewed
+# content shapes. There is deliberately no `paths` entry: a file never earns an
+# exemption, only a specific line shape does, so a real secret placed in the same
+# file is still reported. scripts/tests/test_gitleaks_allowlist.py pins both
+# directions and the structure of this file.
+[extend]
+useDefault = true
+
+# Each regex is matched against the whole finding text (regexTarget = "match")
+# and anchored at both ends, so appending or prefixing anything to the allowed
+# shape makes it a finding again.
+
+[[allowlists]]
+description = "Seeded power-supply efficiency vocabulary keys: the five 80 PLUS tier identifiers as `key` values (JSON fixtures and Python vocabulary tables)"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = [
+    '''^key["']?\s*:\s*["']80plus_(?:bronze|silver|gold|platinum|titanium)["']$''',
+]
+
+[[allowlists]]
+description = "Specification provenance regression fixture: the literal library definition identifier t07-protected-definition"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = [
+    '''^library_definition_key\s*=\s*["']t07-protected-definition["']$''',
+]
+
+[[allowlists]]
+description = "Documented sample license key placeholder used by the license model tests"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = [
+    '''^raw_key\s*=\s*["']ABCDE-12345-FGHIJ-67890["']$''',
+]

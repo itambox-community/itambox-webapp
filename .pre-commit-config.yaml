@@ -16,7 +16,7 @@ repos:
   # from pyproject.toml. The Flake8 identity baseline retains only rules not yet
   # migrated.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.20
+    rev: v0.17.5
     hooks:
       - id: ruff-check
         name: ruff (configured rules)
@@ -41,7 +41,7 @@ repos:
           - pycodestyle==2.14.0
           - pyflakes==3.4.0
         pass_filenames: false
-        always_run: true
+        files: ^((itambox|scripts)/.*\.py|setup\.cfg|scripts/flake8_baseline\.json)$
 
   # Deterministic AST gate for function-body imports (see
   # the private design-docs python-import-policy.md). Stdlib-only, so it needs
@@ -55,14 +55,14 @@ repos:
         language: python
         language_version: python3.12
         pass_filenames: false
-        always_run: true
+        files: ^((itambox|scripts)/.*\.py|scripts/local_import_baseline\.json)$
       - id: escape-hatch-policy
         name: escape hatches (blocking policy gate)
         entry: python scripts/check_escape_hatches.py
         language: python
         language_version: python3.12
         pass_filenames: false
-        always_run: true
+        files: ^((itambox|scripts)/.*\.py|scripts/escape_hatch_baseline\.json)$
       # Whole-graph analysis, so it cannot take filenames: a per-file
       # invocation would build a different graph on every commit and report
       # different findings each time.
@@ -72,14 +72,14 @@ repos:
         language: python
         language_version: python3.12
         pass_filenames: false
-        always_run: true
+        files: ^((itambox|scripts/architecture_policy|scripts/check_architecture).*\.py|scripts/architecture_(baseline|issue_states)\.json)$
       - id: exception-policy
         name: exception handlers (blocking policy gate)
         entry: python scripts/check_exception_policy.py
         language: python
         language_version: python3.12
         pass_filenames: false
-        always_run: true
+        files: ^((itambox|scripts)/.*\.py|scripts/exception_baseline\.json)$
       # The one hook that needs the full dev environment: the django-stubs mypy
       # plugin imports the settings module. It is slower than the AST-only
       # hooks above, and that cost is deliberate rather than hidden -- a typed
@@ -89,13 +89,13 @@ repos:
         entry: uv run --locked --group dev python scripts/check_typing_policy.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: ^((itambox|scripts/check_typing_policy).*\.py|scripts/typing_checked_modules\.json|pyproject\.toml)$
       - id: inline-style-policy
         name: CSP inline styles (blocking policy gate)
         entry: uv run --locked --group dev python scripts/check_inline_styles.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: ^(itambox/.*\.html|scripts/check_inline_styles\.py)$
       # Full-repository template gate. It is deliberately check-only: the
       # separate make format-templates target owns intentional rewrites.
       - id: djlint
@@ -103,7 +103,7 @@ repos:
         entry: uv run --locked --group dev python scripts/lint_templates.py --check --lint --statistics
         language: system
         pass_filenames: false
-        always_run: true
+        files: ^(itambox/.*\.html|scripts/lint_templates\.py|pyproject\.toml)$
       # Full authored CSS/SCSS gate. Stylelint fixes are deliberately separate
       # from the mandatory hook so commits cannot rewrite files implicitly.
       - id: stylelint
@@ -111,4 +111,17 @@ repos:
         entry: bash -c 'cd itambox && npm run lint:styles'
         language: system
         pass_filenames: false
-        always_run: true
+        files: ^(itambox/static/src/.*\.(css|scss)|itambox/\.stylelintrc\.json|itambox/package\.json)$
+      # Full authored TypeScript/JavaScript gates matching CI.
+      - id: eslint
+        name: ESLint (blocking frontend lint gate)
+        entry: bash -c 'cd itambox && npm run lint:js'
+        language: system
+        pass_filenames: false
+        files: ^(itambox/static/src/.*\.(ts|tsx|js|mjs)|itambox/(eslint\.config\.js|package\.json))$
+      - id: tsc
+        name: TypeScript (blocking typecheck gate)
+        entry: bash -c 'cd itambox && npm run typecheck'
+        language: system
+        pass_filenames: false
+        files: ^(itambox/static/src/.*\.(ts|tsx)|itambox/(tsconfig\.json|package\.json))$

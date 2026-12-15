@@ -25,19 +25,19 @@ package is called out explicitly.
 
 ## tom-select
 
-- Version: 2.6.2
+- Version: 2.7.0
 - License: Apache-2.0
-- Copyright: Copyright 2013–2015 Brian Reavis
+- Copyright: Copyright © 2013–2023 Contributors (as stated in the package's
+  `README.md`; the 2.7.0 `LICENSE` file is the unmodified Apache License 2.0
+  text and ships no filled-in appendix, unlike earlier releases)
 - License text: [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)
-- Note: the package's `LICENSE` is the Apache License 2.0 with its appendix
-  filled in with the copyright line recorded above. The license terms are
-  identical to `LICENSES/Apache-2.0.txt`.
+- Note: the license terms are identical to `LICENSES/Apache-2.0.txt`.
 
 ## gridstack
 
-- Version: 14.1.0
+- Version: 14.1.1
 - License: MIT
-- Copyright: Copyright (c) 2019-2025 Alain Dumesny. v0.4.0 and older (c)
+- Copyright: Copyright (c) 2019-2026 Alain Dumesny. v0.4.0 and older (c)
   2014-2018 Pavel Reznikov, Dylan Weiss
 - License text: [`LICENSES/MIT-gridstack.txt`](LICENSES/MIT-gridstack.txt)
 

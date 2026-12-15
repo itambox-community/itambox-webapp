@@ -56,7 +56,7 @@ class SeedLifecycleMixin:
             self._engine = ChangeLogEngine(stdout=self.stdout, style=self.style)
 
     # ------------------------------------------------------------------ main entry
-    def _seed_lifecycle(self):  # noqa: C901  (complex-but-linear, keep together)
+    def _seed_lifecycle(self):  # (complex-but-linear, keep together)
         """Create Warranty, AssetReservation, and AssetDisposal records with
         back-dated changelog entries so history looks naturally grown over ~2 years.
         """

@@ -382,7 +382,7 @@ def _scope_failure(tenant_id: int, run_id: int, generation: int, code: str) -> T
     return TaskResult(TaskStatus.TERMINAL, code, message="The expiry task scope was not resolvable.")
 
 
-def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) -> TaskResult:  # noqa: C901
+def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) -> TaskResult:
     """Claim and sweep one owner tenant for one exact run generation."""
 
     run_model = _model("TenantResourceGrantExpiryRun")

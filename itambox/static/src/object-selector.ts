@@ -15,6 +15,8 @@
  *   data-tom-select-value-field="id"
  *   data-tom-select-label-field="name"
  */
+
+import { onSettle, queryWithin } from './htmx-scope';
 (function () {
   interface TomSelectLoadResponse {
     results?: unknown[];
@@ -116,23 +118,23 @@
     return ts;
   }
 
-  function initAll(): void {
-    document.querySelectorAll<HTMLSelectElement>('select[data-tom-select]').forEach(function (sel: HTMLSelectElement) {
+  function initAll(root: ParentNode = document): void {
+    queryWithin<HTMLSelectElement>(root, 'select[data-tom-select]').forEach(function (sel: HTMLSelectElement) {
       if ((sel as unknown as Record<string, unknown>).tomselect) return;
       initTomSelect(sel);
     });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initAll);
+    document.addEventListener('DOMContentLoaded', () => initAll(document));
   } else {
-    initAll();
+    initAll(document);
   }
 
   // Re-init after HTMX content swaps
-  document.body.addEventListener('htmx:afterSettle', function () {
-    initAll();
-  });
+  onSettle(function (root) {
+    initAll(root);
+  }, 'select[data-tom-select]');
 
   // Clean up Tom Select instances before HTMX removes their <select> from the DOM.
   // htmx fires `htmx:beforeCleanupElement` on EACH element it cleans up (recursing into
@@ -142,7 +144,7 @@
   // NOTE: htmx has no `htmx:beforeCleanUp` event and the detail carries `elt`, not `target`
   // — the previous handler was bound to a non-existent event AND read the wrong property,
   // so it never ran.
-  document.body.addEventListener('htmx:beforeCleanupElement', function (evt: Event) {
+  document.addEventListener('htmx:beforeCleanupElement', function (evt: Event) {
     const el = (evt as CustomEvent).detail.elt as HTMLElement | undefined;
     if (!el || typeof el.matches !== 'function' || !el.matches('select[data-tom-select]')) return;
     const ts = (el as any).tomselect;

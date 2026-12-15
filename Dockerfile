@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
 # ---- Stage 1: build the frontend (SCSS + vendor copy + JS bundle) ----
 # Keep the readable tag beside the authoritative multi-arch index digest; Dependabot maintains these pins.
@@ -7,7 +7,10 @@ FROM node:26-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d18
 WORKDIR /app
 COPY itambox/package.json itambox/package-lock.json ./
 RUN npm ci
-COPY itambox/ ./
+# Only the frontend build inputs: Python and template edits must not bust this
+# stage's layer cache.
+COPY itambox/bundle.mjs itambox/copy-vendor.mjs itambox/postcss.config.js itambox/tsconfig.json ./
+COPY itambox/static/src/ ./static/src/
 RUN npm run build:all
 
 
@@ -66,14 +69,25 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# Create the unprivileged user before any application file lands, so every COPY
+# below can set ownership directly instead of a recursive chown layer that
+# duplicates /app in the overlay filesystem.
+RUN useradd --system --uid 1001 --create-home appuser \
+    && chown appuser:appuser /app
+
 # Runtime tools and libraries for PostgreSQL, LDAP, SAML/xmlsec, and libmagic.
 # openssl, libssl3, tzdata, libpcre2-8-0 and apt are named explicitly so this
 # install upgrades them to the current bookworm-security builds; the slim base
 # image ships the builds from its own build time, and a plain install would
-# leave them in place.
+# leave them in place. The same applies to the base OS runtime libraries below
+# (util-linux, glibc, PAM, zstd, zlib): naming them upgrades the copies the base
+# image was built with instead of inheriting stale security fixes.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         apt ca-certificates openssl libssl3 postgresql-client libldap-2.5-0 libsasl2-2 xmlsec1 tzdata libmagic1 libpcre2-8-0 \
+        util-linux bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 \
+        libc6 libc-bin libpam0g libpam-modules libpam-modules-bin libpam-runtime \
+        libzstd1 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 # collectstatic, gunicorn, qcluster, and the health check all run from the locked
@@ -86,16 +100,32 @@ RUN set -eu; \
     fi; \
     rm -rf /usr/local/lib/python3.12/ensurepip
 
-COPY --from=python-deps /app/.venv /app/.venv
-COPY itambox/ .
+COPY --from=python-deps --chown=appuser:appuser /app/.venv /app/.venv
+# Frontend sources, JS build config, documentation sources and test suites are
+# build-time inputs only (the frontend and docs stages consume them); they never
+# ship in the runtime image. Built assets arrive from the stages below.
+COPY --chown=appuser:appuser \
+    --exclude=tests \
+    --exclude=conftest.py \
+    --exclude=docs \
+    --exclude=mkdocs.yml \
+    --exclude=static/src \
+    --exclude=package.json \
+    --exclude=package-lock.json \
+    --exclude=bundle.mjs \
+    --exclude=copy-vendor.mjs \
+    --exclude=postcss.config.js \
+    --exclude=tsconfig.json \
+    --exclude=eslint.config.js \
+    itambox/ .
 # License and attribution notices ship with the distributed application so the
 # bundled third-party components (Apache ECharts, zrender, d3-derived parts,
 # and the vendored frontend set copied into static/dist/vendor/) stay
 # attributed in every runtime image.
-COPY NOTICE LICENSE THIRD-PARTY-NOTICES.md ./
-COPY LICENSES/ ./LICENSES/
-COPY --from=frontend /app/static/dist ./static/dist
-COPY --from=docs /app/itambox/static/docs ./static/docs
+COPY --chown=appuser:appuser NOTICE LICENSE THIRD-PARTY-NOTICES.md ./
+COPY --chown=appuser:appuser LICENSES/ ./LICENSES/
+COPY --from=frontend --chown=appuser:appuser /app/static/dist ./static/dist
+COPY --from=docs --chown=appuser:appuser /app/itambox/static/docs ./static/docs
 
 # Verify the complete runtime filesystem, including the copied venv, cannot
 # import or invoke pip before any application command runs.
@@ -127,6 +157,10 @@ RUN set -eu; \
         fi; \
     done
 
+# Everything below runs unprivileged: files it writes (staticfiles, bytecode)
+# are already owned by appuser, so no ownership fix-up layer is needed.
+USER appuser
+
 # Collect static assets at build time. No database access is required, but prod
 # settings reject missing secrets, so generate throwaway build-only values per
 # build: a source-known literal would be readable via `docker history` AND would
@@ -142,13 +176,15 @@ RUN ITAMBOX_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe
 # already compiled by uv (UV_COMPILE_BYTECODE) and is skipped here.
 RUN python -m compileall -q -x '/(\.venv|node_modules|static)/' /app
 
-# Drop privileges.
-RUN useradd --system --uid 1001 --create-home appuser \
-    && chown -R appuser:appuser /app
-USER appuser
-
 EXPOSE 8000
+
+# Same probe as the compose `app` service, so a plain `docker run` is monitored too.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=5 \
+    CMD ["python", "-c", "import urllib.request as u,sys; req=u.Request('http://127.0.0.1:8000/health/', headers={'Host':'127.0.0.1','X-Forwarded-Proto':'https'}); sys.exit(0 if u.urlopen(req, timeout=5).status==200 else 1)"]
 
 # Web server. The background worker (django-q2) runs from the same image with
 # `python manage.py qcluster` — see docker-compose.yml.
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+# WEB_CONCURRENCY, GUNICORN_MAX_REQUESTS and GUNICORN_MAX_REQUESTS_JITTER tune it
+# at runtime; `exec` keeps gunicorn as PID 1 so SIGTERM reaches it directly. Workers
+# are recycled after ~1000 requests (+ up to 100 jitter) to bound memory growth.
+CMD ["sh", "-c", "exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers \"${WEB_CONCURRENCY:-3}\" --timeout 120 --max-requests \"${GUNICORN_MAX_REQUESTS:-1000}\" --max-requests-jitter \"${GUNICORN_MAX_REQUESTS_JITTER:-100}\""]

@@ -241,7 +241,7 @@ class License(CustomFieldDataMixin, BookmarkableMixin, DeletableVaultModel):
 
 class LicenseSeatAssignment(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
     # No direct `tenant` field: a seat derives its tenant from its license.
-    # `tenant_lookup` lets TenantScopingSoftDeleteManager scope queries through
+    # `tenant_lookup` lets ExplicitScopeSoftDeleteManager scope queries through
     # the FK, and the `tenant` property lets DRF StrictTenantPermission enforce
     # the object-level boundary on detail/mutation endpoints.
     tenant_lookup = "license__tenant"
@@ -348,6 +348,16 @@ class LicenseSeatAssignment(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
         if not self.asset and not self.assigned_holder:
             raise ValidationError(
                 _("A license seat must be assigned to either an Asset or an Asset Holder."), code="missing_assignment"
+            )
+        target = self.asset or self.assigned_holder
+        if (
+            target is not None
+            and self.license_id
+            and self.license.tenant_id is not None
+            and target.tenant_id != self.license.tenant_id
+        ):
+            raise ValidationError(
+                _("The seat target must belong to the same tenant as the license."), code="target_tenant_mismatch"
             )
         if self.installed_software_id is not None:
             if self.assigned_holder_id is not None:

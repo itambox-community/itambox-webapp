@@ -88,7 +88,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', updateSidebarActiveState);
-  document.body.addEventListener('htmx:afterSettle', function (evt: Event) {
+  document.addEventListener('htmx:afterSettle', function (evt: Event) {
     // Only react to actual page navigations (boosted swaps target
     // #page-content-wrapper). Partial swaps — e.g. the 30s notification
     // poll — must NOT reset the sidebar: updateSidebarActiveState()

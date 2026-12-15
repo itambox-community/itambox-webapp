@@ -81,5 +81,5 @@ function focusAfterHtmxSettle(event: Event): void {
   if (heading) focusElement(heading);
 }
 
-document.body?.addEventListener('htmx:beforeRequest', rememberFocusedControl);
-document.body?.addEventListener('htmx:afterSettle', focusAfterHtmxSettle);
+document.addEventListener('htmx:beforeRequest', rememberFocusedControl);
+document.addEventListener('htmx:afterSettle', focusAfterHtmxSettle);

@@ -202,39 +202,32 @@ class KernelSlugTests(SimpleTestCase):
 
 class _GroupManager:
     def __init__(self, children_by_parent, *, deleted_ids=()):
-        self._children = children_by_parent
+        parent_by_id = {}
+        for parent, children in children_by_parent.items():
+            parent_by_id.setdefault(parent, None)
+            for child in children:
+                parent_by_id[child] = parent
+        self._parent_by_id = parent_by_id
         self._deleted_ids = set(deleted_ids)
         self.filter_calls = []
         self.query_count = 0
-        self._pending = []
+        self._visible_ids = set(parent_by_id)
+
+    def all(self):
+        self._visible_ids = set(self._parent_by_id)
+        return self
 
     def filter(self, **kwargs):
-        self.query_count += 1
         self.filter_calls.append(kwargs)
-        if "pk" in kwargs:
-            all_ids = {group_id for group_id, children in self._children.items() if group_id != "__live__"}
-            all_ids.update(child for children in self._children.values() for child in children)
-            self._pending = [kwargs["pk"]] if kwargs["pk"] in all_ids else []
-            if kwargs.get("deleted_at__isnull") is True:
-                self._pending = [child for child in self._pending if child not in self._deleted_ids]
-            return self
-        parents = kwargs.get("parent_id__in", [])
-        children = {child for parent in parents for child in self._children.get(parent, ())}
         if kwargs.get("deleted_at__isnull") is True:
-            children -= self._deleted_ids
-        self._pending = sorted(children)
+            self._visible_ids -= self._deleted_ids
         return self
-
-    def exclude(self, **kwargs):
-        excluded = kwargs.get("pk__in", set())
-        self._pending = [child for child in self._pending if child not in excluded]
-        return self
-
-    def exists(self):
-        return bool(self._pending)
 
     def values_list(self, *args, **kwargs):
-        return list(self._pending)
+        self.query_count += 1
+        return [
+            (group_id, parent_id) for group_id, parent_id in self._parent_by_id.items() if group_id in self._visible_ids
+        ]
 
 
 class _GroupModel:
@@ -282,6 +275,7 @@ class TenantScopeContractTests(SimpleTestCase):
             deleted_ids={2, 4},
         )
         _GroupModel._base_manager = manager
+        tenant_scope_module._descendant_group_ids_cache.set(None)
         with mock.patch.object(tenant_scope_module, "tenant_group_model", return_value=_GroupModel):
             ids = tenant_scope_module.get_descendant_tenant_group_ids(1, live_only=True)
         self.assertEqual(ids, {1, 3})
@@ -289,9 +283,10 @@ class TenantScopeContractTests(SimpleTestCase):
 
         deleted_root_manager = _GroupManager({5: (6,), 6: ()}, deleted_ids={5})
         _GroupModel._base_manager = deleted_root_manager
+        tenant_scope_module._descendant_group_ids_cache.set(None)
         with mock.patch.object(tenant_scope_module, "tenant_group_model", return_value=_GroupModel):
             self.assertEqual(tenant_scope_module.get_descendant_tenant_group_ids(5, live_only=True), set())
-        self.assertEqual(deleted_root_manager.filter_calls, [{"pk": 5, "deleted_at__isnull": True}])
+        self.assertEqual(deleted_root_manager.filter_calls, [{"deleted_at__isnull": True}])
 
     def test_descendant_walk_collects_subtree_and_is_request_local_cached(self):
         manager = _GroupManager({101: (102, 103), 102: (104,), 103: (), 104: ()})
@@ -311,14 +306,17 @@ class TenantScopeContractTests(SimpleTestCase):
 
     def test_ancestor_walk_returns_chain_and_fails_closed_on_cycle(self):
         _GroupModel._base_manager = _AncestorManager({1: None, 2: 1, 3: 2})
+        tenant_scope_module._descendant_group_ids_cache.set(None)
         with mock.patch.object(tenant_scope_module, "tenant_group_model", return_value=_GroupModel):
             self.assertEqual(tenant_scope_module.get_ancestor_tenant_group_ids(3), {1, 2, 3})
         live_manager = _AncestorManager({1: None, 2: 1, 3: 2}, deleted_ids={2})
         _GroupModel._base_manager = live_manager
+        tenant_scope_module._descendant_group_ids_cache.set(None)
         with mock.patch.object(tenant_scope_module, "tenant_group_model", return_value=_GroupModel):
             self.assertEqual(tenant_scope_module.get_ancestor_tenant_group_ids(3, live_only=True), set())
         self.assertEqual(live_manager.filter_calls, [{"deleted_at__isnull": True}])
         _GroupModel._base_manager = _AncestorManager({1: 2, 2: 1})
+        tenant_scope_module._descendant_group_ids_cache.set(None)
         with mock.patch.object(tenant_scope_module, "tenant_group_model", return_value=_GroupModel):
             self.assertEqual(tenant_scope_module.get_ancestor_tenant_group_ids(1), set())
 

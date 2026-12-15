@@ -248,7 +248,7 @@ class RESTCrossTenantTests(TestCase):
             ],
         )
         grant(self.user_a, self.tenant_a, role_a)
-        self.token_a = Token.objects.create(user=self.user_a)
+        self.token_a = Token.objects.create(user=self.user_a, tenant=self.tenant_a)
 
         # Shared metadata
         self.mfr = Manufacturer.objects.create(name="Cisco", slug="cisco")

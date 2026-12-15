@@ -6,6 +6,123 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+Minor release focused on tenant-isolation verification, hardened Compose and container defaults, domain and frontend cleanups, and tighter lint/typing gates. Supported upgrade origin: `1.0.6`. No database migrations.
+
+### Security
+
+- Fixed five cross-tenant data leaks caught by the new black-box tenant-isolation canary crawler:
+  - `TokenAuthentication` now binds the authenticated user (`set_current_user`) alongside the tenant context so REST API token requests isolate `TenantGroup` listings, detail lookups, and serializer PK validation.
+  - Static and callable `User` dropdown filters (`AssetReservationFilterSet.created_by`, `ObjectChangeFilterSet.user`, `UserGroupFilterSet.members`, `MembershipFilterSet.user`) now scope choices to users with a membership in the active tenant scope instead of listing accounts across all tenants.
+  - `TenantGroupFilterSet.parent` and `TenantFilterSet.group` now evaluate through `TenantGroup.objects.for_scope(Scope.current())`.
+  - `UserGroupFilterSet.grants_tenant` and `UserGroupFilterSet.roles` now narrow to the caller's accessible tenants for non-superuser group admins while keeping full visibility for global superusers.
+  - Inventory catalog and stock list views (`Accessory`, `Component`, `Consumable`) now scope `AssetHolder` filter/context lookups to the active tenant scope.
+- Added a black-box tenant-isolation canary crawler covering all registered UI list/detail views, REST collections/details, and GraphQL query fields, including a fault-injection self-test.
+- Extended the escape-hatch AST gate across tasks, GraphQL schemas, signals, filters, and auth backends, and added static coverage for unscoped `Model.objects` reads on explicit-scope models.
+
+### Operational changes
+
+- Hardened default Compose and container image settings (see [1.0.6 to 1.1.0 upgrade notes](itambox/docs/operations/upgrades.md#106-to-110)):
+  - `docker-compose.yml` now binds the app port to `127.0.0.1:8000:8000` by default (override with `ITAMBOX_BIND_ADDRESS` if exposing directly).
+  - Added a `HEALTHCHECK` to the container image (`/health/`) and a worker health check for `qcluster`.
+  - Bounded Valkey cache memory (`--maxmemory 256mb --maxmemory-policy allkeys-lru`, configurable via `VALKEY_MAXMEMORY`).
+  - Added Gunicorn worker count and request-recycling defaults (`WEB_CONCURRENCY`, `GUNICORN_MAX_REQUESTS`, `GUNICORN_MAX_REQUESTS_JITTER`).
+
+### Changed & fixed
+
+- Unified request-scoped contextvar lifecycle and `TenantGroup` tree caching, and removed N+1 queries across SCIM, organization, asset, and object detail changelog views.
+- Extracted dedicated service and runner layers for asset requests (`assets/services/requests.py`), bulk asset tasks (`assets/tasks/bulk_runner.py`), and subscriptions (`subscriptions/services.py`, with UI/REST `JournalEntry` parity and single-lock renewals), and unified inventory family views onto shared base views.
+- Passed `request` on API asset checkouts for parity with UI checkout flows.
+- Split `organization/models.py` and `extras/{models,forms,views}.py` into topic packages with preserved external imports and zero migrations.
+- Decoupled inventory tabs and modals from generic `object_list`, scoped `htmx:afterSettle` handlers to `evt.detail.target`, extracted `sign_portal` JS to TypeScript, removed `.csp-style-*` debt, and stamped vendor frontend assets for cache busting.
+- Migrated remaining Flake8 `B`/`E`/`F`/`W` rules to Ruff, narrowed Flake8 to `C901` with `disable-noqa = true` so `# noqa: C901` cannot bypass the complexity ratchet, and expanded whole-module mypy checking from 15 to 26 modules.
+- Rewrote `README.md` for clarity and removed unused legacy static screenshots under `assets/screenshots/`.
+
+## [1.0.6] - 2026-12-14
+
+Patch release hardening explicit tenant scoping, transactional integrity, audit state handling, frontend HTMX swaps, and container/CI hygiene. No database migrations.
+
+### Security
+
+- Explicit tenant scoping (`for_scope(Scope.current())`) is now consistently enforced across generic UI views, recycle-bin restore/purge, nested/GFK serializers, background job access, asset check-in/check-out/disposal services and bulk tasks, procurement line writes, subscription and license seat assignments, compliance receipts, inventory bulk checkouts, organization tenant views, and attachment/dashboard queries.
+- API tokens now require an explicit or active tenant and fail closed rather than falling back to an arbitrary tenant record.
+- Tenant OIDC configuration resolution uses strict per-tenant validation without inheriting global OIDC credentials.
+- `CSPMiddleware` validates session-bound nonces instead of reflecting client-supplied header values and drops the unused external font allowlist entry. `TenantMiddleware` rejects malformed `switch_tenant` query parameters before touching the session, and `CurrentUserMiddleware` releases contextvars across `BaseException`.
+- REST delete operations now preserve `changelog_message` on the audited row, `ChangeLoggingMixin` resets transient audit attributes after `save()`/`delete()`, and bulk edits run atomically with row locks and audited tag updates.
+
+### Fixed
+
+- Hardware asset `checkin_asset` locks the asset and active assignment row under `transaction.atomic()`, `dispose_asset` isolates the disposal insert in a nested savepoint so concurrent-disposal races report a clean validation error on PostgreSQL, `Asset.issuable()`/`has_active_assignment` ignore soft-deleted active assignments, kit license checkout routes through `checkout_license`, and multi-quantity asset request group creation rolls back atomically on child failures.
+- Inventory bulk checkouts isolate per-item failures with nested savepoints, and the low-stock dashboard widget evaluates distinct models without double-counting items across multiple stock locations.
+- Object detail HTMX refreshes swap `#page-content-wrapper` rather than replacing `document.body`.
+
+### Changed
+
+- The runtime container image drops build-only dev headers and installs runtime shared libraries explicitly; `.dockerignore` excludes local build artifacts and caches.
+- Frontend asset build caching and CI workflow checks are tightened for deterministic builds.
+
+## [1.0.5] - 2026-12-13
+
+Patch release with the gate-health work from the 1.0.4 review. No database migrations.
+
+### Security
+
+- The `generic-api-key` findings that accounted for 26 of the 30 entries in `security/suppressions.json` are replaced by a content allowlist in `.gitleaks.toml`. It matches the exact text shape of the seeded vocabulary keys, is anchored at both ends, carries no path exemption, and a regression test proves that a synthetic secret in the same file shape is still reported. The four remaining suppressions carry `review_on 2027-03-05`.
+- The note dashboard widget no longer renders Markdown through the `extra` extension bundle, which included `attr_list` and turned a trailing `{: … }` line into real attributes (`onmouseover`, `class`, `data-*`). The remaining `extra` members are listed explicitly, so the formatting surface is unchanged.
+
+### Changed
+
+- Suppression review cycles move from a fortnightly to a quarterly rhythm: `review_on` now sits seven days before `expires_on` instead of fourteen days after the previous renewal.
+- `scripts/suite_baseline.json` records the suite it actually has: 9,142 executed tests instead of 2,466. A renamed test directory or a `python_files` mismatch can no longer hide most of the suite behind a green tick.
+- CI runs of superseded pull-request pushes are cancelled through a workflow-level `concurrency` group. Merge-queue and push runs keep their own group and are never replaced.
+- `AGENTS.md` documents explicit tenant scoping — `ExplicitScope*` managers, unscoped `Model.objects`, `.for_scope(Scope.current())` on read paths — instead of the retired ambient-scoping model, and no longer carries a byte-order mark or mojibake. The cost-centre and plugin-migration pages drop the same stale claim.
+
+## [1.0.4] - 2026-12-12
+
+Patch release with the 1.0.4 security and dependency refresh. No database migrations.
+
+### Security
+
+- Django moves from 5.2.17 to 5.2.20, closing nine advisories published against the pinned release: a critical SQL injection in range and `in` lookups, a high-severity arbitrary file creation through `RasterField`, and seven medium-severity issues in the admin changelist, the geometry types, cache-key normalization and HTML truncation. Every one of them patches in 5.2.19 or 5.2.20, and the version stays inside the supported `>=5.2,<5.3` range.
+- The `minimatch` override moves from 11.0.8 to 11.0.10, closing CVE-2026-141514. The package is reachable only through the development toolchain.
+- The governed suppressions for `braces` 3.0.3 (CVE-2026-93687) and `picomatch` 4.0.7 (CVE-2026-112366) are renewed through 2027-01-09. Neither advisory records a fixed release and both packages are development-toolchain only; #627 continues to track the removal.
+
+### Changed
+
+- Dependency and toolchain refresh: uv 0.13.14, eslint 10.17.0, @playwright/test 1.66.0, @axe-core/playwright 4.14.1, gridstack 14.1.1 and tom-select 2.7.0. The uv pins in the Dockerfile, `[tool.uv]`, the CI workflows, the contributor documentation and the release image policy move together.
+- GitHub Actions pins: `astral-sh/setup-uv` 10.4.2, `actions/setup-node` 7.2.0 and `github/codeql-action/upload-sarif` 4.39.5.
+- The bundled compose stack pins the current `valkey/valkey:9-alpine` digest.
+- `THIRD-PARTY-NOTICES.md` records the shipped licence text of the refreshed vendored packages, including the copyright year in `gridstack` 14.1.1 and the unfilled Apache-2.0 appendix in `tom-select` 2.7.0.
+
+### Upgrade
+
+- `v1.0.3` is the declared supported upgrade origin for `v1.0.4`. No new database migrations are introduced; existing migration baselines and event-outbox state remain valid.
+- PostgreSQL 18 remains the supported database major. PostgreSQL 19 is deliberately not part of this patch release: the new major changes the data directory layout and needs its own upgrade runbook, so it is scheduled for a minor release.
+- xhtml2pdf remains at 0.2.17. Version 0.2.28 hangs the PDF renderer tests; this remains a known upstream limitation.
+
+## [1.0.3] - 2026-11-18
+
+Patch release with background-job lifecycle fixes, the final v1.0.2 restore/upgrade drill and the 1.0.3 dependency refresh. No database migrations.
+
+### Fixed
+
+- CSV imports now commit imported rows, import logs and the terminal Job status in one transaction. A logging or status-save failure rolls the data back instead of leaving imported rows behind a running Job, while partial successes, skipped rows and validation errors keep their existing semantics. The failure path reads the committed Job status from the database rather than trusting a Python object.
+- The CSV setup-failure handler now locks the Job row and re-checks its status before writing `failed`, so a concurrent worker that completed the import keeps its `completed` status and result. The first import log after `mark_running()` is inside the task's failure boundary; a failure there records the Job as failed instead of leaving it running for a later delivery to skip.
+- Async CSV confirmation now publishes through the ORM broker inside the preview-claim transaction. The preview claim, Job and queue row commit or roll back together, so a failed enqueue cannot consume the preview while leaving a pending orphan Job. Non-ORM brokers keep the on-commit handoff.
+- A label-PDF task whose `TaskContext` setup fails classifies the failure. A transient database or broker error leaves the pending Job claimable for redelivery; a durable permission or tenant refusal resolves only a still-pending Job as `failed` with `[terminal] labels.setup_failed`. Missing, running, completed and already-failed Jobs are left untouched. The terminal failure write runs in a fresh audit context with its own request id and restores the surrounding context.
+
+### Changed
+
+- Dependency and toolchain refresh: pypdf 7.0.1, Strawberry GraphQL 0.341.2, htmx 2.0.11, sass 1.108.2, ruff 0.17.5, stylelint 18, pytest-cov 7.1.0 and uv 0.13.8. The stylelint 18 configuration peer and the uv pins in CI, Docker and documentation move together; the pre-commit ruff hook now matches the CI version.
+- The dependency security gate is unblocked for the `picomatch` development-toolchain finding. The repository pins picomatch 4.0.7 and carries a time-boxed governed suppression through 2026-12-15; no suppressed scope, finding or owner changed.
+- The final v1.0.2 to v1.0.3 candidate restore/upgrade drill is recorded in the [upgrade qualification record](itambox/docs/operations/upgrade-qualification.md). The earlier v1.0.1 to v1.0.2 drill remains the migration-pair evidence.
+
+### Upgrade
+
+- `v1.0.2` is the declared supported upgrade origin for `v1.0.3`. No new database migrations are introduced; existing migration baselines and event-outbox state remain valid.
+- xhtml2pdf remains at 0.2.17. Version 0.2.28 is deliberately excluded because its PDF rendering path hangs the renderer tests; this is a known upstream limitation, not a migration or deployment requirement.
+
 ## [1.0.2] - 2026-11-15
 
 Patch release with two database migrations and seven fixes. Apply the migrations for this revision; the upgrade note below names both new migrations and the event rows that intentionally end up dead.
@@ -568,7 +685,12 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.0
+[1.0.6]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.6
+[1.0.5]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.5
+[1.0.4]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.4
+[1.0.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.3
 [1.0.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.2
 [1.0.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.1
 [1.0.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.0

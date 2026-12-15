@@ -389,9 +389,26 @@ class NoteWidget(DashboardWidget):
             # then let markdown add formatting on top of the escaped text.
             # (Tradeoff: the blockquote '>' prefix is escaped away — acceptable
             # in exchange for XSS safety without a sanitizer dependency.)
+            #
+            # The extension list is spelled out instead of using the "extra"
+            # bundle: "extra" pulls in attr_list, which turns `{: onmouseover=… }`
+            # into a real attribute on the preceding element. Escaping the text
+            # is not enough there, because attr_list reads the braces after
+            # unescaping. Keep the remaining "extra" members explicitly so the
+            # formatting surface does not change; a dashboard is per-user today,
+            # but shared dashboards would make that stored XSS.
             rendered = md.markdown(
                 escape(raw),
-                extensions=["extra", "sane_lists", "nl2br"],
+                extensions=[
+                    "abbr",
+                    "def_list",
+                    "fenced_code",
+                    "footnotes",
+                    "md_in_html",
+                    "tables",
+                    "sane_lists",
+                    "nl2br",
+                ],
             )
 
             # escape() does not touch markdown link syntax, so [x](javascript:…)/[y](data:…)
@@ -1180,10 +1197,16 @@ class LowStockWidget(DashboardWidget):
         stock_sub = stock_sub.values("accessory").annotate(sum_qty=Sum("qty")).values("sum_qty")
 
         # Scoped checked out subquery
-        assignment_sub = AccessoryAssignment.objects.for_scope(Scope.current()).filter(accessory=OuterRef("pk"))
+        # Stock-backed checkouts (from_location set) already decremented Stock.qty;
+        # only target-only assignments still need to be deducted from the stock total.
+        assignment_sub = AccessoryAssignment.objects.for_scope(Scope.current()).filter(
+            accessory=OuterRef("pk"), deleted_at__isnull=True, from_location__isnull=True
+        )
         if target_id:
             assignment_sub = assignment_sub.filter(
-                Q(assigned_location__tenant_id=target_id) | Q(assigned_holder__tenant_id=target_id)
+                Q(assigned_location__tenant_id=target_id)
+                | Q(assigned_holder__tenant_id=target_id)
+                | Q(assigned_asset__tenant_id=target_id)
             )
         assignment_sub = assignment_sub.values("accessory").annotate(sum_qty=Sum("qty")).values("sum_qty")
 
@@ -1209,10 +1232,15 @@ class LowStockWidget(DashboardWidget):
         stock_sub = stock_sub.values("consumable").annotate(sum_qty=Sum("qty")).values("sum_qty")
 
         # Scoped consumed subquery
-        consumption_sub = ConsumableAssignment.objects.for_scope(Scope.current()).filter(consumable=OuterRef("pk"))
+        # Only target-only consumptions are deducted; stock-backed ones already reduced Stock.qty.
+        consumption_sub = ConsumableAssignment.objects.for_scope(Scope.current()).filter(
+            consumable=OuterRef("pk"), deleted_at__isnull=True, from_location__isnull=True
+        )
         if target_id:
             consumption_sub = consumption_sub.filter(
-                Q(assigned_location__tenant_id=target_id) | Q(assigned_holder__tenant_id=target_id)
+                Q(assigned_location__tenant_id=target_id)
+                | Q(assigned_holder__tenant_id=target_id)
+                | Q(assigned_asset__tenant_id=target_id)
             )
         consumption_sub = consumption_sub.values("consumable").annotate(sum_qty=Sum("qty")).values("sum_qty")
 

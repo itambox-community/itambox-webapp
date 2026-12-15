@@ -281,7 +281,10 @@ class AssetDetailView(ObjectDetailView):
             "requests": requests_table.paginator.count,
             "audits": audits_table.paginator.count,
             "licenses": license_seats_table.paginator.count,
+            "maintenances": asset.maintenances.count(),
         }
+        if context["is_modular"]:
+            context["tab_counts"]["components"] = asset.component_allocations.count()
 
         context["eol_date"] = asset.eol_date
         context["eol_expired"] = asset.eol_date is not None and timezone.localdate() >= asset.eol_date

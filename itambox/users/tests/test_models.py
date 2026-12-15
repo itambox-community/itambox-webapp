@@ -4,6 +4,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
+from core.managers import set_current_tenant
+from organization.models import Tenant
 from users.models import Token, UserPreference
 
 User = get_user_model()
@@ -12,6 +14,9 @@ User = get_user_model()
 class TokenModelTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="testuser", password="testpass")
+        self.tenant = Tenant.objects.create(name="Token Tenant", slug="token-tenant")
+        set_current_tenant(self.tenant)
+        self.addCleanup(set_current_tenant, None)
 
     def test_token_creation_generates_key(self):
         token = Token.objects.create(user=self.user, description="Test Token")
@@ -130,6 +135,9 @@ class TokenModelTests(TestCase):
 class UserPreferenceModelTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="testuser", password="testpass")
+        self.tenant = Tenant.objects.create(name="Token Tenant", slug="token-tenant")
+        set_current_tenant(self.tenant)
+        self.addCleanup(set_current_tenant, None)
 
     def test_user_preference_creation(self):
         pref = UserPreference.objects.create(user=self.user)

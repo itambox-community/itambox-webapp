@@ -8,16 +8,13 @@ from django.core.management.base import CommandError
 
 from core import identity_provisioning, tenant_scope
 from core.context import (
-    get_current_all_accessible,
-    get_current_membership,
+    ContextTokens,
     get_current_request_id,
     get_current_tenant,
-    get_current_tenant_group,
     get_current_user,
-    set_current_all_accessible,
-    set_current_membership,
+    restore_context,
     set_current_tenant,
-    set_current_tenant_group,
+    snapshot_scope,
 )
 from core.errors import (
     IntegrationAuthenticationError,
@@ -27,7 +24,7 @@ from core.errors import (
     IntegrationUnavailableError,
 )
 
-try:  # noqa: C901
+try:
     import ldap
     from django_auth_ldap.backend import LDAPBackend
     from django_auth_ldap.config import LDAPSearch
@@ -165,25 +162,14 @@ logger = logging.getLogger("django_auth_ldap")
 
 @dataclass(frozen=True)
 class _LDAPContextSnapshot:
-    tenant: object | None
-    membership: object | None
-    tenant_group: object | None
-    all_accessible: bool
+    tokens: ContextTokens
 
     @classmethod
     def capture(cls):
-        return cls(
-            tenant=get_current_tenant(),
-            membership=get_current_membership(),
-            tenant_group=get_current_tenant_group(),
-            all_accessible=get_current_all_accessible(),
-        )
+        return cls(tokens=snapshot_scope())
 
     def restore(self):
-        set_current_tenant(self.tenant)
-        set_current_membership(self.membership)
-        set_current_tenant_group(self.tenant_group)
-        set_current_all_accessible(self.all_accessible)
+        restore_context(self.tokens)
 
 
 class TenantLDAPSettings:
@@ -196,7 +182,7 @@ class TenantLDAPSettings:
     def __init__(self, config):
         self._config = config
 
-    def __getattr__(self, name):  # noqa: C901
+    def __getattr__(self, name):
         # Resolve config lookup (check both UPPERCASE and lowercase keys)
         val = self._config.get(name)
         if val is None:
@@ -438,7 +424,7 @@ class MultiTenantLDAPBackend(LDAPBackend):
         )
         return identity_provisioning.provision_external_identity(command)
 
-    def authenticate(self, request, username=None, password=None, **kwargs):  # noqa: C901
+    def authenticate(self, request, username=None, password=None, **kwargs):
         previous_context = _LDAPContextSnapshot.capture()
         successful = False
         try:

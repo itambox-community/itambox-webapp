@@ -377,7 +377,7 @@ class OIDCPhaseBAuditFailureTests(TestCase):
                 "_update_user_profile",
                 side_effect=fail_after_profile_update,
             ),
-            self.assertRaises(Exception),
+            self.assertRaises(RuntimeError),
         ):
             with oidc_sensitive_audit():
                 self.backend._finish_identity_phase_b(

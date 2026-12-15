@@ -25,6 +25,7 @@ Every error names the plugin and the key and never contains a configured value.
 
 import json
 import re
+from collections.abc import Mapping
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -93,7 +94,7 @@ def _check_spec(plugin_name, key, spec):
 
 def validate_schema(plugin_name, schema):
     """Validate the declared schema itself; a malformed schema is a configuration error."""
-    if not isinstance(schema, dict):
+    if not isinstance(schema, Mapping):
         raise ImproperlyConfigured(f"Plugin {plugin_name!r} settings_schema must be a mapping")
     for key, spec in schema.items():
         _check_spec(plugin_name, key, spec)

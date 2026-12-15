@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
@@ -11,6 +11,7 @@ from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from organization.models import Membership
+from users.api.scim.list_serializers import SCIMGroupListSerializer, SCIMUserListSerializer
 from users.models import GroupMembership, UserGroup
 
 _UNSET = object()
@@ -118,6 +119,7 @@ class SCIMServiceProviderConfigSerializer(serializers.Serializer):
 
 
 class _SCIMUserResource(Protocol):
+    pk: int
     scim_id: UUID
     username: str
     first_name: str
@@ -128,18 +130,21 @@ class _SCIMUserResource(Protocol):
 
 
 class _SCIMMembershipResource(Protocol):
+    pk: int
     external_id: str | None
     is_active: bool
 
 
 class _SCIMGroupResource(Protocol):
+    pk: int
+    tenant_id: int
     scim_id: UUID
     name: str
     created_at: datetime | None
     updated_at: datetime | None
 
 
-def _scim_base_path(context):
+def _scim_base_path(context: dict[str, Any]) -> str:
     tenant_slug = context.get("tenant_slug", "")
     return context.get("scim_base_path") or (f"/api/tenants/{tenant_slug}/scim/v2" if tenant_slug else "")
 
@@ -160,6 +165,7 @@ class SCIMUserSerializer(serializers.ModelSerializer[models.Model]):
         model = User
         fields = ["schemas", "id", "externalId", "userName", "name", "emails", "active", "groups", "meta"]
         read_only_fields = ["id", "externalId", "schemas", "groups", "meta"]
+        list_serializer_class = SCIMUserListSerializer
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_schemas(self, obj: _SCIMUserResource) -> list[str]:
@@ -215,14 +221,18 @@ class SCIMUserSerializer(serializers.ModelSerializer[models.Model]):
         tenant = self.context.get("tenant")
         if not tenant:
             return []
-        # SCIM group discovery is ownership-scoped. Provider groups projected into
-        # this tenant are authorization details, not directory groups owned by the
-        # customer, and must not leak through its SCIM endpoint.
-        user_groups = UserGroup.objects.filter(
-            tenant=tenant,
-            group_memberships__membership__user=obj,
-            group_memberships__membership__tenant=tenant,
-        ).distinct()
+        batched = self.context.get("_scim_groups_by_user_id")
+        if batched is not None:
+            user_groups = batched.get(obj.pk, ())
+        else:
+            # SCIM group discovery is ownership-scoped. Provider groups projected into
+            # this tenant are authorization details, not directory groups owned by the
+            # customer, and must not leak through its SCIM endpoint.
+            user_groups = UserGroup.objects.filter(
+                tenant=tenant,
+                group_memberships__membership__user=obj,
+                group_memberships__membership__tenant=tenant,
+            ).distinct()
         base_path = _scim_base_path(self.context)
         return [
             {
@@ -246,6 +256,9 @@ class SCIMUserSerializer(serializers.ModelSerializer[models.Model]):
         }
 
     def _get_last_modified(self, obj: _SCIMUserResource) -> str | None:
+        batched = self.context.get("_scim_last_modified_by_user_id")
+        if batched is not None:
+            return batched.get(obj.pk)
         # inline import: app-registry: avoid AppRegistryNotReady at module-load time
         from core.managers import Scope
         from core.models import ObjectChange
@@ -281,6 +294,7 @@ class SCIMGroupSerializer(serializers.ModelSerializer[models.Model]):
         model = UserGroup
         fields = ["schemas", "id", "externalId", "displayName", "members", "meta"]
         read_only_fields = ["id", "externalId", "schemas", "meta"]
+        list_serializer_class = SCIMGroupListSerializer
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_schemas(self, obj: _SCIMGroupResource) -> list[str]:
@@ -292,10 +306,14 @@ class SCIMGroupSerializer(serializers.ModelSerializer[models.Model]):
         # The owner predicate is redundant for valid rows, but keeps serialization
         # fail-closed if pre-constraint data is ever imported.
         base_path = _scim_base_path(self.context)
-        group_memberships = GroupMembership.objects.filter(
-            user_group=obj,
-            membership__tenant=obj.tenant,
-        ).select_related("membership__user")
+        batched = self.context.get("_scim_members_by_group_id")
+        if batched is not None:
+            group_memberships = batched.get(obj.pk, ())
+        else:
+            group_memberships = GroupMembership.objects.filter(
+                user_group=obj,
+                membership__tenant=obj.tenant,
+            ).select_related("membership__user")
         return [
             {
                 "value": str(group_membership.membership.user.scim_id),

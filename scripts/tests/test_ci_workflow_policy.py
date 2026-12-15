@@ -267,6 +267,106 @@ class PullRequestSuiteScopeTests(unittest.TestCase):
         self.assertIn("merge_group:", before_jobs)
 
 
+_EXPRESSION = re.compile(r"\$\{\{\s*(.+?)\s*\}\}")
+_TERNARY = re.compile(r"^(?P<left>[\w.]+) == '(?P<literal>[\w]+)' && (?P<then>[\w.]+) \|\| (?P<otherwise>[\w.]+)$")
+_COMPARISON = re.compile(r"^(?P<left>[\w.]+) == '(?P<literal>[\w]+)'$")
+
+
+def _evaluate(expression, context):
+    """Evaluate the only expression forms the concurrency block may use.
+
+    Anything else raises ``KeyError``/``AssertionError`` rather than guessing, so
+    a rewritten expression fails this suite instead of passing it unexamined.
+    """
+    ternary = _TERNARY.match(expression)
+    if ternary:
+        chosen = ternary["then"] if context[ternary["left"]] == ternary["literal"] else ternary["otherwise"]
+        return context[chosen]
+    comparison = _COMPARISON.match(expression)
+    if comparison:
+        return context[comparison["left"]] == comparison["literal"]
+    return context[expression]
+
+
+def _render(template, context):
+    return _EXPRESSION.sub(lambda match: str(_evaluate(match[1], context)), template)
+
+
+class ConcurrencyContractTests(unittest.TestCase):
+    """A superseded pull-request run cancels; queue and push runs never do.
+
+    A merge-queue entry or a push to ``main`` that was cancelled mid-run leaves
+    the commit without the result the branch rules rely on, and a group shared
+    with a pending run replaces that run even when ``cancel-in-progress`` is
+    off. So only pull-request runs share a group; every other event gets one of
+    its own.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        text = WORKFLOW_PATH.read_text(encoding="utf-8")
+        before_jobs = text.split("\njobs:", 1)[0]
+        block = re.search(
+            r"(?m)^concurrency:\n  group: (?P<group>.+)\n  cancel-in-progress: (?P<cancel>.+)$", before_jobs
+        )
+        assert block, "ci.yml must declare a workflow-level concurrency group before jobs:"
+        cls.group = block["group"]
+        cls.cancel = block["cancel"]
+        cls.workflow_text = text
+
+    def _run(self, event_name, ref, run_id):
+        context = {
+            "github.workflow": "CI",
+            "github.event_name": event_name,
+            "github.ref": ref,
+            "github.run_id": str(run_id),
+        }
+        return _render(self.group, context), _render(self.cancel, context) == "True"
+
+    def test_the_concurrency_block_is_workflow_level_only(self):
+        self.assertEqual(len(re.findall(r"(?m)^\s*concurrency:", self.workflow_text)), 1)
+
+    def test_a_superseded_pull_request_run_is_cancelled(self):
+        ref = "refs/pull/1152/merge"
+        first_group, first_cancels = self._run("pull_request", ref, 1001)
+        second_group, second_cancels = self._run("pull_request", ref, 1002)
+
+        self.assertEqual(first_group, second_group)
+        self.assertTrue(first_cancels)
+        self.assertTrue(second_cancels)
+
+    def test_pull_requests_do_not_cancel_each_other(self):
+        first_group, _ = self._run("pull_request", "refs/pull/1/merge", 1001)
+        second_group, _ = self._run("pull_request", "refs/pull/2/merge", 1002)
+
+        self.assertNotEqual(first_group, second_group)
+
+    def test_merge_queue_runs_are_never_cancelled(self):
+        ref = "refs/heads/gh-readonly-queue/main/pr-1152-abcdef"
+        first_group, first_cancels = self._run("merge_group", ref, 2001)
+        second_group, second_cancels = self._run("merge_group", ref, 2002)
+
+        self.assertFalse(first_cancels)
+        self.assertFalse(second_cancels)
+        self.assertNotEqual(first_group, second_group)
+
+    def test_pushes_and_manual_runs_are_never_cancelled(self):
+        for event_name in ("push", "workflow_dispatch"):
+            with self.subTest(event=event_name):
+                first_group, first_cancels = self._run(event_name, "refs/heads/main", 3001)
+                second_group, second_cancels = self._run(event_name, "refs/heads/main", 3002)
+
+                self.assertFalse(first_cancels)
+                self.assertFalse(second_cancels)
+                self.assertNotEqual(first_group, second_group)
+
+    def test_a_pull_request_run_never_shares_a_group_with_another_event(self):
+        pull_request_group, _ = self._run("pull_request", "refs/heads/main", 4001)
+        push_group, _ = self._run("push", "refs/heads/main", 4001)
+
+        self.assertNotEqual(pull_request_group, push_group)
+
+
 class GateSuiteDiscoveryTests(unittest.TestCase):
     """A hand-written list of test modules is a list that goes stale silently."""
 
@@ -343,7 +443,21 @@ class GateSuiteDiscoveryTests(unittest.TestCase):
         self.assertIn("id: architecture-policy", config)
         self.assertIn("entry: python scripts/check_architecture.py", config)
         self.assertIn("pass_filenames: false", config)
-        self.assertIn("always_run: true", config)
+        self.assertNotIn("always_run: true", config)
+        self.assertIn("id: eslint", config)
+        self.assertIn("entry: bash -c 'cd itambox && npm run lint:js'", config)
+        self.assertIn("id: tsc", config)
+        self.assertIn("entry: bash -c 'cd itambox && npm run typecheck'", config)
+
+    def test_the_makefile_exposes_frontend_quality_targets(self):
+        makefile = MAKEFILE_PATH.read_text(encoding="utf-8")
+        phony = next(line for line in makefile.splitlines() if line.startswith(".PHONY:"))
+
+        for target in ("lint-js", "typecheck-js", "test-js"):
+            with self.subTest(target=target):
+                self.assertIn(target, phony)
+                self.assertIn(f"\n{target}:\n", makefile)
+                self.assertIn(f"make {target}", makefile)
 
     def test_the_makefile_exposes_the_architecture_targets(self):
         makefile = MAKEFILE_PATH.read_text(encoding="utf-8")
@@ -580,6 +694,50 @@ class CoverageLaneSeparationTests(unittest.TestCase):
                     condition,
                     "the download must be gated on the relevance decision, not on a file probe",
                 )
+
+
+def _job_block(workflow_text, job_name):
+    """Return the raw text of one top-level job under ``jobs:``."""
+    lines = workflow_text.splitlines()
+    start = None
+    header = f"  {job_name}:"
+    for index, line in enumerate(lines):
+        if line == header:
+            start = index
+            break
+    if start is None:
+        raise AssertionError(f"the CI workflow has no job named {job_name!r}")
+    for index in range(start + 1, len(lines)):
+        line = lines[index]
+        if re.match(r"^  [a-z0-9_-]+:$", line):
+            return "\n".join(lines[start:index])
+    return "\n".join(lines[start:])
+
+
+class PushRunPolicyTests(unittest.TestCase):
+    """Pushes to main run the slim fast-check set; the merge queue owns full certification (#1157)."""
+
+    HEAVY_CERTIFICATION_JOBS = ("test", "coverage-gates", "migration-qualification")
+    SLIM_PUSH_JOBS = ("lint", "template-lint", "stylelint", "inline-style", "docs", "frontend")
+
+    def setUp(self):
+        self.text = WORKFLOW_PATH.read_text(encoding="utf-8")
+
+    def test_heavy_certification_jobs_skip_redundant_push_runs(self):
+        for job_name in self.HEAVY_CERTIFICATION_JOBS:
+            with self.subTest(job=job_name):
+                header_lines = _job_block(self.text, job_name).split("    steps:", 1)[0]
+                self.assertIn("github.event_name != 'push'", header_lines)
+                self.assertNotIn("github.event_name != 'merge_group'", header_lines)
+                self.assertNotIn("github.event_name != 'pull_request'", header_lines)
+
+    def test_slim_fast_jobs_remain_unguarded_on_push_for_cache_warming(self):
+        before_jobs = self.text.split("\njobs:", 1)[0]
+        self.assertIn("push:", before_jobs)
+        for job_name in self.SLIM_PUSH_JOBS:
+            with self.subTest(job=job_name):
+                header_lines = _job_block(self.text, job_name).split("    steps:", 1)[0]
+                self.assertNotIn("github.event_name != 'push'", header_lines)
 
 
 def _flatten(suite):

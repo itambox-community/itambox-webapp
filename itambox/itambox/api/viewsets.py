@@ -18,7 +18,7 @@ from core.managers import Scope, TenantScopeDeclaration, get_current_tenant, ten
 from core.tenant_scope import get_descendant_tenant_group_ids
 from itambox.api.mixins import BulkDestroyModelMixin, BulkUpdateModelMixin, ETagMixin, ObjectValidationMixin
 from itambox.api.serializers.features import ChangeLogMessageSerializer
-from itambox.api.utils import get_annotations_for_serializer, get_prefetches_for_serializer
+from itambox.api.utils import get_prefetches_for_serializer
 
 logger = logging.getLogger("itambox.api.views")
 
@@ -89,9 +89,6 @@ class BaseViewSet(GenericViewSet):
 
         if prefetch := get_prefetches_for_serializer(serializer_class, **self.field_kwargs):
             qs = qs.prefetch_related(*prefetch)
-
-        if annotations := get_annotations_for_serializer(serializer_class, **self.field_kwargs):
-            qs = qs.annotate(**annotations)
 
         return qs
 
@@ -478,6 +475,16 @@ class ITAMBoxModelViewSet(
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @staticmethod
+    def _carry_changelog_state(source, target):
+        """Copy the request-time changelog message and pre-change snapshot onto the locked row."""
+        message = getattr(source, "_changelog_message", None)
+        if message:
+            target._changelog_message = message
+        snapshot = getattr(source, "_prechange_snapshot", None)
+        if snapshot is not None:
+            target._prechange_snapshot = snapshot
+
     def perform_destroy(self, instance):
         self._ensure_unmanaged_definition(instance)
         model = self._get_model(instance=instance)
@@ -488,6 +495,7 @@ class ITAMBoxModelViewSet(
                 locked = _scoped_manager(model).select_for_update().get(pk=instance.pk)
                 self._ensure_unmanaged_definition(locked)
                 self._validate_etag(self.request, locked)
+                self._carry_changelog_state(instance, locked)
                 archive_object(locked, actor=self.request.user, request=self.request)
         except ObjectDoesNotExist:
             logger.warning(

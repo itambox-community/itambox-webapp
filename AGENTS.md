@@ -1,4 +1,4 @@
-﻿# AGENTS.md
+# AGENTS.md
 
 This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
 
@@ -66,7 +66,7 @@ Django + PostgreSQL (SQLite is rejected at settings load). Beyond Django itself:
 - **Tests** — pytest-django + model_bakery. The full suite runs on two lanes: pytest-xdist with `-n auto --dist=loadscope -m 'not serial_only'` for the parallel lane, plus a serial-only lane for tests that require serial semantics (races, migrations, global seed state — the `serial_only` marker).
 - **Docs** — MkDocs.
 
-Direct dependency policy lives in `pyproject.toml`; exact cross-platform versions live in `uv.lock`. Use uv `0.13.7` with `--locked` rather than installing ad hoc packages.
+Direct dependency policy lives in `pyproject.toml`; exact cross-platform versions live in `uv.lock`. Use uv `0.13.14` with `--locked` rather than installing ad hoc packages.
 
 ## Development commands
 
@@ -156,11 +156,11 @@ uv run --locked --only-group dev python scripts/check_flake8_baseline.py
 # canonical Python 3.12. Other interpreter versions are refused:
 uv run --locked --only-group dev python scripts/check_flake8_baseline.py --write-baseline
 ```
-Policy (`select`/`ignore`, each ignore documented with a reason) lives in `setup.cfg`
-at the repo root and covers the rules not yet migrated to Ruff (`B017`, `B907`,
-`B908`, `C901`); migrated rule groups move over one phase
-at a time under issue #622 (current admission: see the Ruff section below). The
-pinned Flake8/Bugbear toolchain is blocking; pre-existing
+Policy (`select = C901`) lives in `setup.cfg` at the repo root and retains only
+McCabe complexity ratcheting (`C901`) until #1155 resolves or folds the
+remaining complexity debt; all `B`, `E`, `F`, and `W` rules are enforced by
+Ruff (see the Ruff section below) and `B907`/`B908` have been retired (#1165).
+The pinned Flake8/McCabe toolchain is blocking; pre-existing `C901`
 violations are grandfathered via `scripts/flake8_baseline.json`, a
 schema-v3 identity baseline keyed by path, code, message, source statement, and
 stable AST context. Its policy SHA-256 binds it to the effective Flake8 config,
@@ -199,13 +199,11 @@ in `pyproject.toml`/`uv.lock` so contributors, pre-commit, and CI produce
 identical output. Configuration lives in `pyproject.toml` `[tool.ruff]`: line
 length 120 and `target-version = "py312"` to match the Flake8 policy above,
 plus repository-appropriate excludes (migrations, `itambox/static/dist`,
-and `itambox/static/docs`). `[tool.ruff.lint] select` carries import ordering
-plus the rule groups already migrated from Flake8 (`B007`, `B009`, `B010`,
-`B028`, `B905`, `E402`, `E501`, `E741`, `F401`, `F403`, `F405`, `F541`); `E501` replaced the retired `B950`
-via the 132-character `[tool.ruff.lint.pycodestyle]` setting. Flake8 remains
-the blocking identity-baseline gate for the rules not yet migrated (see the
-Flake8 section above); each phase moves one bounded rule group onto Ruff only
-after a parity comparison shows nothing became weaker (issue #622).
+and `itambox/static/docs`). `[tool.ruff.lint] select` enforces import ordering
+plus all `B` (flake8-bugbear), `E`/`W` (pycodestyle, including `E722` and
+132-character `E501` replacing `B950`), and `F` (pyflakes) rules (`#622` /
+`#1165`). Flake8 remains only as the blocking `C901` complexity identity
+baseline (see the Flake8 section above).
 Local-import classification is enforced separately by the gate below; this
 formatting pass does not move any import between scopes.
 
@@ -331,13 +329,29 @@ uv run --locked --group dev python manage.py spectacular --file schema.yaml
 
 ## Architecture: tenant scoping
 
-Every request is scoped to one active tenant, stored in a `contextvars.ContextVar` (`core/managers.py`). **`TenantMiddleware`** resolves the tenant from session/query-param and sets it via `set_current_tenant()` / `set_current_membership()`. This propagates automatically through ORM queries.
+Every request is scoped to one active tenant, stored in a `contextvars.ContextVar` (`core/managers.py`). **`TenantMiddleware`** resolves the tenant from session/query-param and sets it via `set_current_tenant()` / `set_current_membership()`.
 
-Manager hierarchy for tenant-aware models:
-- `SoftDeleteManager` â€” default manager; filters `deleted_at__isnull=True`
-- `TenantScopingManager` â€” also filters to the current tenant's objects
-- `AllObjectsManager` â€” unfiltered; use only for admin/recycle-bin operations
-- `TenantScopingSoftDeleteManager` â€” combines both
+**That context does not filter queries by itself.** Since #662 the model layer is explicit: `Model.objects` carries no tenant filter, and every read path narrows itself.
+
+- `.for_scope(Scope.current())` applies the full scope (tenant, tenant group, all-accessible) plus optional permission filtering. `Scope` lives in `core/managers.py` as well.
+- `.filter_by_tenant()` applies the tenant filter alone.
+
+A queryset that calls neither returns rows across tenants. That is why a plain `Model.objects.filter(pk=...)` in a service, task or resolver is a cross-tenant read.
+
+Default managers on tenant-aware models:
+
+- `ExplicitScopeSoftDeleteManager` filters `deleted_at__isnull=True`, with no tenant scope
+- `ExplicitScopeManager` applies neither filter and no tenant scope
+- `ExplicitScopeAllObjectsManager` is the `all_objects` companion: it includes soft-deleted rows and still applies no tenant scope
+- `SoftDeleteManager` covers non-tenant models that only need soft delete
+
+`TenantScopingManager` and `TenantScopingSoftDeleteManager` still exist in `core/managers.py` because their querysets carry the shared `for_scope` / `filter_by_tenant` implementation, but no model assigns them as its default manager any more. Do not add new ones.
+
+Where scoping belongs:
+
+- Generic views (`itambox/views/generic/`) scope their own querysets. Do not re-scope a `get_queryset()` that already arrives scoped.
+- Services, tasks, GraphQL resolvers and custom views scope explicitly. `scripts/check_escape_hatches.py` catches `_base_manager` and `all_objects` in those layers, but a plain `Model.objects.filter(...)` passes it; that gap is #1154.
+- `get_object_or_404` and write paths need the same treatment as list reads, because an unscoped lookup by primary key is a cross-tenant existence oracle (#1095, #1104, #1106).
 
 Soft-delete models must use `UniqueConstraint(..., condition=Q(deleted_at__isnull=True))` rather than `unique=True` on name/slug fields (active rows only must be unique). Documented exception: `Asset.asset_tag` stays unique across soft-deleted rows, so a printed tag is never reissued while the record can still be restored.
 
@@ -355,8 +369,8 @@ Tenant scoping on forms is declared **explicitly**; the codebase performs no run
 ## Architecture: change logging
 
 `ChangeLoggingMixin` (`core/models.py`) records an `ObjectChange` on every `save()` and `delete()`. It relies on two contextvars from `itambox/middleware.py`:
-- `_request_id` â€” a UUID set per HTTP request by `CurrentUserMiddleware`
-- `_current_user` â€” the authenticated user
+- `_request_id` — a UUID set per HTTP request by `CurrentUserMiddleware`
+- `_current_user` — the authenticated user
 
 **If either is `None`, the save is not logged.** Background tasks must use `TaskContext` (`core/tasks/context.py`) as a context manager, which sets both variables for the lifetime of the task, ensuring changes are attributed to the task's user rather than silently skipped.
 
@@ -365,8 +379,8 @@ Call `obj.snapshot()` before making changes to capture the pre-change state; oth
 ## Architecture: generic views
 
 `itambox/views/generic/__init__.py` provides the reusable view base classes:
-- `ObjectListView` â€” paginated, filterable, tenant-scoped, HTMX-aware list
-- `ObjectDetailView` â€” detail with layout panels
+- `ObjectListView` — paginated, filterable, tenant-scoped, HTMX-aware list
+- `ObjectDetailView` — detail with layout panels
 - `ObjectEditView` / `ObjectDeleteView` / `ObjectCloneView`
 - `ObjectBulkEditView` / `ObjectBulkDeleteView` / `ObjectImportView`
 
@@ -374,7 +388,7 @@ Call `obj.snapshot()` before making changes to capture the pre-change state; oth
 
 Layout panels are declared as a tuple of `Panel(slot, title)` objects on the view; the `{% render_panel %}` template tag renders them.
 
-**URL routing convention:** URLs are pk-based; slugs are stable natural keys for import/export and filtering â€” never routing. `AutoSlugMixin` populates the slug on save; `ObjectDetailView`/`ObjectEditView` resolve edit/delete/clone URLs exclusively via `kwargs={'pk': ...}`.
+**URL routing convention:** URLs are pk-based; slugs are stable natural keys for import/export and filtering — never routing. `AutoSlugMixin` populates the slug on save; `ObjectDetailView`/`ObjectEditView` resolve edit/delete/clone URLs exclusively via `kwargs={'pk': ...}`.
 
 ### Inline-import policy
 
@@ -398,7 +412,8 @@ directly above it, or it fails `scripts/check_escape_hatches.py`:
 
 | Rule | Pattern | Where it applies |
 |---|---|---|
-| `unscoped` | `X._base_manager` / `X.all_objects` | production views, forms, serializers and services (path contains a `view(s)`, `form(s)`, `serializer(s)` or `service(s)` component) |
+| `unscoped` | `X._base_manager` / `X.all_objects` | production views, forms, serializers, services, tasks, GraphQL schemas, signals, filters and auth (path contains a `view(s)`, `form(s)`, `serializer(s)`, `service(s)`, `task(s)`, `schema`, `signal(s)`, `filter(s)` or `auth` component) |
+| `unscoped-objects` | `Model.objects` on an `ExplicitScope*Manager` model without `.for_scope(...)` / `.filter_by_tenant(...)` (pure writes `create` / `bulk_create` and `none` are exempt) | same governed production layers as `unscoped` |
 | `provider-slot` | a new `SingleProviderSlot` instance | production code |
 | `source-text` | `inspect.getsource` / `ast.parse` | test modules, except `scripts/tests` |
 
@@ -452,7 +467,7 @@ The canonical API implementation lives in `itambox/api/`. All app-level API code
 
 ### Content Security Policy
 
-`CSPMiddleware` (`itambox/middleware.py`) sets the CSP header. Inline scripts use the per-request `request.csp_nonce`; `script-src` has no `'unsafe-inline'`. Browser styles use the same nonce through `style-src`/`style-src-elem`, while `style-src-attr 'none'` blocks every inline `style=` attribute. Authored HTML/Python emitters and TS/JS DOM-style writes are checked by `scripts/check_inline_styles.py`; static rules live in authored CSS/SCSS and genuinely dynamic rules use the nonce-aware helpers in `core/html_styles.py`. The only source exceptions are documented PDF/standalone emitters in that gate.
+`CSPMiddleware` (`itambox/middleware.py`) sets the CSP header. Inline scripts use the per-request `request.csp_nonce`; `script-src` has no `'unsafe-inline'`. Browser `<style>` elements use the same nonce through `style-src`/`style-src-elem` (no `'unsafe-inline'`), while `style-src-attr 'unsafe-inline'` stays scoped solely to element style attributes so third-party runtime libraries (Bootstrap/Popper, GridStack, TomSelect, ECharts) can position dynamic widgets. First-party authored HTML/Python emitters and TS/JS DOM-style writes are strictly forbidden by `scripts/check_inline_styles.py`; static rules live in authored CSS/SCSS and genuinely dynamic rules use the nonce-aware helpers in `core/html_styles.py`. The only source exceptions are documented PDF/standalone emitters and the middleware `style-src-attr` line in that gate.
 
 ## Business invariants
 
@@ -554,7 +569,7 @@ Rules for journey tests:
 - Use `TenantTestMixin` (`core/tests/mixins.py`) for any test that touches tenant-scoped models. It provides `setup_tenant_context()`, `set_active_tenant()`, and a `tenant_context()` context manager.
 - `model_bakery` recipes are in `core/tests/baker_recipes.py`.
 - Tenant/user contextvars are cleared automatically after each test by `conftest.py`.
-- Security boundary tests live in `core/tests/test_tenant_security.py` and `test_security_boundaries.py` â€” run these when touching auth, middleware, or manager code.
+- Security boundary tests live in `core/tests/test_tenant_security.py` and `test_security_boundaries.py` — run these when touching auth, middleware, or manager code.
 
 ## Plugin system
 

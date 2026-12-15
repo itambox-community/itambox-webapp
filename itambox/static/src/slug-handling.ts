@@ -8,6 +8,8 @@
  * current name and resumes tracking.
  */
 
+import { onSettle, queryWithin } from './htmx-scope';
+
 interface SlugInput extends HTMLInputElement {
   _slugInitialized?: boolean;
   _slugManual?: boolean;
@@ -22,8 +24,8 @@ function setSlug(slugField: SlugInput, value: string): void {
   slugField._slugProgrammatic = false;
 }
 
-function initSlugHandling(container: HTMLElement | Document = document): void {
-  const forms = container.querySelectorAll<HTMLFormElement>('form');
+function initSlugHandling(container: ParentNode = document): void {
+  const forms = queryWithin<HTMLFormElement>(container, 'form');
 
   forms.forEach((form) => {
     const nameField = form.querySelector<HTMLInputElement>('[name="name"]');
@@ -96,8 +98,4 @@ function slugify(text: string): string {
 
 // Binders
 document.addEventListener('DOMContentLoaded', () => initSlugHandling(document));
-document.body.addEventListener('htmx:afterSettle', (evt: Event) => {
-  const detail = (evt as CustomEvent).detail;
-  const target = detail?.elt || document;
-  initSlugHandling(target);
-});
+onSettle((root) => initSlugHandling(root), 'form');

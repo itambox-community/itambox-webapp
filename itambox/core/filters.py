@@ -1,5 +1,6 @@
 import django_filters
 from django import forms
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
@@ -7,10 +8,39 @@ from django.utils.translation import gettext_lazy as _
 
 from core.choices import ObjectChangeActionChoices
 from core.forms.scoping import TenantScopedFilterSetMixin
-from core.managers import get_current_tenant
+from core.managers import Scope, get_current_tenant
 from core.models import ObjectChange
 
 User = get_user_model()
+
+
+def scope_user_filter_queryset(queryset):
+    """Narrow a ``User`` choice queryset to members of the active tenant scope.
+
+    Superusers and system contexts (``Scope.SYSTEM``) keep the full queryset.
+    Tenant, tenant-group, all-accessible, and denied scopes restrict choices to
+    users holding a membership in at least one tenant visible to
+    ``Scope.current()``, preventing cross-tenant username enumeration in list
+    filter dropdowns.
+    """
+    scope = Scope.current()
+    if scope.kind == Scope.SYSTEM:
+        return queryset
+    Tenant = apps.get_model("organization", "Tenant")
+    return queryset.filter(memberships__tenant__in=Tenant.objects.for_scope(scope)).distinct()
+
+
+def scope_user_choice_filters(filters) -> None:
+    """Apply ``scope_user_filter_queryset`` to static ``User`` choice filters."""
+    for filter_obj in filters.values():
+        if not isinstance(filter_obj, (django_filters.ModelChoiceFilter, django_filters.ModelMultipleChoiceFilter)):
+            continue
+        queryset = filter_obj.extra.get("queryset")
+        if queryset is None or callable(queryset) or queryset.model is not User:
+            continue
+        filtered_qs = scope_user_filter_queryset(queryset)
+        filter_obj.queryset = filtered_qs
+        filter_obj.extra["queryset"] = filtered_qs
 
 
 class BaseFilterSet(TenantScopedFilterSetMixin, django_filters.FilterSet):
@@ -21,8 +51,10 @@ class BaseFilterSet(TenantScopedFilterSetMixin, django_filters.FilterSet):
     bound filter's validation follow the ambient scope: single tenant, tenant
     group and all-accessible alike. That is exactly the behaviour the removed
     global ``ModelChoiceField.queryset`` patch gave the filter forms (#584 WP5);
-    querysets that cannot be scoped (``User``, ``ContentType``, ``_base_manager``
-    pickers, callable request-time resolvers) are left untouched, as before.
+    static ``User`` choice filters are additionally narrowed to members of the
+    active scope via ``scope_user_choice_filters()`` so list dropdowns never
+    enumerate usernames from unreachable tenants, while ``ContentType``,
+    ``_base_manager`` pickers, and callable request-time resolvers stay untouched.
 
     The single-active-tenant narrowing in ``__init__`` is kept on purpose. For
     the global catalogue models (``Manufacturer``, ``AssetType``, ``Category``,
@@ -35,6 +67,8 @@ class BaseFilterSet(TenantScopedFilterSetMixin, django_filters.FilterSet):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        scope_user_choice_filters(self.filters)
 
         current_tenant = get_current_tenant()
         if not current_tenant:

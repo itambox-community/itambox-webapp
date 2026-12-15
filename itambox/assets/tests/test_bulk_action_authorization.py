@@ -19,6 +19,7 @@ from assets.models import (
     Manufacturer,
     StatusLabel,
 )
+from assets.tasks import bulk_runner
 from core.models import Job, Notification, ObjectChange
 from core.tasks.utils import TaskResult, TaskStatus
 from core.tests.mixins import grant
@@ -208,7 +209,7 @@ class Issue445BulkWorkerRBACBase:
         asset_before = _snapshot(self.asset)
         with (
             mock.patch.object(
-                module.TaskContext,
+                bulk_runner.TaskContext,
                 "__enter__",
                 side_effect=OperationalError("secret-database-detail"),
             ),

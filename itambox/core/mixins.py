@@ -230,20 +230,25 @@ class SoftDeleteMixin(models.Model):
         # forward the kwarg to super() (models.Model.delete() rejects it).
         force_hard = force_hard_delete or getattr(self, "_force_hard_delete", False)
         self._force_hard_delete = force_hard
-        if force_hard:
-            super().delete(*args, **kwargs)
-        else:
-            using = self._state.db or "default"
-            with transaction.atomic(using=using):
-                if hasattr(self, "snapshot") and callable(self.snapshot):
-                    self.snapshot()
-                self._changelog_action = ObjectChangeActionChoices.ACTION_DELETE
+        try:
+            if force_hard:
+                super().delete(*args, **kwargs)
+            else:
+                using = self._state.db or "default"
+                with transaction.atomic(using=using):
+                    if hasattr(self, "snapshot") and callable(self.snapshot):
+                        self.snapshot()
+                    self._changelog_action = ObjectChangeActionChoices.ACTION_DELETE
 
-                # Check only: PROTECT/RESTRICT children still refuse the delete
-                # (ProtectedError). Nothing is written; children are retired by
-                # the aggregate's archive handler (#619).
-                Collector(using=using).collect([self])
-                self.soft_delete()
+                    # Check only: PROTECT/RESTRICT children still refuse the delete
+                    # (ProtectedError). Nothing is written; children are retired by
+                    # the aggregate's archive handler (#619).
+                    Collector(using=using).collect([self])
+                    self.soft_delete()
+        finally:
+            self._force_hard_delete = False
+            if getattr(self, "_changelog_action", None) == ObjectChangeActionChoices.ACTION_DELETE:
+                self._changelog_action = None
 
     @classmethod
     def __init_subclass__(cls, **kwargs):

@@ -12,7 +12,6 @@ from django.utils.translation import gettext_lazy as _
 from django.views.generic import View
 
 from core.managers import Scope
-from extras.models import JournalEntry
 from itambox.panels import Panel
 from itambox.views.generic import (
     ObjectBulkDeleteView,
@@ -27,6 +26,7 @@ from itambox.views.generic.authorization import SecuredObjectActionMixin
 from itambox.views.generic.utils import safe_return_url
 
 from . import filters, forms, tables
+from . import services as lifecycle
 from .models import Subscription, SubscriptionAssignment
 from .seat_services import count_assigned_seats
 
@@ -149,7 +149,7 @@ class SubscriptionRenewView(SecuredObjectActionMixin, LoginRequiredMixin, Permis
             renewal_date = form.cleaned_data["renewal_date"]
             renewal_cost = form.cleaned_data["renewal_cost"]
             try:
-                changed = subscription.renew(renewal_date, renewal_cost)
+                result = lifecycle.renew(subscription, renewal_date, renewal_cost, user=request.user)
             except ValidationError as error:
                 form.add_error(None, error)
                 return render(
@@ -158,22 +158,7 @@ class SubscriptionRenewView(SecuredObjectActionMixin, LoginRequiredMixin, Permis
                     {"form": form, "subscription": subscription},
                 )
 
-            if changed:
-                obj_type = ContentType.objects.get_for_model(Subscription)
-                JournalEntry.objects.create(
-                    model=obj_type,
-                    object_id=subscription.pk,
-                    user=request.user,
-                    comment=(
-                        "Renewed subscription. Next renewal date: %(renewal_date)s. "
-                        "Cost: %(renewal_cost)s %(currency)s."
-                    )
-                    % {
-                        "renewal_date": renewal_date,
-                        "renewal_cost": renewal_cost if renewal_cost is not None else "Not set",
-                        "currency": subscription.currency,
-                    },
-                )
+            subscription = result.subscription
 
             messages.success(request, _("Subscription '%(name)s' renewed successfully.") % {"name": subscription.name})
             if request.htmx:
@@ -226,7 +211,7 @@ class SubscriptionCancelView(SecuredObjectActionMixin, LoginRequiredMixin, Permi
             cancellation_date = form.cleaned_data["cancellation_date"]
             reason = form.cleaned_data["reason"]
             try:
-                changed = subscription.cancel(cancellation_date, reason)
+                result = lifecycle.cancel(subscription, cancellation_date, reason, user=request.user)
             except ValidationError as error:
                 form.add_error(None, error)
                 return render(
@@ -235,14 +220,7 @@ class SubscriptionCancelView(SecuredObjectActionMixin, LoginRequiredMixin, Permi
                     {"form": form, "subscription": subscription},
                 )
 
-            if changed:
-                obj_type = ContentType.objects.get_for_model(Subscription)
-                comment_text = f"Cancelled subscription. Cancellation Date: {cancellation_date}."
-                if reason:
-                    comment_text += f" Reason: {reason}"
-                JournalEntry.objects.create(
-                    model=obj_type, object_id=subscription.pk, user=request.user, comment=comment_text
-                )
+            subscription = result.subscription
 
             messages.success(
                 request, _("Subscription '%(name)s' cancelled successfully.") % {"name": subscription.name}
@@ -280,15 +258,11 @@ class SubscriptionSuspendView(SecuredObjectActionMixin, LoginRequiredMixin, Perm
     def post(self, request, pk, *args, **kwargs):
         subscription = get_object_or_404(Subscription.objects.for_scope(Scope.current()).all(), pk=pk)
         try:
-            changed = subscription.suspend()
+            result = lifecycle.suspend(subscription, user=request.user)
         except ValidationError as error:
             return _lifecycle_error_response(request, error)
 
-        if changed:
-            obj_type = ContentType.objects.get_for_model(Subscription)
-            JournalEntry.objects.create(
-                model=obj_type, object_id=subscription.pk, user=request.user, comment="Suspended subscription."
-            )
+        subscription = result.subscription
 
         messages.success(request, _("Subscription '%(name)s' suspended successfully.") % {"name": subscription.name})
         if request.htmx:
@@ -315,15 +289,11 @@ class SubscriptionResumeView(SecuredObjectActionMixin, LoginRequiredMixin, Permi
     def post(self, request, pk, *args, **kwargs):
         subscription = get_object_or_404(Subscription.objects.for_scope(Scope.current()).all(), pk=pk)
         try:
-            changed = subscription.resume()
+            result = lifecycle.resume(subscription, user=request.user)
         except ValidationError as error:
             return _lifecycle_error_response(request, error)
 
-        if changed:
-            obj_type = ContentType.objects.get_for_model(Subscription)
-            JournalEntry.objects.create(
-                model=obj_type, object_id=subscription.pk, user=request.user, comment="Resumed subscription."
-            )
+        subscription = result.subscription
 
         message = _("Subscription '%(name)s' resumed successfully.") % {"name": subscription.name}
         messages.success(request, message)
@@ -339,8 +309,9 @@ class SubscriptionResumeView(SecuredObjectActionMixin, LoginRequiredMixin, Permi
         return redirect(subscription.get_absolute_url())
 
 
-class SubscriptionCheckoutView(LoginRequiredMixin, PermissionRequiredMixin, View):
+class SubscriptionCheckoutView(SecuredObjectActionMixin, LoginRequiredMixin, PermissionRequiredMixin, View):
     permission_required = "subscriptions.change_subscription"
+    queryset = Subscription.objects.all()
     template_name = "subscriptions/includes/subscription_checkout_modal.html"
 
     def get(self, request, pk, *args, **kwargs):
@@ -368,6 +339,10 @@ class SubscriptionCheckoutView(LoginRequiredMixin, PermissionRequiredMixin, View
                 target_obj = form.cleaned_data["asset"]
             else:
                 target_obj = form.cleaned_data["location"]
+
+            if getattr(target_obj, "tenant_id", None) != subscription.tenant_id:
+                form.add_error(None, _("The selected target belongs to a different tenant than the subscription."))
+                return render(request, self.template_name, {"form": form, "subscription": subscription})
 
             content_type = ContentType.objects.get_for_model(target_obj)
 

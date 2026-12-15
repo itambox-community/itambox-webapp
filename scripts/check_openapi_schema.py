@@ -171,7 +171,7 @@ def render_diagnostics_report(diagnostics, header, warning_occurrences=None, err
     return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
 
 
-def load_diagnostics_report(path, expected_header):  # noqa: C901 - strict canonical artifact parser
+def load_diagnostics_report(path, expected_header):  # strict canonical artifact parser
     """Load a canonical CI report without treating occurrence counts as baseline headroom."""
     path = Path(path)
     try:
@@ -294,7 +294,7 @@ def render_baseline(identities, header):
     return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
 
 
-def load_baseline(path, expected_header):  # noqa: C901 - fail-closed parser validates one canonical document
+def load_baseline(path, expected_header):  # fail-closed parser validates one canonical document
     """Load and verify a canonical baseline bound to the current policy."""
     path = Path(path)
     try:
@@ -391,7 +391,7 @@ def update_baseline(path, current, header):
     _write_lf(path, render_baseline(current_set, header))
 
 
-def parse_spectacular_stderr(stderr, repo_root):  # noqa: C901 - strict parser rejects every unknown line
+def parse_spectacular_stderr(stderr, repo_root):  # strict parser rejects every unknown line
     """Parse drf-spectacular's complete diagnostic stream and verify its summary."""
     diagnostics = Counter()
     raw_unique = Counter()

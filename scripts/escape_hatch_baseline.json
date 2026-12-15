@@ -1,6 +1,4879 @@
 {
   "schema_version": 1,
   "canonical_python": "3.12",
-  "policy_sha256": "d43680f43f330c6a5d0265dcd1eb4b7b8efe68f8b5086a847ab684b28ed8af66",
-  "findings": []
+  "policy_sha256": "8718d517dea5aea255d27fbc520f6b4331e14bcc1a1a78d6df2213a12991cd35",
+  "findings": [
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/signals.py",
+      "context": "FunctionDef:auto_fulfill_asset_requests",
+      "statement": "AssetRequest._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/signals.py",
+      "context": "FunctionDef:ensure_canonical_missing_status",
+      "statement": "StatusLabel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/tasks/disposal.py",
+      "context": "FunctionDef:_dispose_item",
+      "statement": "AssetDisposal.all_objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/assets/tasks/requests.py",
+      "context": "FunctionDef:notify_new_request_task",
+      "statement": "AssetRequest.all_objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/__init__.py",
+      "context": "ClassDef:MembershipBackend/FunctionDef:_ambient_tenant",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/__init__.py",
+      "context": "ClassDef:MembershipBackend/FunctionDef:_group_scope_tenants",
+      "statement": "Tenant._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/discovery.py",
+      "context": "FunctionDef:_live_mapped_tenant_slug",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_create_user_and_binding",
+      "statement": "self.UserModel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_finish_identity_phase_b",
+      "statement": "IdentityModel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_finish_identity_phase_b",
+      "statement": "self.UserModel._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_finish_identity_phase_b",
+      "statement": "tenant_model._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_former_oidc_candidates",
+      "statement": "self.UserModel._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "ClassDef:TenantOIDCBackend/FunctionDef:_select_identity_binding",
+      "statement": "IdentityModel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/oidc.py",
+      "context": "FunctionDef:_get_usable_oidc_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/providers.py",
+      "context": "FunctionDef:_sole_live_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/providers.py",
+      "context": "FunctionDef:_tenants_by_slug",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/saml.py",
+      "context": "FunctionDef:_has_active_membership",
+      "statement": "membership_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/saml.py",
+      "context": "FunctionDef:_is_sole_live_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/auth/saml.py",
+      "context": "FunctionDef:_live_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/context.py",
+      "context": "ClassDef:TaskContext/FunctionDef:__enter__",
+      "statement": "membership_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/context.py",
+      "context": "ClassDef:TaskContext/FunctionDef:_resolve_principal_and_tenant",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/context.py",
+      "context": "ClassDef:TaskContext/FunctionDef:_resolve_principal_and_tenant",
+      "statement": "user_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_claim_run",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_complete_run",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_mark_enqueue_failed",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_repair_run",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_retry_or_exhaust",
+      "statement": "run_model._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_run_counts",
+      "statement": "evidence_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_run_counts",
+      "statement": "grant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:_scope_failure",
+      "statement": "_model('TenantResourceGrantExpiryRun')._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:coordinate_resource_grant_expiry",
+      "statement": "run_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:coordinate_resource_grant_expiry",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:sweep_expired_resource_grants",
+      "statement": "grant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:sweep_expired_resource_grants",
+      "statement": "run_model._base_manager",
+      "count": 3
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/core/tasks/resource_grants.py",
+      "context": "FunctionDef:sweep_expired_resource_grants",
+      "statement": "tenant_model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/signals.py",
+      "context": "FunctionDef:capture_prior_soft_delete_state",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_schedule_alert_dispatch/FunctionDef:dispatch_alert",
+      "statement": "AlertRule._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/labels.py",
+      "context": "FunctionDef:resolve_label_objects",
+      "statement": "model._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_approved_scope_tenants_removed",
+      "statement": "ScheduledReportScopeAuthorization._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_archived_cross_tenant_scope_is_authorized",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_claim_fire",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_claim_retry",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_complete_retry_claim",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_persist_summary_state",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_release_retry_claim",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_renew_retry_claim",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_resolve_report_scope",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_retry_channel_target",
+      "statement": "NotificationChannel._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_retry_channel_target",
+      "statement": "through._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_run_now_invoker_denial",
+      "statement": "get_user_model()._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_run_scheduled_report_in_context",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:_stored_scope_tenants_are_live",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:retry_failed_deliveries",
+      "statement": "ReportGenerationArchive._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:retry_failed_deliveries",
+      "statement": "ScheduledReport._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_claim_delivery",
+      "statement": "Event._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_claim_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_enqueue_recovered_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_finish_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:recover_pending_webhook_deliveries",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:redeliver_webhook_delivery",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 2
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:send_webhook_test",
+      "statement": "WebhookDelivery._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:send_webhook_test",
+      "statement": "WebhookEndpoint._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:MembershipFilterSet",
+      "statement": "Role._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:MembershipFilterSet",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:RoleFilterSet",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/filters.py",
+      "context": "FunctionDef:_tenant_filter_managed_by_queryset",
+      "statement": "Tenant._base_manager",
+      "count": 3
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:_group_user_ids",
+      "statement": "GroupMembership._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:_membership_user_ids",
+      "statement": "Membership._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:_role_grant_id_user_ids",
+      "statement": "RoleGrant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:bind_asset_holder_on_membership",
+      "statement": "AssetHolder._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_group_membership_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_membership_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_role_grant_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/organization/signals.py",
+      "context": "FunctionDef:snapshot_role_grant_scope_cache_principals",
+      "statement": "sender._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/users/filters.py",
+      "context": "ClassDef:UserGroupFilterSet",
+      "statement": "Role._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/users/filters.py",
+      "context": "ClassDef:UserGroupFilterSet",
+      "statement": "Tenant._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped",
+      "path": "itambox/users/signals.py",
+      "context": "FunctionDef:user_pre_save",
+      "statement": "User._base_manager",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetAssignmentSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetDisposalSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetRequestSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetReservationSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetSerializer",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetSerializer",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:AssetSerializer/FunctionDef:get_fields",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:SupplierSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:SupplierSerializer",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:WarrantySerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/serializers.py",
+      "context": "ClassDef:WarrantySerializer",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:AssetAssignmentViewSet",
+      "statement": "AssetAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:AssetDisposalViewSet",
+      "statement": "AssetDisposal.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:AssetReservationViewSet",
+      "statement": "AssetReservation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:AssetTagSequenceViewSet",
+      "statement": "AssetTagSequence.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:AssetViewSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:AssetViewSet",
+      "statement": "AssetAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:SupplierViewSet",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/api/views.py",
+      "context": "ClassDef:WarrantyViewSet",
+      "statement": "Warranty.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetDisposalFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetFilterSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetFilterSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetFilterSet",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetFilterSet",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetReservationFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetReservationFilterSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:AssetTagSequenceFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:WarrantyFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/filters.py",
+      "context": "ClassDef:WarrantyFilterSet",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/asset_form.py",
+      "context": "ClassDef:AssetForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/asset_form.py",
+      "context": "ClassDef:AssetForm",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/asset_form.py",
+      "context": "ClassDef:AssetForm/FunctionDef:_resolve_selected_tenant",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/audit_forms.py",
+      "context": "ClassDef:AssetAuditConfirmForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/bulk_forms.py",
+      "context": "ClassDef:AssetBulkEditForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/bulk_forms.py",
+      "context": "ClassDef:AssetBulkEditForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/bulk_scan_forms.py",
+      "context": "ClassDef:BulkTenantSelectionMixin/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/bulk_scan_forms.py",
+      "context": "FunctionDef:_tenant_holders",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/bulk_scan_forms.py",
+      "context": "FunctionDef:_tenant_locations",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/bulk_scan_forms.py",
+      "context": "FunctionDef:bulk_tenant_queryset",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/checkout_forms.py",
+      "context": "ClassDef:AssetCheckInForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/checkout_forms.py",
+      "context": "ClassDef:AssetCheckInForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/checkout_forms.py",
+      "context": "ClassDef:AssetCheckOutForm",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/checkout_forms.py",
+      "context": "ClassDef:AssetCheckOutForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/checkout_forms.py",
+      "context": "ClassDef:AssetCheckOutForm/FunctionDef:__init__",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/checkout_forms.py",
+      "context": "ClassDef:AssetCheckOutForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/fields.py",
+      "context": "FunctionDef:selectable_repair_maintenances",
+      "statement": "AssetMaintenance.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/import_forms.py",
+      "context": "ClassDef:ContactBulkImportForm/FunctionDef:_find_existing",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/import_forms.py",
+      "context": "ClassDef:SiteBulkImportForm/FunctionDef:_find_existing",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/import_forms.py",
+      "context": "ClassDef:WarrantyBulkImportForm/FunctionDef:_is_duplicate",
+      "statement": "Warranty.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/request_forms.py",
+      "context": "ClassDef:AssetReceiveForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/request_forms.py",
+      "context": "ClassDef:AssetRequestActionForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/request_forms.py",
+      "context": "ClassDef:AssetRequestForm/FunctionDef:__init__",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/request_forms.py",
+      "context": "ClassDef:AssetRequestForm/FunctionDef:__init__",
+      "statement": "AssetHolder.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/request_forms.py",
+      "context": "ClassDef:AssetRequestForm/FunctionDef:__init__",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/request_forms.py",
+      "context": "ClassDef:AssetRequestForm/FunctionDef:__init__",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/request_forms.py",
+      "context": "ClassDef:AssetRequestForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/supplier_form.py",
+      "context": "ClassDef:SupplierForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/forms/supplier_form.py",
+      "context": "ClassDef:SupplierForm",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/__init__.py",
+      "context": "FunctionDef:_resolve_custody_template",
+      "statement": "CustodyTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/__init__.py",
+      "context": "FunctionDef:active_assignment_of",
+      "statement": "AssetAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/request_fulfillment.py",
+      "context": "FunctionDef:_manually_complete_group",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/request_fulfillment.py",
+      "context": "FunctionDef:request_fulfillment_labels",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/specification_writers.py",
+      "context": "FunctionDef:apply_asset_specification_patch",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/specification_writers.py",
+      "context": "FunctionDef:authorize_generic_owner_scope",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/specification_writers.py",
+      "context": "FunctionDef:merge_generic_asset_data",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/specifications/_history_commands.py",
+      "context": "FunctionDef:_cleanup_asset_locked",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/specifications/_history_commands.py",
+      "context": "FunctionDef:_preview_asset_locked",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/services/specifications/commands.py",
+      "context": "FunctionDef:_update_asset_locked",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/signals.py",
+      "context": "FunctionDef:auto_fulfill_asset_requests",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/tasks/depreciation.py",
+      "context": "FunctionDef:calculate_depreciation",
+      "statement": "Asset.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/tasks/intune_sync.py",
+      "context": "FunctionDef:_run_sync",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/tasks/intune_sync.py",
+      "context": "FunctionDef:_stamp_discovery_facts",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/tasks/intune_sync.py",
+      "context": "FunctionDef:_sync_device_software",
+      "statement": "InstalledSoftware.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/tasks/intune_sync.py",
+      "context": "FunctionDef:_sync_device_software",
+      "statement": "Software.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/tasks/requests.py",
+      "context": "FunctionDef:notify_new_request_task",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_request_views.py",
+      "context": "ClassDef:AssetRequestDeleteView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_request_views.py",
+      "context": "ClassDef:AssetRequestDetailView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_request_views.py",
+      "context": "ClassDef:AssetRequestEditView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_request_views.py",
+      "context": "ClassDef:AssetRequestListView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_request_views.py",
+      "context": "ClassDef:AssetRequestQueueView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetAuditView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetBulkDeleteView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetBulkEditView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetCheckinView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetCheckoutView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetDeleteView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetDetailView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetDetailView",
+      "statement": "AssetAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetDetailView/FunctionDef:get_context_data",
+      "statement": "AssetAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetEditView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/asset_views.py",
+      "context": "ClassDef:AssetListView",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/bulk_scan_views.py",
+      "context": "FunctionDef:_submission_batch_error",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/disposal_views.py",
+      "context": "ClassDef:AssetDisposalDeleteView",
+      "statement": "AssetDisposal.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/disposal_views.py",
+      "context": "ClassDef:AssetDisposalEditView",
+      "statement": "AssetDisposal.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/disposal_views.py",
+      "context": "ClassDef:AssetDisposeActionView",
+      "statement": "AssetDisposal.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/maintenance_views.py",
+      "context": "ClassDef:AssetMaintenanceDeleteView",
+      "statement": "AssetMaintenance.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/maintenance_views.py",
+      "context": "ClassDef:AssetMaintenanceDetailView",
+      "statement": "AssetMaintenance.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/maintenance_views.py",
+      "context": "ClassDef:AssetMaintenanceEditView",
+      "statement": "AssetMaintenance.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/maintenance_views.py",
+      "context": "ClassDef:AssetMaintenanceListView",
+      "statement": "AssetMaintenance.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestApproveView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestCancelView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestClaimView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestCreateView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestDenyView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestDetailView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestDetailView/FunctionDef:get_context_data",
+      "statement": "FulfillmentLink.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestListView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/request_views.py",
+      "context": "ClassDef:RequestMarkFulfilledView",
+      "statement": "AssetRequest.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/reservation_views.py",
+      "context": "ClassDef:AssetReservationDeleteView",
+      "statement": "AssetReservation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/reservation_views.py",
+      "context": "ClassDef:AssetReservationDetailView",
+      "statement": "AssetReservation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/reservation_views.py",
+      "context": "ClassDef:AssetReservationEditView",
+      "statement": "AssetReservation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/reservation_views.py",
+      "context": "ClassDef:AssetReservationListView",
+      "statement": "AssetReservation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/supplier_views.py",
+      "context": "ClassDef:SupplierDeleteView",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/supplier_views.py",
+      "context": "ClassDef:SupplierDetailView",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/supplier_views.py",
+      "context": "ClassDef:SupplierEditView",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/supplier_views.py",
+      "context": "ClassDef:SupplierListView",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/tag_sequence_views.py",
+      "context": "ClassDef:AssetTagSequenceDeleteView",
+      "statement": "AssetTagSequence.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/tag_sequence_views.py",
+      "context": "ClassDef:AssetTagSequenceDetailView",
+      "statement": "AssetTagSequence.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/tag_sequence_views.py",
+      "context": "ClassDef:AssetTagSequenceEditView",
+      "statement": "AssetTagSequence.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/tag_sequence_views.py",
+      "context": "ClassDef:AssetTagSequenceListView",
+      "statement": "AssetTagSequence.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/warranty_views.py",
+      "context": "ClassDef:WarrantyDeleteView",
+      "statement": "Warranty.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/warranty_views.py",
+      "context": "ClassDef:WarrantyDetailView",
+      "statement": "Warranty.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/warranty_views.py",
+      "context": "ClassDef:WarrantyEditView",
+      "statement": "Warranty.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/assets/views/warranty_views.py",
+      "context": "ClassDef:WarrantyListView",
+      "statement": "Warranty.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/serializers.py",
+      "context": "ClassDef:AssetAuditSerializer",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/serializers.py",
+      "context": "ClassDef:AuditSessionSerializer",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/serializers.py",
+      "context": "ClassDef:CustodyTemplateSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/serializers.py",
+      "context": "ClassDef:CustodyTemplateSerializer",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/serializers.py",
+      "context": "ClassDef:SignatureProviderConfigSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/views.py",
+      "context": "ClassDef:AssetMaintenanceViewSet",
+      "statement": "AssetMaintenance.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/views.py",
+      "context": "ClassDef:AuditSessionViewSet",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/views.py",
+      "context": "ClassDef:CustodyTemplateViewSet",
+      "statement": "CustodyTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/api/views.py",
+      "context": "ClassDef:SignatureProviderConfigViewSet",
+      "statement": "SignatureProviderConfig.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/filters.py",
+      "context": "ClassDef:AssetAuditFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/filters.py",
+      "context": "ClassDef:AssetAuditFilterSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/filters.py",
+      "context": "ClassDef:AssetMaintenanceFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/filters.py",
+      "context": "ClassDef:AuditSessionFilterSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/filters.py",
+      "context": "ClassDef:CustodyReceiptFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/filters.py",
+      "context": "ClassDef:CustodyReceiptFilterSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms.py",
+      "context": "ClassDef:AssetMaintenanceForm",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms.py",
+      "context": "ClassDef:AssetMaintenanceForm/FunctionDef:_selectable_loaners",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms.py",
+      "context": "ClassDef:CustodyTemplateForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms.py",
+      "context": "ClassDef:CustodyTemplateForm",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms.py",
+      "context": "ClassDef:SignatureProviderConfigForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms_audit.py",
+      "context": "ClassDef:AssetAuditForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms_audit.py",
+      "context": "ClassDef:AuditSessionForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/forms_audit.py",
+      "context": "ClassDef:AuditSessionForm/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/services.py",
+      "context": "FunctionDef:_book_handoff_delivery",
+      "statement": "CustodyHandoffDelivery.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/services.py",
+      "context": "FunctionDef:_book_handoff_delivery",
+      "statement": "CustodySigningSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/services.py",
+      "context": "FunctionDef:resolve_custody_handoff",
+      "statement": "CustodySigningSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "ClassDef:CustodyReceiptDetailView/FunctionDef:get_context_data",
+      "statement": "CustodySigningSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "ClassDef:CustodyTemplateDeleteView",
+      "statement": "CustodyTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "ClassDef:CustodyTemplateDetailView",
+      "statement": "CustodyTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "ClassDef:CustodyTemplateEditView",
+      "statement": "CustodyTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "ClassDef:CustodyTemplateListView",
+      "statement": "CustodyTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "ClassDef:SignatureProviderConfigListView",
+      "statement": "SignatureProviderConfig.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "ClassDef:_ProviderConfigQuerysetMixin",
+      "statement": "SignatureProviderConfig.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views.py",
+      "context": "FunctionDef:_custody_receipt_export_payload",
+      "statement": "CustodySigningSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionCloseView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionCreateView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionDeleteView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionDetailView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionFlagMissingView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionListView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionRehomeView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/compliance/views_audit.py",
+      "context": "ClassDef:AuditSessionStartView",
+      "statement": "AuditSession.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/core/forms/base.py",
+      "context": "FunctionDef:tenant_rows_exist",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/serializers.py",
+      "context": "ClassDef:AlertRuleSerializer",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/serializers.py",
+      "context": "ClassDef:EventRuleSerializer",
+      "statement": "WebhookEndpoint.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "ClassDef:AlertLogViewSet",
+      "statement": "AlertLog.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "ClassDef:AlertRuleViewSet",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "ClassDef:EventRuleViewSet",
+      "statement": "EventRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "ClassDef:JournalEntryViewSet",
+      "statement": "JournalEntry.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "ClassDef:NotificationChannelViewSet",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "ClassDef:WebhookDeliveryViewSet",
+      "statement": "WebhookDelivery.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "ClassDef:WebhookEndpointViewSet",
+      "statement": "WebhookEndpoint.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/api/views.py",
+      "context": "FunctionDef:_delivery_queryset_for_user",
+      "statement": "WebhookDelivery.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/attachment_views.py",
+      "context": "ClassDef:JournalEntryListView",
+      "statement": "JournalEntry.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/event_rule_views.py",
+      "context": "ClassDef:EventRuleDeleteView",
+      "statement": "EventRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/event_rule_views.py",
+      "context": "ClassDef:EventRuleDetailView",
+      "statement": "EventRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/event_rule_views.py",
+      "context": "ClassDef:EventRuleEditView",
+      "statement": "EventRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/event_rule_views.py",
+      "context": "ClassDef:EventRuleListView",
+      "statement": "EventRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_evaluate_rule",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_audit_overdue",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_accessories",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_accessories",
+      "statement": "AccessoryAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_accessories",
+      "statement": "AccessoryStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_components",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_components",
+      "statement": "ComponentAllocation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_components",
+      "statement": "ComponentStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_consumables",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_consumables",
+      "statement": "ConsumableAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_low_stock_consumables",
+      "statement": "ConsumableStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_upcoming_eol",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:_match_warranty_expiry",
+      "statement": "Warranty.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:evaluate_alert_rules_task",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/alerts.py",
+      "context": "FunctionDef:run_alert_rule_now",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/reports.py",
+      "context": "FunctionDef:generate_scheduled_report_task",
+      "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/tasks/webhooks.py",
+      "context": "FunctionDef:_load_delivery_for_actor",
+      "statement": "WebhookDelivery.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertAcknowledgeView",
+      "statement": "AlertLog.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertLogListView",
+      "statement": "AlertLog.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertLogListView/FunctionDef:get_context_data",
+      "statement": "AlertLog.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertResolveView",
+      "statement": "AlertLog.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertRuleBulkDeleteView",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertRuleCreateView",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertRuleDeleteView",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertRuleDetailView",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertRuleListView",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertRuleRunNowView",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:AlertRuleUpdateView",
+      "statement": "AlertRule.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:NotificationChannelBulkDeleteView",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:NotificationChannelCreateView",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:NotificationChannelDeleteView",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:NotificationChannelListView",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:NotificationChannelTestView",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/alerts.py",
+      "context": "ClassDef:NotificationChannelUpdateView",
+      "statement": "NotificationChannel.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ReportTemplateBulkDeleteView",
+      "statement": "ReportTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ReportTemplateCreateView",
+      "statement": "ReportTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ReportTemplateDeleteView",
+      "statement": "ReportTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ReportTemplateDetailView",
+      "statement": "ReportTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ReportTemplateListView",
+      "statement": "ReportTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ReportTemplatePreviewView/FunctionDef:post",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ReportTemplateUpdateView",
+      "statement": "ReportTemplate.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ScheduledReportBulkDeleteView",
+      "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ScheduledReportCreateView",
+      "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ScheduledReportDeleteView",
+      "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ScheduledReportListView",
+      "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/reports.py",
+      "context": "ClassDef:ScheduledReportUpdateView",
+      "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterDeleteView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterDetailView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterEditView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterListView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/webhook_views.py",
+      "context": "ClassDef:WebhookEndpointDeleteView",
+      "statement": "WebhookEndpoint.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/webhook_views.py",
+      "context": "ClassDef:WebhookEndpointDetailView",
+      "statement": "WebhookEndpoint.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/webhook_views.py",
+      "context": "ClassDef:WebhookEndpointEditView",
+      "statement": "WebhookEndpoint.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/webhook_views.py",
+      "context": "ClassDef:WebhookEndpointListView",
+      "statement": "WebhookEndpoint.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:AccessoryAssignmentSerializer",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:AccessoryStockSerializer",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:ComponentAllocationSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:ComponentAllocationSerializer",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:ComponentStockSerializer",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:ConsumableAssignmentSerializer",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:ConsumableStockSerializer",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/serializers.py",
+      "context": "ClassDef:KitItemSerializer",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:AccessoryAssignmentViewSet",
+      "statement": "AccessoryAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:AccessoryStockViewSet",
+      "statement": "AccessoryStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:AccessoryViewSet",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:ComponentAllocationViewSet",
+      "statement": "ComponentAllocation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:ComponentStockViewSet",
+      "statement": "ComponentStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:ComponentViewSet",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:ConsumableAssignmentViewSet",
+      "statement": "ConsumableAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:ConsumableStockViewSet",
+      "statement": "ConsumableStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:ConsumableViewSet",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:KitItemViewSet",
+      "statement": "KitItem.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/api/views.py",
+      "context": "ClassDef:KitViewSet",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:AccessoryAssignmentFilterSet",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:AccessoryAssignmentFilterSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:AccessoryAssignmentFilterSet",
+      "statement": "Location.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:AccessoryFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:AccessoryStockFilterSet",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:AccessoryStockFilterSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ComponentAllocationFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ComponentAllocationFilterSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ComponentAllocationFilterSet",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ComponentAllocationFilterSet",
+      "statement": "Location.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ComponentFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ComponentStockFilterSet",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ComponentStockFilterSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ConsumableAssignmentFilterSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ConsumableAssignmentFilterSet",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ConsumableAssignmentFilterSet",
+      "statement": "Location.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ConsumableFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ConsumableStockFilterSet",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:ConsumableStockFilterSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:KitFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:KitItemFilterSet",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:KitItemFilterSet",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:KitItemFilterSet",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/filters.py",
+      "context": "ClassDef:KitItemFilterSet",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/accessory_forms.py",
+      "context": "ClassDef:AccessoryCheckoutForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/accessory_forms.py",
+      "context": "ClassDef:AccessoryCheckoutForm/FunctionDef:clean",
+      "statement": "AccessoryStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/accessory_forms.py",
+      "context": "ClassDef:AccessoryForm",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/accessory_forms.py",
+      "context": "ClassDef:AccessoryStockForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/accessory_forms.py",
+      "context": "ClassDef:AccessoryStockModalForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/base_forms.py",
+      "context": "ClassDef:BaseCheckoutForm",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/base_forms.py",
+      "context": "ClassDef:BaseCheckoutForm",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/base_forms.py",
+      "context": "ClassDef:BaseCheckoutForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/base_forms.py",
+      "context": "ClassDef:BaseCheckoutForm/FunctionDef:__init__",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/base_forms.py",
+      "context": "ClassDef:BaseCheckoutForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentAllocationForm",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentAllocationForm",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentAllocationForm",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentAllocationForm",
+      "statement": "Location.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentAllocationForm/FunctionDef:__init__",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentAllocationForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentCheckoutForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentCheckoutForm/FunctionDef:clean",
+      "statement": "ComponentStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentForm",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentStockForm",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentStockForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentStockForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/component_forms.py",
+      "context": "ClassDef:ComponentStockModalForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/consumable_forms.py",
+      "context": "ClassDef:ConsumableCheckoutForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/consumable_forms.py",
+      "context": "ClassDef:ConsumableCheckoutForm/FunctionDef:clean",
+      "statement": "ConsumableStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/consumable_forms.py",
+      "context": "ClassDef:ConsumableForm",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/consumable_forms.py",
+      "context": "ClassDef:ConsumableForm/FunctionDef:clean",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/consumable_forms.py",
+      "context": "ClassDef:ConsumableStockForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/consumable_forms.py",
+      "context": "ClassDef:ConsumableStockModalForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/import_forms.py",
+      "context": "ClassDef:KitBulkImportForm/FunctionDef:_plan_row",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/kit_forms.py",
+      "context": "ClassDef:KitCheckoutForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/kit_forms.py",
+      "context": "FunctionDef:kit_target_tenant_queryset",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/forms/kit_forms.py",
+      "context": "FunctionDef:tenant_group_tenant_ids",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:accessories",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:accessory",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:component",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:components",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:consumable",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:consumables",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:kit",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/schema.py",
+      "context": "ClassDef:Query/FunctionDef:kits",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/services.py",
+      "context": "FunctionDef:_authorized_return_assignment",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/services.py",
+      "context": "FunctionDef:_license_pools",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/services.py",
+      "context": "FunctionDef:checkout_inventory_item",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/services.py",
+      "context": "FunctionDef:validate_checkout_targets",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryAssignmentListView",
+      "statement": "AccessoryAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryBulkDeleteView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryBulkEditView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryCheckinView",
+      "statement": "AccessoryAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryCheckoutView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryDeleteView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryDetailView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryEditView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryListView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryStockAdjustView",
+      "statement": "AccessoryStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryStockCreateModalView",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryStockDeleteView",
+      "statement": "AccessoryStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryStockEditView",
+      "statement": "AccessoryStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/accessory_views.py",
+      "context": "ClassDef:AccessoryStockListView",
+      "statement": "AccessoryStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentAllocationDeleteView",
+      "statement": "ComponentAllocation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentAllocationEditView",
+      "statement": "ComponentAllocation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentAllocationListView",
+      "statement": "ComponentAllocation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentCheckinView",
+      "statement": "ComponentAllocation.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentCheckoutView",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentDeleteView",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentDetailView",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentEditView",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentListView",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentStockAdjustView",
+      "statement": "ComponentStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentStockCreateModalView",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentStockDeleteView",
+      "statement": "ComponentStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentStockEditView",
+      "statement": "ComponentStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/component_views.py",
+      "context": "ClassDef:ComponentStockListView",
+      "statement": "ComponentStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableAssignmentListView",
+      "statement": "ConsumableAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableBulkDeleteView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableBulkEditView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableCheckoutView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableDeleteView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableDetailView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableEditView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableListView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableStockAdjustView",
+      "statement": "ConsumableStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableStockCreateModalView",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableStockDeleteView",
+      "statement": "ConsumableStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableStockEditView",
+      "statement": "ConsumableStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/consumable_views.py",
+      "context": "ClassDef:ConsumableStockListView",
+      "statement": "ConsumableStock.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/kit_views.py",
+      "context": "ClassDef:KitCheckoutView",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/kit_views.py",
+      "context": "ClassDef:KitDeleteView",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/kit_views.py",
+      "context": "ClassDef:KitDetailView",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/kit_views.py",
+      "context": "ClassDef:KitEditView",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/kit_views.py",
+      "context": "ClassDef:KitItemDeleteView",
+      "statement": "KitItem.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/kit_views.py",
+      "context": "ClassDef:KitItemEditView",
+      "statement": "KitItem.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/inventory/views/kit_views.py",
+      "context": "ClassDef:KitListView",
+      "statement": "Kit.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/itambox/api/views.py",
+      "context": "ClassDef:ObjectChangeViewSet",
+      "statement": "ObjectChange.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/itambox/views/features.py",
+      "context": "ClassDef:ObjectChangeListView",
+      "statement": "ObjectChange.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSeatAssignmentSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSeatAssignmentSerializer",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSeatAssignmentSerializer",
+      "statement": "InstalledSoftware.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSeatAssignmentSerializer",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSerializer",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSerializer",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSerializer",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/serializers.py",
+      "context": "ClassDef:LicenseSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/views.py",
+      "context": "ClassDef:LicenseSeatAssignmentViewSet",
+      "statement": "LicenseSeatAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/api/views.py",
+      "context": "ClassDef:LicenseViewSet",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/filters.py",
+      "context": "ClassDef:LicenseFilterSet",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/filters.py",
+      "context": "ClassDef:LicenseFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/filters.py",
+      "context": "ClassDef:LicenseSeatAssignmentFilterSet",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/filters.py",
+      "context": "ClassDef:LicenseSeatAssignmentFilterSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/filters.py",
+      "context": "ClassDef:LicenseSeatAssignmentFilterSet",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/forms.py",
+      "context": "ClassDef:LicenseCheckOutForm",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/forms.py",
+      "context": "ClassDef:LicenseCheckOutForm/FunctionDef:__init__",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/forms.py",
+      "context": "ClassDef:LicenseForm",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/forms.py",
+      "context": "ClassDef:LicenseForm",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/schema.py",
+      "context": "ClassDef:Query/FunctionDef:license",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/schema.py",
+      "context": "ClassDef:Query/FunctionDef:licenses",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseBulkDeleteView",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseBulkEditView",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseCheckinView",
+      "statement": "LicenseSeatAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseCheckoutView",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseDeleteView",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseDetailView",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseEditView",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/licenses/views.py",
+      "context": "ClassDef:LicenseSeatAssignmentEditView",
+      "statement": "LicenseSeatAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:AssetHolderSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:ContactAssignmentSerializer",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:ContactSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:CostCenterSerializer",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:CostCenterSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:LocationSerializer",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:LocationSerializer",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:LocationSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:SiteSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:TenantGroupSerializer",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/serializers.py",
+      "context": "ClassDef:TenantSerializer",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/views.py",
+      "context": "ClassDef:AssetHolderViewSet",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/views.py",
+      "context": "ClassDef:ContactViewSet",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/views.py",
+      "context": "ClassDef:CostCenterViewSet",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/views.py",
+      "context": "ClassDef:LocationViewSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/views.py",
+      "context": "ClassDef:SiteViewSet",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/views.py",
+      "context": "ClassDef:TenantGroupViewSet",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/api/views.py",
+      "context": "ClassDef:TenantViewSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:AssetHolderFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:ContactAssignmentFilterSet",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:CostCenterFilterSet",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:CostCenterFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:LocationFilterSet",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:LocationFilterSet",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:LocationFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/filters.py",
+      "context": "ClassDef:SiteFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/assetholder_form.py",
+      "context": "ClassDef:AssetHolderForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/contactrole_form.py",
+      "context": "ClassDef:ContactAssignmentForm",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/costcenter_form.py",
+      "context": "ClassDef:CostCenterForm",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/costcenter_form.py",
+      "context": "ClassDef:CostCenterForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/costcenter_form.py",
+      "context": "ClassDef:CostCenterForm/FunctionDef:__init__",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/location_form.py",
+      "context": "ClassDef:LocationForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/location_form.py",
+      "context": "ClassDef:LocationForm",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/location_form.py",
+      "context": "ClassDef:LocationForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/location_form.py",
+      "context": "ClassDef:LocationForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/location_form.py",
+      "context": "ClassDef:LocationForm/FunctionDef:__init__",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/membership_form.py",
+      "context": "ClassDef:ManagedRoleGrantForm/FunctionDef:__init__",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/membership_form.py",
+      "context": "ClassDef:MembershipForm/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/resource_grant_form.py",
+      "context": "ClassDef:TenantResourceGrantForm/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 3
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/resource_grant_form.py",
+      "context": "ClassDef:TenantResourceGrantForm/FunctionDef:__init__",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/site_form.py",
+      "context": "ClassDef:SiteForm/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/tenant_form.py",
+      "context": "ClassDef:TenantForm",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/tenant_form.py",
+      "context": "ClassDef:TenantForm/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 3
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/forms/tenantgroup_form.py",
+      "context": "ClassDef:TenantGroupForm",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/access_scope.py",
+      "context": "FunctionDef:_authorization_evidence",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/access_scope.py",
+      "context": "FunctionDef:_fresh_live_descendant_tenant_group_ids",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/access_scope.py",
+      "context": "FunctionDef:_live_tenant_ids",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/access_scope.py",
+      "context": "FunctionDef:_load_group_topology",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/access_scope.py",
+      "context": "FunctionDef:_select_requested_tenants",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/access_scope.py",
+      "context": "FunctionDef:_select_requested_tenants",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/resource_access.py",
+      "context": "FunctionDef:_resource_grant_container_ids",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/resource_access.py",
+      "context": "FunctionDef:visible_to_containers",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/resource_grants.py",
+      "context": "FunctionDef:revoke_resource_grant",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/role_grant_validation.py",
+      "context": "FunctionDef:_has_live_tenant_group_scope",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/role_grant_validation.py",
+      "context": "FunctionDef:_validate_explicit_managed_scope",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/rolegrants.py",
+      "context": "FunctionDef:managed_target_tenants_qs",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/services/tenant_archive.py",
+      "context": "FunctionDef:restore_tenant",
+      "statement": "Tenant.objects",
+      "count": 3
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/assetholder_views.py",
+      "context": "ClassDef:AssetHolderBulkDeleteView",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/assetholder_views.py",
+      "context": "ClassDef:AssetHolderBulkEditView",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/assetholder_views.py",
+      "context": "ClassDef:AssetHolderDeleteView",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/assetholder_views.py",
+      "context": "ClassDef:AssetHolderDetailView",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/assetholder_views.py",
+      "context": "ClassDef:AssetHolderEditView",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/assetholder_views.py",
+      "context": "ClassDef:AssetHolderListView",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/contact_views.py",
+      "context": "ClassDef:ContactBulkDeleteView",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/contact_views.py",
+      "context": "ClassDef:ContactBulkEditView",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/contact_views.py",
+      "context": "ClassDef:ContactDeleteView",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/contact_views.py",
+      "context": "ClassDef:ContactDetailView",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/contact_views.py",
+      "context": "ClassDef:ContactEditView",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/contact_views.py",
+      "context": "ClassDef:ContactListView",
+      "statement": "Contact.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/costcenter_views.py",
+      "context": "ClassDef:CostCenterBulkDeleteView",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/costcenter_views.py",
+      "context": "ClassDef:CostCenterBulkEditView",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/costcenter_views.py",
+      "context": "ClassDef:CostCenterDeleteView",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/costcenter_views.py",
+      "context": "ClassDef:CostCenterDetailView",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/costcenter_views.py",
+      "context": "ClassDef:CostCenterEditView",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/costcenter_views.py",
+      "context": "ClassDef:CostCenterListView",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/location_views.py",
+      "context": "ClassDef:LocationBulkDeleteView",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/location_views.py",
+      "context": "ClassDef:LocationBulkEditView",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/location_views.py",
+      "context": "ClassDef:LocationDeleteView",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/location_views.py",
+      "context": "ClassDef:LocationDetailView",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/location_views.py",
+      "context": "ClassDef:LocationEditView",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/location_views.py",
+      "context": "ClassDef:LocationListView",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/membership_views.py",
+      "context": "ClassDef:MembershipCreateView/FunctionDef:_authorized_tenant",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/membership_views.py",
+      "context": "ClassDef:MembershipListView/FunctionDef:_context_tenant_ids",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/membership_views.py",
+      "context": "ClassDef:MembershipListView/FunctionDef:get_queryset",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/provider_views.py",
+      "context": "ClassDef:TechnicianQuickAddView/FunctionDef:get",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/provider_views.py",
+      "context": "FunctionDef:_provider_tenants_with_perm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/resource_grant_views.py",
+      "context": "ClassDef:TenantResourceGrantExpiryRunDetailView",
+      "statement": "TenantResourceGrantExpiryRun.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/resource_grant_views.py",
+      "context": "ClassDef:TenantResourceGrantExpiryRunDetailView/FunctionDef:get_queryset",
+      "statement": "TenantResourceGrantExpiryRun.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/resource_grant_views.py",
+      "context": "ClassDef:TenantResourceGrantExpiryRunListView/FunctionDef:get_queryset",
+      "statement": "TenantResourceGrantExpiryRun.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/resource_grant_views.py",
+      "context": "FunctionDef:_run_owner_ids",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/role_views.py",
+      "context": "ClassDef:RoleBulkDeleteView",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/role_views.py",
+      "context": "ClassDef:RoleDeleteView",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/role_views.py",
+      "context": "ClassDef:RoleDetailView",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/role_views.py",
+      "context": "ClassDef:RoleDetailView/FunctionDef:get_queryset",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/role_views.py",
+      "context": "ClassDef:RoleEditView",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/role_views.py",
+      "context": "ClassDef:RoleEditView/FunctionDef:get_form_kwargs",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/role_views.py",
+      "context": "ClassDef:RoleListView",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/site_views.py",
+      "context": "ClassDef:SiteBulkDeleteView",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/site_views.py",
+      "context": "ClassDef:SiteBulkEditView",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/site_views.py",
+      "context": "ClassDef:SiteDeleteView",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/site_views.py",
+      "context": "ClassDef:SiteDetailView",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/site_views.py",
+      "context": "ClassDef:SiteEditView",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/site_views.py",
+      "context": "ClassDef:SiteListView",
+      "statement": "Site.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantBulkDeleteView",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantBulkEditView",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantDeleteView",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantDetailView",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantDetailView/FunctionDef:get_context_data",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantEditView",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantListView",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenant_views.py",
+      "context": "ClassDef:TenantManagedTenantsTabView/FunctionDef:get",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenantgroup_views.py",
+      "context": "ClassDef:TenantGroupDeleteView",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenantgroup_views.py",
+      "context": "ClassDef:TenantGroupDetailView",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenantgroup_views.py",
+      "context": "ClassDef:TenantGroupEditView",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/organization/views/tenantgroup_views.py",
+      "context": "ClassDef:TenantGroupListView",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:ContractSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:ContractSerializer",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:ContractSerializer",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:ContractSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderLineSerializer",
+      "statement": "Accessory.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderLineSerializer",
+      "statement": "Component.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderLineSerializer",
+      "statement": "Consumable.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderLineSerializer",
+      "statement": "License.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderLineSerializer",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderLineSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderSerializer",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderSerializer",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/serializers.py",
+      "context": "ClassDef:PurchaseOrderSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/views.py",
+      "context": "ClassDef:ContractViewSet",
+      "statement": "Contract.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/views.py",
+      "context": "ClassDef:PurchaseOrderLineViewSet",
+      "statement": "PurchaseOrderLine.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/api/views.py",
+      "context": "ClassDef:PurchaseOrderViewSet",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:ContractDeleteView",
+      "statement": "Contract.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:ContractDetailView",
+      "statement": "Contract.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:ContractEditView",
+      "statement": "Contract.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:ContractListView",
+      "statement": "Contract.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderApproveView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderCancelView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderDeleteView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderDetailView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderEditView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderLineAddView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderLineDeleteView",
+      "statement": "PurchaseOrderLine.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderLineEditView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderListView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderOrderView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderReceiveFormView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderReceiveView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/procurement/views.py",
+      "context": "ClassDef:PurchaseOrderReopenView",
+      "statement": "PurchaseOrder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/api/serializers.py",
+      "context": "ClassDef:InstalledSoftwareSerializer",
+      "statement": "Asset.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/api/serializers.py",
+      "context": "ClassDef:InstalledSoftwareSerializer",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/api/serializers.py",
+      "context": "ClassDef:SoftwareSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/api/views.py",
+      "context": "ClassDef:InstalledSoftwareViewSet",
+      "statement": "InstalledSoftware.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/api/views.py",
+      "context": "ClassDef:SoftwareViewSet",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/schema.py",
+      "context": "ClassDef:Query/FunctionDef:software",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/schema.py",
+      "context": "ClassDef:Query/FunctionDef:software_list",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/views.py",
+      "context": "ClassDef:InstalledSoftwareEditView",
+      "statement": "InstalledSoftware.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/views.py",
+      "context": "ClassDef:SoftwareDeleteView",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/views.py",
+      "context": "ClassDef:SoftwareDetailView",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/software/views.py",
+      "context": "ClassDef:SoftwareEditView",
+      "statement": "Software.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/api/serializers.py",
+      "context": "ClassDef:SubscriptionAssignmentSerializer",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/api/serializers.py",
+      "context": "ClassDef:SubscriptionSerializer",
+      "statement": "Contract.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/api/serializers.py",
+      "context": "ClassDef:SubscriptionSerializer",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/api/serializers.py",
+      "context": "ClassDef:SubscriptionSerializer",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/api/serializers.py",
+      "context": "ClassDef:SubscriptionSerializer",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/api/views.py",
+      "context": "ClassDef:SubscriptionAssignmentViewSet",
+      "statement": "SubscriptionAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/api/views.py",
+      "context": "ClassDef:SubscriptionViewSet",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/filters.py",
+      "context": "ClassDef:SubscriptionFilterSet",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/filters.py",
+      "context": "ClassDef:SubscriptionFilterSet",
+      "statement": "Supplier.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/filters.py",
+      "context": "ClassDef:SubscriptionFilterSet",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionAssignmentForm",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionCheckoutForm",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionCheckoutForm",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionCheckoutForm/FunctionDef:__init__",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionCheckoutForm/FunctionDef:__init__",
+      "statement": "Location.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionForm",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionForm",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/forms.py",
+      "context": "ClassDef:SubscriptionForm/FunctionDef:__init__",
+      "statement": "CostCenter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/schema.py",
+      "context": "ClassDef:Query/FunctionDef:subscription",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/schema.py",
+      "context": "ClassDef:Query/FunctionDef:subscription_assignment",
+      "statement": "SubscriptionAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/schema.py",
+      "context": "ClassDef:Query/FunctionDef:subscription_assignments",
+      "statement": "SubscriptionAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/schema.py",
+      "context": "ClassDef:Query/FunctionDef:subscriptions",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/tasks.py",
+      "context": "FunctionDef:_notify_pending_renewal_warning",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/tasks.py",
+      "context": "FunctionDef:check_subscription_expiries_and_reminders",
+      "statement": "Subscription.objects",
+      "count": 4
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionAssignmentDeleteView",
+      "statement": "SubscriptionAssignment.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionBulkDeleteView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionBulkEditView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionCancelView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionCheckoutView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionDeleteView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionDetailView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionEditView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionListView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionRenewView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionResumeView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/subscriptions/views.py",
+      "context": "ClassDef:SubscriptionSuspendView",
+      "statement": "Subscription.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/api/scim/provider_views.py",
+      "context": "ClassDef:SCIMProviderMixin/FunctionDef:initial",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/api/scim/views.py",
+      "context": "ClassDef:SCIMTenantMixin/FunctionDef:initial",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/api/scim/views.py",
+      "context": "ClassDef:SCIMUserDetailView/FunctionDef:delete",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/api/scim/views.py",
+      "context": "ClassDef:SCIMUserListView/FunctionDef:_reprovision_existing_user",
+      "statement": "AssetHolder.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/forms.py",
+      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:__init__",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/forms.py",
+      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/forms.py",
+      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:__init__",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/forms.py",
+      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:clean",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/forms.py",
+      "context": "ClassDef:UserGroupForm/FunctionDef:__init__",
+      "statement": "Role.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/forms.py",
+      "context": "ClassDef:UserGroupForm/FunctionDef:__init__",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/services.py",
+      "context": "FunctionDef:_accessible_group_ids",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/services.py",
+      "context": "FunctionDef:_resolve_group_workspace",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/services.py",
+      "context": "FunctionDef:_resolve_group_workspace",
+      "statement": "TenantGroup.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/services.py",
+      "context": "FunctionDef:_resolve_tenant_workspace",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/services.py",
+      "context": "FunctionDef:workspace_choices",
+      "statement": "Tenant.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/services.py",
+      "context": "FunctionDef:workspace_choices",
+      "statement": "TenantGroup.objects",
+      "count": 2
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/views.py",
+      "context": "ClassDef:UserObjectScopeMixin/FunctionDef:has_permission",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/views.py",
+      "context": "FunctionDef:_group_admin_tenant_ids",
+      "statement": "Tenant.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/users/views.py",
+      "context": "FunctionDef:_user_scope_tenant_ids",
+      "statement": "Tenant.objects",
+      "count": 1
+    }
+  ]
 }
