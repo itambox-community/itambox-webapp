@@ -643,7 +643,7 @@ class OIDCB2LockCompositionTests(TransactionTestCase):
         connection.ensure_connection()
         backend = connection.connection
         self.assertIsNotNone(backend)
-        pid = backend.get_backend_pid()
+        pid = backend.info.backend_pid
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT set_config('application_name', %s, false)",

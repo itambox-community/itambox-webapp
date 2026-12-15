@@ -820,7 +820,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
         db = connections["default"]
         db.close()
         db.ensure_connection()
-        pid_queue.put(db.connection.get_backend_pid())
+        pid_queue.put(db.connection.info.backend_pid)
         try:
             request = RequestFactory().post(
                 "/audit-session-commit/",
@@ -840,7 +840,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
         db = connections["default"]
         db.close()
         db.ensure_connection()
-        pid_queue.put(db.connection.get_backend_pid())
+        pid_queue.put(db.connection.info.backend_pid)
         try:
             close_audit_session(self.session, user=self.user)
         except Exception as exc:
@@ -852,7 +852,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
         db = connections["default"]
         db.close()
         db.ensure_connection()
-        pid_queue.put(db.connection.get_backend_pid())
+        pid_queue.put(db.connection.info.backend_pid)
         try:
             audit_asset(
                 self.asset,
@@ -877,7 +877,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
             db = connections["default"]
             db.close()
             db.ensure_connection()
-            mutation_pid.put(db.connection.get_backend_pid())
+            mutation_pid.put(db.connection.info.backend_pid)
             try:
                 mutation(stale_session)
             except Exception as exc:
@@ -994,7 +994,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
             db = connections["default"]
             db.close()
             db.ensure_connection()
-            close_pid.put(db.connection.get_backend_pid())
+            close_pid.put(db.connection.info.backend_pid)
             try:
                 close_audit_session(self.session, user=self.user)
             except Exception as exc:  # propagate real worker failure to the assertion thread
@@ -1006,7 +1006,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
             db = connections["default"]
             db.close()
             db.ensure_connection()
-            scan_pid.put(db.connection.get_backend_pid())
+            scan_pid.put(db.connection.info.backend_pid)
             try:
                 audit_asset(
                     self.asset,
@@ -1143,7 +1143,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
             db = connections["default"]
             db.close()
             db.ensure_connection()
-            flag_pid.put(db.connection.get_backend_pid())
+            flag_pid.put(db.connection.info.backend_pid)
             try:
                 flag_missing_assets(self.session, user=self.user)
             except Exception as exc:
@@ -1189,7 +1189,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
             db = connections["default"]
             db.close()
             db.ensure_connection()
-            flag_pid.put(db.connection.get_backend_pid())
+            flag_pid.put(db.connection.info.backend_pid)
             try:
                 flag_missing_assets(self.session, user=self.user)
             except Exception as exc:
@@ -1247,7 +1247,7 @@ class AuditLifecyclePostgresRaceTests(TransactionTestCase):
             db = connections["default"]
             db.close()
             db.ensure_connection()
-            rehome_pid.put(db.connection.get_backend_pid())
+            rehome_pid.put(db.connection.info.backend_pid)
             try:
                 rehome_audit_session_mismatches(self.session, user=self.user)
             except Exception as exc:

@@ -93,6 +93,7 @@ jobs:
                 gcc \
                 libmagic1 \
                 libldap2-dev \
+                libpq-dev \
                 libsasl2-dev \
                 libssl-dev \
                 xmlsec1
@@ -102,6 +103,7 @@ jobs:
                 gcc \
                 libmagic1 \
                 libldap2-dev \
+                libpq-dev \
                 libsasl2-dev \
                 libssl-dev \
                 xmlsec1
