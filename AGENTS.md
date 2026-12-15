@@ -350,7 +350,7 @@ Default managers on tenant-aware models:
 Where scoping belongs:
 
 - Generic views (`itambox/views/generic/`) scope their own querysets. Do not re-scope a `get_queryset()` that already arrives scoped.
-- Services, tasks, GraphQL resolvers and custom views scope explicitly. `scripts/check_escape_hatches.py` catches `_base_manager` and `all_objects` in those layers, but a plain `Model.objects.filter(...)` passes it; that gap is #1154.
+- Services, tasks, GraphQL resolvers and custom views scope explicitly. `scripts/check_escape_hatches.py` catches `_base_manager` and `all_objects` in those layers, but a plain `Model.objects.filter(...)` is caught by the `unscoped-objects` rule (#1154, closed in v1.1.0).
 - `get_object_or_404` and write paths need the same treatment as list reads, because an unscoped lookup by primary key is a cross-tenant existence oracle (#1095, #1104, #1106).
 
 Soft-delete models must use `UniqueConstraint(..., condition=Q(deleted_at__isnull=True))` rather than `unique=True` on name/slug fields (active rows only must be unique). Documented exception: `Asset.asset_tag` stays unique across soft-deleted rows, so a printed tag is never reissued while the record can still be restored.

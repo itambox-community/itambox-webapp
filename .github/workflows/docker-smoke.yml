@@ -2,7 +2,7 @@ name: Docker Compose Smoke Test
 
 on:
   push:
-    branches: [master, main]
+    branches: [main]
   pull_request:
     paths:
       - "docker-compose.yml"
