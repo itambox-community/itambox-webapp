@@ -398,7 +398,7 @@ class ScheduledReportingAndAlertsTests(TestCase):
         self.assertContains(response, reverse("extras:reporttemplate_list"))
 
     @patch(
-        "extras.views.generate_scheduled_report_task",
+        "extras.views.reports.generate_scheduled_report_task",
         return_value=TaskResult(TaskStatus.TERMINAL, "report.delivery_failed", user_visible=True),
     )
     def test_trigger_reports_delivery_failure_after_successful_generation(self, mock_generate):

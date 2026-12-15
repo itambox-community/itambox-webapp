@@ -21,6 +21,7 @@
     "itambox/core/tests/test_report_designer.py",
     "itambox/core/tests/test_report_html_sanitisation.py",
     "itambox/core/tests/test_report_promotion_contracts.py",
+    "itambox/core/tests/test_reporting.py",
     "itambox/core/tests/test_seed_demo_dataset.py",
     "itambox/core/tests/test_tenant_query_efficiency.py",
     "itambox/core/tests/test_tenant_scope_resolution.py",
