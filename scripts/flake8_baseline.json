@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "canonical_python": "3.12",
-  "policy_sha256": "9f91d3779ad8b42ba0834e86d56605328566ec462b1b0d421d18dfedfe0a8272",
+  "policy_sha256": "28da4280a4dcebb2283db0936b0bf0b125238a01ae0201b698bfcf11e639ca3d",
   "findings": [
     {
       "path": "itambox/assets/api/serializers.py",
@@ -36,75 +36,27 @@
       "count": 1
     },
     {
-      "path": "itambox/assets/tables.py",
-      "code": "B907",
-      "message": "'purge_confirm' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "purge_btn = (\n                f'<a class=\"btn btn-sm btn-soft-danger\" href=\"{purge_url}\" '\n                f'hx-post=\"{purge_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{purge_confirm}\" '\n                f'title=\"{purge_title}\" aria-label=\"{purge_title}\">'\n                f'<i class=\"mdi mdi-delete-forever\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:AssetTable:body/FunctionDef:render_actions:body/If:Compare(left=Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='deleted_at'), Constant(value=None)], keywords=[]), ops=[IsNot()], comparators=[Constant(value=None)]):body",
-      "count": 1
-    },
-    {
-      "path": "itambox/assets/tables.py",
-      "code": "B907",
-      "message": "'purge_title' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "purge_btn = (\n                f'<a class=\"btn btn-sm btn-soft-danger\" href=\"{purge_url}\" '\n                f'hx-post=\"{purge_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{purge_confirm}\" '\n                f'title=\"{purge_title}\" aria-label=\"{purge_title}\">'\n                f'<i class=\"mdi mdi-delete-forever\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:AssetTable:body/FunctionDef:render_actions:body/If:Compare(left=Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='deleted_at'), Constant(value=None)], keywords=[]), ops=[IsNot()], comparators=[Constant(value=None)]):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/assets/tables.py",
-      "code": "B907",
-      "message": "'purge_url' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "purge_btn = (\n                f'<a class=\"btn btn-sm btn-soft-danger\" href=\"{purge_url}\" '\n                f'hx-post=\"{purge_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{purge_confirm}\" '\n                f'title=\"{purge_title}\" aria-label=\"{purge_title}\">'\n                f'<i class=\"mdi mdi-delete-forever\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:AssetTable:body/FunctionDef:render_actions:body/If:Compare(left=Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='deleted_at'), Constant(value=None)], keywords=[]), ops=[IsNot()], comparators=[Constant(value=None)]):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/assets/tables.py",
-      "code": "B907",
-      "message": "'restore_confirm' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "restore_btn = (\n                f'<a class=\"btn btn-sm btn-soft-success me-1\" href=\"{restore_url}\" '\n                f'hx-post=\"{restore_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{restore_confirm}\" '\n                f'title=\"{restore_title}\" aria-label=\"{restore_title}\">'\n                f'<i class=\"mdi mdi-backup-restore\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:AssetTable:body/FunctionDef:render_actions:body/If:Compare(left=Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='deleted_at'), Constant(value=None)], keywords=[]), ops=[IsNot()], comparators=[Constant(value=None)]):body",
-      "count": 1
-    },
-    {
-      "path": "itambox/assets/tables.py",
-      "code": "B907",
-      "message": "'restore_title' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "restore_btn = (\n                f'<a class=\"btn btn-sm btn-soft-success me-1\" href=\"{restore_url}\" '\n                f'hx-post=\"{restore_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{restore_confirm}\" '\n                f'title=\"{restore_title}\" aria-label=\"{restore_title}\">'\n                f'<i class=\"mdi mdi-backup-restore\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:AssetTable:body/FunctionDef:render_actions:body/If:Compare(left=Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='deleted_at'), Constant(value=None)], keywords=[]), ops=[IsNot()], comparators=[Constant(value=None)]):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/assets/tables.py",
-      "code": "B907",
-      "message": "'restore_url' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "restore_btn = (\n                f'<a class=\"btn btn-sm btn-soft-success me-1\" href=\"{restore_url}\" '\n                f'hx-post=\"{restore_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{restore_confirm}\" '\n                f'title=\"{restore_title}\" aria-label=\"{restore_title}\">'\n                f'<i class=\"mdi mdi-backup-restore\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:AssetTable:body/FunctionDef:render_actions:body/If:Compare(left=Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='deleted_at'), Constant(value=None)], keywords=[]), ops=[IsNot()], comparators=[Constant(value=None)]):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/assets/views/asset_views.py",
-      "code": "B907",
-      "message": "'self.get_object()' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "return f\"Asset '{self.get_object()}' checked in successfully.\"",
-      "context": "Module:body/ClassDef:AssetCheckinView:body/FunctionDef:get_success_message:body",
-      "count": 1
-    },
-    {
-      "path": "itambox/assets/views/asset_views.py",
-      "code": "B907",
-      "message": "'self.get_object()' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "return f\"Asset '{self.get_object()}' checked out to {result}.\"",
-      "context": "Module:body/ClassDef:AssetCheckoutView:body/FunctionDef:get_success_message:body",
-      "count": 1
-    },
-    {
-      "path": "itambox/assets/views/request_views.py",
+      "path": "itambox/core/auth/ldap.py",
       "code": "C901",
-      "message": "'approve_asset_request' is too complex (14)",
-      "source": "def approve_asset_request(request_instance, user, request=None, **kwargs):",
-      "context": "Module:body/FunctionDef:approve_asset_request:self",
+      "message": "'MultiTenantLDAPBackend.authenticate' is too complex (12)",
+      "source": "    def authenticate(self, request, username=None, password=None, **kwargs):",
+      "context": "Module:body/ClassDef:MultiTenantLDAPBackend:body/FunctionDef:authenticate:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/auth/ldap.py",
+      "code": "C901",
+      "message": "'TenantLDAPSettings.__getattr__' is too complex (13)",
+      "source": "    def __getattr__(self, name):",
+      "context": "Module:body/ClassDef:TenantLDAPSettings:body/FunctionDef:__getattr__:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/auth/ldap.py",
+      "code": "C901",
+      "message": "'TryExcept 27' is too complex (13)",
+      "source": "try:",
+      "context": "Module:body/Try:self",
       "count": 1
     },
     {
@@ -172,11 +124,27 @@
       "count": 1
     },
     {
+      "path": "itambox/core/management/commands/_seed/history.py",
+      "code": "C901",
+      "message": "'SeedHistoryMixin._simulate_history' is too complex (29)",
+      "source": "    def _simulate_history(self):  # (complex-but-linear, keep together)",
+      "context": "Module:body/ClassDef:SeedHistoryMixin:body/FunctionDef:_simulate_history:self",
+      "count": 1
+    },
+    {
       "path": "itambox/core/management/commands/_seed/licensing.py",
       "code": "C901",
       "message": "'SeedLicensingMixin._seed_licensing' is too complex (11)",
       "source": "    def _seed_licensing(self):",
       "context": "Module:body/ClassDef:SeedLicensingMixin:body/FunctionDef:_seed_licensing:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/management/commands/_seed/lifecycle.py",
+      "code": "C901",
+      "message": "'SeedLifecycleMixin._seed_lifecycle' is too complex (30)",
+      "source": "    def _seed_lifecycle(self):  # (complex-but-linear, keep together)",
+      "context": "Module:body/ClassDef:SeedLifecycleMixin:body/FunctionDef:_seed_lifecycle:self",
       "count": 1
     },
     {
@@ -214,6 +182,14 @@
     {
       "path": "itambox/core/management/commands/prune_changelog.py",
       "code": "C901",
+      "message": "'Command._prune_expiry_runs' is too complex (13)",
+      "source": "    def _prune_expiry_runs(self, *, now, global_days, tenant, batch_size, dry_run, archive_writer):",
+      "context": "Module:body/ClassDef:Command:body/FunctionDef:_prune_expiry_runs:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/management/commands/prune_changelog.py",
+      "code": "C901",
       "message": "'Command.handle' is too complex (13)",
       "source": "    def handle(self, *args, **options):",
       "context": "Module:body/ClassDef:Command:body/FunctionDef:handle:self",
@@ -233,6 +209,14 @@
       "message": "'ChangeLoggingMixin._log_change' is too complex (11)",
       "source": "    def _log_change(self, action, prechange_data=None, postchange_data=None, message=\"\", user=None):",
       "context": "Module:body/ClassDef:ChangeLoggingMixin:body/FunctionDef:_log_change:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/models.py",
+      "code": "C901",
+      "message": "'_AuthorizedCollector.delete' is too complex (19)",
+      "source": "    def delete(self):  # mirrors django.db.models.deletion.Collector.delete",
+      "context": "Module:body/ClassDef:_AuthorizedCollector:body/FunctionDef:delete:self",
       "count": 1
     },
     {
@@ -277,94 +261,6 @@
     },
     {
       "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "\"attrs['title']\" is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "button = (\n                    f'<a class=\"btn btn-sm {ghost_class}\" href=\"{url}\" type=\"button\" '\n                    f'title=\"{attrs[\"title\"]}\" aria-label=\"{attrs[\"title\"]}\">{icon}</a>'\n                )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/For:Tuple(elts=[Name(id='idx', ctx=Store()), Tuple(elts=[Name(id='action', ctx=Store()), Name(id='attrs', ctx=Store())], ctx=Store())], ctx=Store()):Call(func=Name(id='enumerate', ctx=Load()), args=[Call(func=Attribute(value=Attribute(value=Name(id='self', ctx=Load()), attr='actions', ctx=Load()), attr='items', ctx=Load()), args=[], keywords=[])], keywords=[]):body/If:BoolOp(op=Or(), values=[Compare(left=Call(func=Name(id='len', ctx=Load()), args=[Attribute(value=Name(id='self', ctx=Load()), attr='actions', ctx=Load())], keywords=[]), ops=[Eq()], comparators=[Constant(value=1)]), BoolOp(op=And(), values=[Attribute(value=Name(id='self', ctx=Load()), attr='split_actions', ctx=Load()), Compare(left=Name(id='idx', ctx=Load()), ops=[Eq()], comparators=[Constant(value=0)])])]):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'clone_title' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "clone_html = (\n                f'<a class=\"btn btn-sm btn-action me-1\" href=\"{clone_url}\" '\n                f'title=\"{clone_title}\" aria-label=\"{clone_title}\">'\n                f'<i class=\"mdi mdi-content-copy\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/For:Name(id='clone_kwargs', ctx=Store()):Tuple(elts=[Dict(keys=[Constant(value='pk')], values=[Attribute(value=Name(id='record', ctx=Load()), attr='pk', ctx=Load())]), Dict(keys=[Constant(value='slug')], values=[Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='slug'), Constant(value=None)], keywords=[])])], ctx=Load()):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'clone_url' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "clone_html = (\n                f'<a class=\"btn btn-sm btn-action me-1\" href=\"{clone_url}\" '\n                f'title=\"{clone_title}\" aria-label=\"{clone_title}\">'\n                f'<i class=\"mdi mdi-content-copy\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/For:Name(id='clone_kwargs', ctx=Store()):Tuple(elts=[Dict(keys=[Constant(value='pk')], values=[Attribute(value=Name(id='record', ctx=Load()), attr='pk', ctx=Load())]), Dict(keys=[Constant(value='slug')], values=[Call(func=Name(id='getattr', ctx=Load()), args=[Name(id='record', ctx=Load()), Constant(value='slug'), Constant(value=None)], keywords=[])])], ctx=Load()):body",
-      "count": 1
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'purge_confirm' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "purge_btn = (\n                f'<a class=\"btn btn-sm btn-soft-danger\" href=\"{purge_url}\" '\n                f'hx-post=\"{purge_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{purge_confirm}\" '\n                f'title=\"{purge_title}\" aria-label=\"{purge_title}\">'\n                f'<i class=\"mdi mdi-delete-forever\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/If:Name(id='is_deleted', ctx=Load()):body",
-      "count": 1
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'purge_title' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "purge_btn = (\n                f'<a class=\"btn btn-sm btn-soft-danger\" href=\"{purge_url}\" '\n                f'hx-post=\"{purge_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{purge_confirm}\" '\n                f'title=\"{purge_title}\" aria-label=\"{purge_title}\">'\n                f'<i class=\"mdi mdi-delete-forever\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/If:Name(id='is_deleted', ctx=Load()):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'purge_url' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "purge_btn = (\n                f'<a class=\"btn btn-sm btn-soft-danger\" href=\"{purge_url}\" '\n                f'hx-post=\"{purge_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{purge_confirm}\" '\n                f'title=\"{purge_title}\" aria-label=\"{purge_title}\">'\n                f'<i class=\"mdi mdi-delete-forever\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/If:Name(id='is_deleted', ctx=Load()):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'restore_confirm' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "restore_btn = (\n                f'<a class=\"btn btn-sm btn-soft-success me-1\" href=\"{restore_url}\" '\n                f'hx-post=\"{restore_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{restore_confirm}\" '\n                f'title=\"{restore_title}\" aria-label=\"{restore_title}\">'\n                f'<i class=\"mdi mdi-backup-restore\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/If:Name(id='is_deleted', ctx=Load()):body",
-      "count": 1
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'restore_title' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "restore_btn = (\n                f'<a class=\"btn btn-sm btn-soft-success me-1\" href=\"{restore_url}\" '\n                f'hx-post=\"{restore_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{restore_confirm}\" '\n                f'title=\"{restore_title}\" aria-label=\"{restore_title}\">'\n                f'<i class=\"mdi mdi-backup-restore\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/If:Name(id='is_deleted', ctx=Load()):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'restore_url' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "restore_btn = (\n                f'<a class=\"btn btn-sm btn-soft-success me-1\" href=\"{restore_url}\" '\n                f'hx-post=\"{restore_url}\" hx-target=\"#object-list-dynamic-content\" '\n                f'hx-confirm=\"{restore_confirm}\" '\n                f'title=\"{restore_title}\" aria-label=\"{restore_title}\">'\n                f'<i class=\"mdi mdi-backup-restore\"></i></a>'\n            )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/If:Name(id='is_deleted', ctx=Load()):body",
-      "count": 2
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'url' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "button = (\n                    f'<a class=\"btn btn-sm {ghost_class}\" href=\"{url}\" type=\"button\" '\n                    f'title=\"{attrs[\"title\"]}\" aria-label=\"{attrs[\"title\"]}\">{icon}</a>'\n                )",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/For:Tuple(elts=[Name(id='idx', ctx=Store()), Tuple(elts=[Name(id='action', ctx=Store()), Name(id='attrs', ctx=Store())], ctx=Store())], ctx=Store()):Call(func=Name(id='enumerate', ctx=Load()), args=[Call(func=Attribute(value=Attribute(value=Name(id='self', ctx=Load()), attr='actions', ctx=Load()), attr='items', ctx=Load()), args=[], keywords=[])], keywords=[]):body/If:BoolOp(op=Or(), values=[Compare(left=Call(func=Name(id='len', ctx=Load()), args=[Attribute(value=Name(id='self', ctx=Load()), attr='actions', ctx=Load())], keywords=[]), ops=[Eq()], comparators=[Constant(value=1)]), BoolOp(op=And(), values=[Attribute(value=Name(id='self', ctx=Load()), attr='split_actions', ctx=Load()), Compare(left=Name(id='idx', ctx=Load()), ops=[Eq()], comparators=[Constant(value=0)])])]):body",
-      "count": 1
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
-      "code": "B907",
-      "message": "'url' is manually surrounded by quotes, consider using the `!r` conversion flag.",
-      "source": "dropdown_links.append(f'<li><a class=\"dropdown-item\" href=\"{url}\">{icon} {attrs[\"title\"]}</a></li>')",
-      "context": "Module:body/ClassDef:ActionsColumn:body/FunctionDef:render:body/For:Tuple(elts=[Name(id='idx', ctx=Store()), Tuple(elts=[Name(id='action', ctx=Store()), Name(id='attrs', ctx=Store())], ctx=Store())], ctx=Store()):Call(func=Name(id='enumerate', ctx=Load()), args=[Call(func=Attribute(value=Attribute(value=Name(id='self', ctx=Load()), attr='actions', ctx=Load()), attr='items', ctx=Load()), args=[], keywords=[])], keywords=[]):body/If:BoolOp(op=Or(), values=[Compare(left=Call(func=Name(id='len', ctx=Load()), args=[Attribute(value=Name(id='self', ctx=Load()), attr='actions', ctx=Load())], keywords=[]), ops=[Eq()], comparators=[Constant(value=1)]), BoolOp(op=And(), values=[Attribute(value=Name(id='self', ctx=Load()), attr='split_actions', ctx=Load()), Compare(left=Name(id='idx', ctx=Load()), ops=[Eq()], comparators=[Constant(value=0)])])]):orelse",
-      "count": 1
-    },
-    {
-      "path": "itambox/core/tables/columns.py",
       "code": "C901",
       "message": "'ActionsColumn.render' is too complex (23)",
       "source": "    def render(self, record, table, **kwargs):",
@@ -385,6 +281,14 @@
       "message": "'AssigneeColumn.render' is too complex (13)",
       "source": "    def render(self, value, record, bound_column, table=None):",
       "context": "Module:body/ClassDef:AssigneeColumn:body/FunctionDef:render:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/tasks/resource_grants.py",
+      "code": "C901",
+      "message": "'sweep_expired_resource_grants' is too complex (23)",
+      "source": "def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) -> TaskResult:",
+      "context": "Module:body/FunctionDef:sweep_expired_resource_grants:self",
       "count": 1
     },
     {
@@ -412,7 +316,7 @@
       "count": 1
     },
     {
-      "path": "itambox/extras/forms.py",
+      "path": "itambox/extras/forms/alerts.py",
       "code": "C901",
       "message": "'NotificationChannelForm.clean' is too complex (13)",
       "source": "    def clean(self):",
@@ -489,6 +393,22 @@
       "message": "'RoleForm.clean' is too complex (13)",
       "source": "    def clean(self):",
       "context": "Module:body/ClassDef:RoleForm:body/FunctionDef:clean:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/organization/services/resource_access.py",
+      "code": "C901",
+      "message": "'_resource_grant_container_ids' is too complex (11)",
+      "source": "def _resource_grant_container_ids(",
+      "context": "Module:body/FunctionDef:_resource_grant_container_ids:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/organization/services/resource_grants.py",
+      "code": "C901",
+      "message": "'revoke_resource_grant' is too complex (14)",
+      "source": "def revoke_resource_grant(",
+      "context": "Module:body/FunctionDef:revoke_resource_grant:self",
       "count": 1
     },
     {
@@ -569,6 +489,30 @@
       "message": "'UserPreferencesForm.__init__' is too complex (11)",
       "source": "    def __init__(self, user, *args, **kwargs):",
       "context": "Module:body/ClassDef:UserPreferencesForm:body/FunctionDef:__init__:self",
+      "count": 1
+    },
+    {
+      "path": "scripts/check_openapi_schema.py",
+      "code": "C901",
+      "message": "'load_baseline' is too complex (19)",
+      "source": "def load_baseline(path, expected_header):  # fail-closed parser validates one canonical document",
+      "context": "Module:body/FunctionDef:load_baseline:self",
+      "count": 1
+    },
+    {
+      "path": "scripts/check_openapi_schema.py",
+      "code": "C901",
+      "message": "'load_diagnostics_report' is too complex (20)",
+      "source": "def load_diagnostics_report(path, expected_header):  # strict canonical artifact parser",
+      "context": "Module:body/FunctionDef:load_diagnostics_report:self",
+      "count": 1
+    },
+    {
+      "path": "scripts/check_openapi_schema.py",
+      "code": "C901",
+      "message": "'parse_spectacular_stderr' is too complex (13)",
+      "source": "def parse_spectacular_stderr(stderr, repo_root):  # strict parser rejects every unknown line",
+      "context": "Module:body/FunctionDef:parse_spectacular_stderr:self",
       "count": 1
     }
   ]

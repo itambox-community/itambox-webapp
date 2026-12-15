@@ -41,7 +41,8 @@ class GenericObjectSerializer(serializers.Serializer[Model]):
         model: type[Model] | None = data["object_type"].model_class()
         if model is None:
             raise serializers.ValidationError({"object_type": "Invalid object type."})
-        queryset: Any = model.objects.all()
+        # typing: django-plugin-limit: type[Model] does not expose the runtime objects manager
+        queryset = model.objects.all()  # type: ignore[attr-defined]
         if hasattr(queryset, "for_scope"):
             queryset = queryset.for_scope(Scope.current())
         try:
@@ -63,7 +64,7 @@ class GenericObjectSerializer(serializers.Serializer[Model]):
         }
 
 
-class ContentTypeSerializer(serializers.ModelSerializer):
+class ContentTypeSerializer(serializers.ModelSerializer[ContentType]):
     url = serializers.HyperlinkedIdentityField(view_name="api:core_api:contenttype-detail")
 
     class Meta:

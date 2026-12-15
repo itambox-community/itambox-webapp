@@ -328,7 +328,7 @@ class Command(SystemTaskCommand):
         """Prune ObjectChange rows.
 
         TENANT-SAFE: every query below goes through ``ObjectChange._base_manager``
-        (bypasses ``TenantScopingManager``) so this never depends on -- or is
+        (explicitly unscoped) so this never depends on -- or is
         silently narrowed by -- an ambient request/task tenant context; tenant
         scoping is applied explicitly via a ``tenant_id`` filter kwarg instead.
         """
@@ -389,7 +389,7 @@ class Command(SystemTaskCommand):
         )
         return total
 
-    def _prune_expiry_runs(self, *, now, global_days, tenant, batch_size, dry_run, archive_writer):  # noqa: C901
+    def _prune_expiry_runs(self, *, now, global_days, tenant, batch_size, dry_run, archive_writer):
         """Prune terminal expiry runs by finished time, before ObjectChange rows."""
 
         terminal = {

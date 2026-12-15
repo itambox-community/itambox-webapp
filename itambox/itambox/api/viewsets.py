@@ -18,7 +18,7 @@ from core.managers import Scope, TenantScopeDeclaration, get_current_tenant, ten
 from core.tenant_scope import get_descendant_tenant_group_ids
 from itambox.api.mixins import BulkDestroyModelMixin, BulkUpdateModelMixin, ETagMixin, ObjectValidationMixin
 from itambox.api.serializers.features import ChangeLogMessageSerializer
-from itambox.api.utils import get_annotations_for_serializer, get_prefetches_for_serializer
+from itambox.api.utils import get_prefetches_for_serializer
 
 logger = logging.getLogger("itambox.api.views")
 
@@ -89,9 +89,6 @@ class BaseViewSet(GenericViewSet):
 
         if prefetch := get_prefetches_for_serializer(serializer_class, **self.field_kwargs):
             qs = qs.prefetch_related(*prefetch)
-
-        if annotations := get_annotations_for_serializer(serializer_class, **self.field_kwargs):
-            qs = qs.annotate(**annotations)
 
         return qs
 

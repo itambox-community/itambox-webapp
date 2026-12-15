@@ -241,7 +241,7 @@ class License(CustomFieldDataMixin, BookmarkableMixin, DeletableVaultModel):
 
 class LicenseSeatAssignment(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
     # No direct `tenant` field: a seat derives its tenant from its license.
-    # `tenant_lookup` lets TenantScopingSoftDeleteManager scope queries through
+    # `tenant_lookup` lets ExplicitScopeSoftDeleteManager scope queries through
     # the FK, and the `tenant` property lets DRF StrictTenantPermission enforce
     # the object-level boundary on detail/mutation endpoints.
     tenant_lookup = "license__tenant"

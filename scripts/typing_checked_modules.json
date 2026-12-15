@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "canonical_python": "3.12",
-  "next_sequence": 80,
-  "policy_sha256": "2e4c0427eb5eaea0bda97414f9204a4bd558762aeb94c81610237d6fc0d985e3",
+  "next_sequence": 85,
+  "policy_sha256": "a0f12a1b07538ce51941ab81148907e840fac3e6dd9eed213557394a7f04eaaf",
   "config": {
     "config_file": "pyproject.toml",
     "working_directory": "itambox",
@@ -80,6 +80,24 @@
         "compute_book_value",
         "resolve_policy"
       ]
+    },
+    {
+      "sequence": 83,
+      "path": "itambox/assets/services/request_authorization.py",
+      "module": "assets.services.request_authorization",
+      "issue": "#1165",
+      "note": "Whole-module admission (#1165): asset request action authorization policy.",
+      "scope": "module",
+      "symbols": []
+    },
+    {
+      "sequence": 84,
+      "path": "itambox/assets/tasks/bulk_runner.py",
+      "module": "assets.tasks.bulk_runner",
+      "issue": "#1165",
+      "note": "Whole-module admission (#1165): shared bulk asset background-task lifecycle runner.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 64,
@@ -202,12 +220,10 @@
       "sequence": 2,
       "path": "itambox/core/context.py",
       "module": "core.context",
-      "issue": "#93",
-      "note": "Slice 1 symbol admission: SystemAuthorizationContext contract value object and validation signature; surrounding request-context helpers remain outside this slice.",
-      "scope": "symbols",
-      "symbols": [
-        "SystemAuthorizationContext"
-      ]
+      "issue": "#1165",
+      "note": "Promoted to whole-module checking (#1165): all request/task ContextVar lifecycle helpers and authorization primitives typed.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 77,
@@ -272,14 +288,10 @@
       "sequence": 39,
       "path": "itambox/core/reports/contracts.py",
       "module": "core.reports.contracts",
-      "issue": "#93",
-      "note": "Slice 11 symbol admission: the immutable report request/result value objects and the ReportDefinition provider contract, including tenant scope, row/summary/chart hooks, and sample fallback signatures. Domain provider bodies and ORM implementations remain outside this projection.",
-      "scope": "symbols",
-      "symbols": [
-        "ReportDefinition",
-        "ReportRequest",
-        "ReportResult"
-      ]
+      "issue": "#1165",
+      "note": "Promoted to whole-module checking (#1165): ReportRequest, ReportResult, and ReportDefinition protocols typed.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 40,
@@ -298,15 +310,19 @@
       "sequence": 41,
       "path": "itambox/core/reports/registry.py",
       "module": "core.reports.registry",
-      "issue": "#93",
-      "note": "Slice 11 symbol admission: the report-provider registration, lazy discovery, typed lookup, and registered-identifier boundaries. Duplicate detection, discovery locking, and missing-provider failures remain unchanged.",
-      "scope": "symbols",
-      "symbols": [
-        "discover_report_providers",
-        "get_registered_report_types",
-        "get_report_provider",
-        "register_report_provider"
-      ]
+      "issue": "#1165",
+      "note": "Promoted to whole-module checking (#1165): report provider registry typed end to end.",
+      "scope": "module",
+      "symbols": []
+    },
+    {
+      "sequence": 81,
+      "path": "itambox/core/reports/rows.py",
+      "module": "core.reports.rows",
+      "issue": "#1165",
+      "note": "Whole-module admission (#1165): shared report row and group-key assembly helpers.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 55,
@@ -321,12 +337,10 @@
       "sequence": 4,
       "path": "itambox/core/tasks/context.py",
       "module": "core.tasks.context",
-      "issue": "#93",
-      "note": "Slice 3 symbol admission: the TaskContext background-task scope manager -- its constructor, entry/exit protocol, captured-context attributes, principal/tenant resolution, and the system-authorization issuing signature. The surrounding task helpers in core.tasks.* and every task payload they carry remain outside this slice.",
-      "scope": "symbols",
-      "symbols": [
-        "TaskContext"
-      ]
+      "issue": "#1165",
+      "note": "Promoted to whole-module checking (#1165): TaskContext and task_failure_audit_context typed end to end.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 16,
@@ -365,12 +379,10 @@
       "sequence": 20,
       "path": "itambox/core/tasks/utils.py",
       "module": "core.tasks.utils",
-      "issue": "#93",
-      "note": "Slice 8 symbol admission: the shared job-detail URL helper every task notification uses -- a Job id in, a URL string out, including the hand-built fallback path when reverse() fails.",
-      "scope": "symbols",
-      "symbols": [
-        "reverse_job_detail"
-      ]
+      "issue": "#1165",
+      "note": "Promoted to whole-module checking (#1165): FrozenCounts (fixed Mapping.items shadowing), TaskResult, TaskStatus, and error classification typed.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 45,
@@ -378,6 +390,15 @@
       "module": "core.tenant_access",
       "issue": "#442",
       "note": "Typed, domain-blind tenant access protocol and one explicit provider-slot port for framework and kernel callers.",
+      "scope": "module",
+      "symbols": []
+    },
+    {
+      "sequence": 80,
+      "path": "itambox/core/tenant_scope.py",
+      "module": "core.tenant_scope",
+      "issue": "#1165",
+      "note": "Whole-module admission (#1165): canonical TenantGroup tree traversal and tenant-scope provider wrappers.",
       "scope": "module",
       "symbols": []
     },
@@ -494,8 +515,7 @@
       "note": "Slice 10 AC14 admission: explicit DRF base serializer hook and OpenAPI display contracts. Framework inbound hooks use the documented DRF Any boundary; fields and representation results remain concrete.",
       "scope": "symbols",
       "symbols": [
-        "BaseModelSerializer",
-        "ValidatedModelSerializer"
+        "BaseModelSerializer"
       ]
     },
     {
@@ -508,7 +528,6 @@
       "symbols": [
         "ChoiceField",
         "ContentTypeField",
-        "RelatedObjectCountField",
         "SerializedPKRelatedField",
         "validate_gfk_target_tenant"
       ]
@@ -517,14 +536,10 @@
       "sequence": 37,
       "path": "itambox/itambox/api/serializers/__init__.py",
       "module": "itambox.api.serializers",
-      "issue": "#93",
-      "note": "Slice 10 AC14 admission: generic-object conversion and ObjectChange SerializerMethodField return contracts.",
-      "scope": "symbols",
-      "symbols": [
-        "GenericObjectSerializer",
-        "NestedUserSerializer",
-        "ObjectChangeSerializer"
-      ]
+      "issue": "#1165",
+      "note": "Promoted to whole-module checking (#1165): core API serializers typed end to end.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 25,
@@ -745,6 +760,15 @@
       "symbols": [
         "SubscriptionStatusCompatibilitySerializer"
       ]
+    },
+    {
+      "sequence": 82,
+      "path": "itambox/subscriptions/services.py",
+      "module": "subscriptions.services",
+      "issue": "#1165",
+      "note": "Whole-module admission (#1165): transactional subscription lifecycle service.",
+      "scope": "module",
+      "symbols": []
     },
     {
       "sequence": 47,

@@ -26,7 +26,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Push-run policy (#1157): every commit on main was already certified on the
+  # exact same tree by the merge queue (`merge_group`), so pushes to main run
+  # the slim fast-check set (`lint`, `template-lint`, `stylelint`, `inline-style`,
+  # `docs`, `frontend`) to keep default-branch Actions caches warm and guard
+  # against direct pushes, while skipping the redundant ~40 min certification
+  # triad (`test`, `coverage-gates`, `migration-qualification`). Pull requests,
+  # merge-queue entries, and manual dispatches always run the full triad.
   test:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     # Parallel and serial lanes run sequentially in this job; the previous
     # 60-minute budget cancelled the serial lane before the certification gates.
@@ -375,7 +383,7 @@ jobs:
     name: Coverage gates
     runs-on: ubuntu-latest
     needs: [test, migration-qualification]
-    if: always()
+    if: always() && github.event_name != 'push'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -774,6 +782,7 @@ jobs:
   # workflow_dispatch (release qualification).
   migration-qualification:
     name: Migration & seed qualification
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     # The relevance decision is published so the downstream coverage gates can

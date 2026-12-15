@@ -557,12 +557,15 @@ class TemplateTagTestCase(TestCase):
         super().setUp()
         self._orig_contents = registry._plugin_template_contents.copy()
         self._orig_sources = registry._plugin_template_content_sources.copy()
+        self._orig_frozen = registry._plugins_frozen
         registry._plugin_template_contents.clear()
         registry._plugin_template_content_sources.clear()
+        registry._plugins_frozen = False
 
     def tearDown(self):
         registry._plugin_template_contents = self._orig_contents
         registry._plugin_template_content_sources = self._orig_sources
+        registry._plugins_frozen = self._orig_frozen
         super().tearDown()
 
     def test_template_tag_rendering_and_error_handling(self):
@@ -1660,3 +1663,103 @@ class PluginSecretRedactionTestCase(SimpleTestCase):
                 self.assertIn("https://visible.example", row["error"])
                 self.assertNotIn(secret, "\n".join(logs.output))
                 self.assertIn("https://visible.example", "\n".join(logs.output))
+
+
+class SubstrateHygieneTests(SimpleTestCase):
+    """Regression tests for #1162 Part 2 substrate contracts."""
+
+    def test_plugin_config_defaults_are_immutable_and_inherited_ready_composes(self):
+        from types import MappingProxyType
+
+        from itambox.plugins import PluginConfig
+
+        self.assertIsInstance(PluginConfig.settings_schema, MappingProxyType)
+        self.assertIsInstance(PluginConfig.middleware, tuple)
+        self.assertIsInstance(PluginConfig.django_apps, tuple)
+        with self.assertRaises(TypeError):
+            PluginConfig.settings_schema["x"] = {}  # type: ignore[index]
+
+        calls = []
+
+        class BasePlugin(PluginConfig):
+            name = "base_plugin"
+            verbose_name = "Base"
+
+            def ready(self):
+                calls.append("base")
+
+        class ChildPlugin(BasePlugin):
+            name = "child_plugin"
+            verbose_name = "Child"
+
+        self.assertTrue(getattr(ChildPlugin.ready, "_itambox_composed", False))
+
+    def test_registry_returns_immutable_snapshots_and_clears_all_hooks(self):
+        from itambox.registry import Registry
+
+        reg = Registry()
+        ran = []
+
+        def hook():
+            ran.append("ok")
+
+        reg.register_post_assemble_hook(hook)
+        reg.register_post_assemble_hook(hook)  # deduplicated
+        reg._run_post_assemble_hooks()
+        self.assertEqual(ran, ["ok"])
+
+        reg._register_plugin_menu("p1", object)
+        reg._register_plugin_menu_item("p1", object)
+        reg._register_plugin_template_content("p1", "assets.asset", object)
+        reg._register_plugin_viewset("p1", "widgets", object)
+        self.assertIsInstance(reg.get_plugin_menus(), tuple)
+        self.assertIsInstance(reg.get_plugin_menu_items(), tuple)
+        self.assertIsInstance(reg.get_plugin_template_contents("assets.asset"), tuple)
+        viewsets = reg.get_plugin_viewsets()
+        self.assertIsInstance(viewsets["p1"], tuple)
+        viewsets["p1"] = ()
+        self.assertEqual(len(reg.get_plugin_viewsets()["p1"]), 1)
+
+        reg.register_custom_field_data_validator("v1", lambda *_a: None)
+        reg.register_custom_field_data_definition_provider("p1", lambda *_a: ())
+        reg.clear()
+        self.assertEqual(reg.get_plugin_menus(), ())
+        self.assertEqual(reg._post_assemble_hooks, [])
+        self.assertEqual(reg._custom_field_data_validators, {})
+        self.assertEqual(reg._custom_field_data_definition_providers, {})
+
+    def test_itambox_config_freezes_plugins_when_none_active(self):
+        from itambox.apps import ITAMBoxConfig
+        from itambox.registry import registry as model_registry
+
+        with (
+            override_settings(PLUGINS_ACTIVE=()),
+            patch.object(ITAMBoxConfig, "_register_capabilities"),
+            patch.object(model_registry, "_freeze_plugins") as freeze,
+        ):
+            ITAMBoxConfig.ready(types.SimpleNamespace(_register_capabilities=lambda: None))
+            freeze.assert_called_once_with()
+
+    def test_token_permissions_resolves_model_without_calling_get_queryset(self):
+        from itambox.api.permissions import TokenPermissions
+        from organization.models import Role
+
+        perm = TokenPermissions()
+
+        class DeclaredQSView:
+            queryset = Role.objects.none()
+
+            def get_queryset(self):
+                raise AssertionError("get_queryset must not be called when queryset is declared")
+
+        self.assertIs(perm._queryset(DeclaredQSView()).model, Role)
+
+        class SerializerMetaView:
+            class serializer_class:
+                class Meta:
+                    model = Role
+
+            def get_queryset(self):
+                raise AssertionError("get_queryset must not be called when serializer Meta.model is declared")
+
+        self.assertIs(perm._queryset(SerializerMetaView()).model, Role)

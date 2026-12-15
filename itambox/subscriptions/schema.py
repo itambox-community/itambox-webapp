@@ -123,7 +123,7 @@ class Query:
         type: str | None = None,  # noqa: A002 - public argument name
     ) -> list[SubscriptionNode | None] | None:
         check_permission(info, "subscriptions.view_subscription")
-        # TenantScopingSoftDeleteManager handles tenant scoping and active filtering.
+        # ExplicitScopeSoftDeleteManager filters active rows; scoped_queryset() applies tenant scoping.
         qs = (
             scoped_queryset(info, Subscription.objects, required_permission="subscriptions.view_subscription")
             .select_related("supplier", "linked_contract", "tenant", "owner", "cost_center")

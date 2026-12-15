@@ -59,7 +59,7 @@ class _AuthorizedCollector(Collector):
     field-update steps use ``sql`` queries directly instead of a permit.
     """
 
-    def delete(self):  # noqa: C901 - mirrors django.db.models.deletion.Collector.delete
+    def delete(self):  # mirrors django.db.models.deletion.Collector.delete
         for model, instances in self.data.items():
             self.data[model] = sorted(instances, key=attrgetter("pk"))
         self.sort()

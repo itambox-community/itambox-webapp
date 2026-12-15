@@ -24,7 +24,7 @@ from core.errors import (
     IntegrationUnavailableError,
 )
 
-try:  # noqa: C901
+try:
     import ldap
     from django_auth_ldap.backend import LDAPBackend
     from django_auth_ldap.config import LDAPSearch
@@ -182,7 +182,7 @@ class TenantLDAPSettings:
     def __init__(self, config):
         self._config = config
 
-    def __getattr__(self, name):  # noqa: C901
+    def __getattr__(self, name):
         # Resolve config lookup (check both UPPERCASE and lowercase keys)
         val = self._config.get(name)
         if val is None:
@@ -424,7 +424,7 @@ class MultiTenantLDAPBackend(LDAPBackend):
         )
         return identity_provisioning.provision_external_identity(command)
 
-    def authenticate(self, request, username=None, password=None, **kwargs):  # noqa: C901
+    def authenticate(self, request, username=None, password=None, **kwargs):
         previous_context = _LDAPContextSnapshot.capture()
         successful = False
         try:

@@ -13,12 +13,270 @@ from django.utils.translation import ngettext
 from django.views.generic import View
 
 from assets.models import Asset
-from core.managers import Scope
-from inventory.services import checkout_inventory_item
+from core.managers import Scope, get_current_tenant
+from inventory.services import (
+    checkout_inventory_item,
+    item_assignments_for_scope,
+    item_stock_prefetch,
+    recipient_assignment_union,
+    shared_stock_union,
+)
+from itambox.views.generic import ObjectDeleteView, ObjectDetailView, ObjectListView
+from itambox.views.generic.service_views import GenericTransactionView, SimplePostView
 from itambox.views.generic.utils import safe_return_url
-from organization.models import AssetHolder, Location
+from organization.access import resolved_shared_stock_ids
+from organization.models import AssetHolder, Location, TenantResourceGrant
 
-from ..models import Accessory, AccessoryStock, Component, ComponentStock, Consumable, ConsumableStock
+from .. import tables
+from ..models import Accessory, AccessoryStock, Component, ComponentStock, Consumable, ConsumableStock, Kit
+
+
+class InventoryBulkCheckoutContextMixin:
+    """Populate scoped target dropdowns for the bulk-checkout modal on full page loads."""
+
+    def _add_bulk_checkout_context(self, context):
+        if not (self.is_htmx_partial() and self.content_partial_name):
+            context["asset_holders"] = AssetHolder.objects.for_scope(Scope.current()).order_by(
+                "last_name", "first_name"
+            )
+            context["locations"] = Location.objects.for_scope(Scope.current()).order_by("name")
+            context["assets"] = Asset.objects.for_scope(Scope.current()).all().order_by("asset_tag")
+
+
+class InventoryItemListView(InventoryBulkCheckoutContextMixin, ObjectListView):
+    """Shared list view for inventory catalog families (accessories, components, consumables)."""
+
+    template_name = "inventory/inventory_list.html"
+    action_buttons = ("add",)
+    page_title = ""
+
+    def get_queryset(self):
+        # Scope-aware annotations must be built per request; a class-level
+        # with_counts() would freeze SYSTEM at import time.
+        return super().get_queryset().with_counts()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["title"] = self.page_title
+        context["breadcrumbs"] = [
+            (reverse("dashboard"), _("Dashboard")),
+            (None, _("Inventory & Stock")),
+            (None, self.page_title),
+        ]
+        self._add_bulk_checkout_context(context)
+        return context
+
+
+class InventoryItemDetailView(ObjectDetailView):
+    """Shared detail view for inventory catalog items with stock, assignment, and optional kit tables."""
+
+    stock_model = None
+    stock_table_class = None
+    assignment_model = None
+    assignment_item_field = ""
+    assignment_table_class = None
+    assignments_context_name = "assignments_table"
+    kits_item_filter_field = None
+
+    def get_queryset(self):
+        # Stock pools belong to their location's tenant, not to the catalogue
+        # item.  Build the scoped annotations and prefetch per request; a
+        # class-level scope would freeze SYSTEM at import time.
+        return super().get_queryset().with_counts().prefetch_related(item_stock_prefetch(self.stock_model))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        item = self.get_object()
+
+        assignments_table = self.assignment_table_class(
+            item_assignments_for_scope(self.assignment_model, self.assignment_item_field, item).select_related(
+                "assigned_holder", "assigned_location", "assigned_asset"
+            ),
+            request=self.request,
+        )
+        assignments_table.configure(self.request)
+        context[self.assignments_context_name] = assignments_table
+
+        stocks_table = self.stock_table_class(item.stocks.all(), request=self.request)
+        stocks_table.configure(self.request)
+        context["stocks_table"] = stocks_table
+
+        if self.kits_item_filter_field:
+            kits_qs = (
+                Kit.objects.for_scope(Scope.current())
+                .filter(**{f"items__{self.kits_item_filter_field}": item, "items__deleted_at__isnull": True})
+                .distinct()
+            )
+            kits_table = tables.KitTable(kits_qs, request=self.request)
+            kits_table.configure(self.request)
+            context["kits_table"] = kits_table
+
+        return context
+
+
+class InventoryGuardedDeleteView(ObjectDeleteView):
+    """Delete view that blocks removal while active or historical assignments exist."""
+
+    template_name = "generic/object_confirm_delete.html"
+    assignment_model = None
+    assignment_item_field = ""
+    blocked_delete_message = ""
+    blocked_delete_item_key = ""
+
+    def post(self, request, *args, **kwargs):
+        item = self.get_object()
+        assignment_count = self.assignment_model.all_objects.filter(
+            **{self.assignment_item_field: item}
+        ).count()  # unscoped: delete guards must block on references outside the visible scope
+        if assignment_count > 0:
+            visible_count = item_assignments_for_scope(self.assignment_model, self.assignment_item_field, item).count()
+            if visible_count == assignment_count:
+                message = self.blocked_delete_message % {
+                    self.blocked_delete_item_key: item,
+                    "count": assignment_count,
+                }
+            else:
+                message = _("Cannot delete %(object)s: It is referenced outside your scope.") % {"object": item}
+            messages.error(request, message)
+            return redirect(item.get_absolute_url())
+        return super().post(request, *args, **kwargs)
+
+
+class InventoryCheckoutView(GenericTransactionView):
+    """Shared modal checkout view supporting own and resource-grant shared stock pools."""
+
+    service_callable = checkout_inventory_item
+    stock_model = None
+    form_field_map = {
+        "assigned_holder": "holder",
+        "assigned_location": "location",
+        "assigned_asset": "asset",
+        "from_location": "source_location",
+    }
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        active_tenant = get_current_tenant()
+        if active_tenant is None:
+            return queryset.none()
+        shared_stock_ids = resolved_shared_stock_ids(
+            self.stock_model,
+            active_tenant,
+            self.request.user,
+            TenantResourceGrant.ACCESS_USE,
+            self.permission_required[0],
+        )
+        # ADR-0001 4b: shared stock grants intentionally widen lookup to stock-owning tenants.
+        return (queryset | queryset.model.objects.filter(stocks__pk__in=shared_stock_ids)).distinct()
+
+    def has_permission(self):
+        active_tenant = get_current_tenant()
+        return active_tenant is not None and self.request.user.has_perms(
+            self.get_permission_required(),
+            obj=active_tenant,
+        )
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        del kwargs["instance"]
+        kwargs[self.context_object_name] = self.get_object()
+        kwargs["user"] = self.request.user
+        kwargs.setdefault("initial", {}).update(self.request.GET.dict())
+        return kwargs
+
+
+class InventoryCheckinView(SimplePostView):
+    """Shared POST checkin view supporting both owner and recipient-tenant returns."""
+
+    assignment_model = None
+    checkin_callable = None
+    checkin_message_template = ""
+    checkin_item_key = ""
+
+    def get_queryset(self):
+        # ADR-0001 4b: the recipient tenant may run the return workflow.
+        return recipient_assignment_union(super().get_queryset(), self.assignment_model)
+
+    def has_permission(self):
+        perms = self.get_permission_required()
+        obj = self.get_object()
+        if self.request.user.has_perms(perms, obj=obj):
+            return True
+        # Recipient side: the same permission, held in the TARGET tenant
+        # (a Tenant instance is its own permission context).
+        target = obj.target_tenant
+        return target is not None and self.request.user.has_perms(perms, obj=target)
+
+    def perform_action(self, assignment, request):
+        item, qty, recipient = self.checkin_callable(assignment.pk, user=request.user)
+        return {
+            "message": str(
+                self.checkin_message_template % {"qty": qty, self.checkin_item_key: item, "recipient": recipient}
+            ),
+            "redirect": item.get_absolute_url(),
+        }
+
+    def get_success_redirect(self, obj, result):
+        return redirect(result.get("redirect") or "/")
+
+
+class InventoryStockListView(InventoryBulkCheckoutContextMixin, ObjectListView):
+    """Shared stock-pool list view including pools shared to the active tenant."""
+
+    template_name = "inventory/inventory_list.html"
+    action_buttons = ("add",)
+    stock_model = None
+    item_field_name = ""
+    page_title = ""
+    parent_list_url_name = ""
+    parent_list_label = ""
+
+    def get_queryset(self):
+        # ADR-0001 4b: include pools shared TO the active tenant (read-only).
+        return shared_stock_union(super().get_queryset(), self.stock_model).select_related(
+            self.item_field_name, "location"
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["title"] = self.page_title
+        context["breadcrumbs"] = [
+            (reverse("dashboard"), _("Dashboard")),
+            (reverse(self.parent_list_url_name), self.parent_list_label),
+            (None, _("Stocks")),
+        ]
+        self._add_bulk_checkout_context(context)
+        return context
+
+
+class InventoryAssignmentListView(ObjectListView):
+    """Shared assignment/allocation/consumption list view including recipient-targeted rows."""
+
+    template_name = "inventory/inventory_list.html"
+    action_buttons = ()
+    assignment_model = None
+    item_field_name = ""
+    page_title = ""
+    parent_list_url_name = ""
+    parent_list_label = ""
+    section_label = ""
+
+    def get_queryset(self):
+        # ADR-0001 4b: recipients see rows targeting their tenant.
+        return recipient_assignment_union(
+            super().get_queryset(),
+            self.assignment_model,
+        ).select_related(self.item_field_name, "assigned_holder", "assigned_location", "assigned_asset")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["title"] = self.page_title
+        context["breadcrumbs"] = [
+            (reverse("dashboard"), _("Dashboard")),
+            (reverse(self.parent_list_url_name), self.parent_list_label),
+            (None, self.section_label),
+        ]
+        return context
 
 
 class InventoryListView(LoginRequiredMixin, View):

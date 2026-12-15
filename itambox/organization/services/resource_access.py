@@ -52,7 +52,7 @@ _UNFILTERED_CONTAINER_MODELS = {
 }
 
 
-def _resource_grant_container_ids(  # noqa: C901
+def _resource_grant_container_ids(
     user: _ContainerPermissionActor,
     perm: str,
     *,

@@ -67,7 +67,7 @@ def _delete_change_for_grant(grant: TenantResourceGrant, request_id) -> list[Obj
     )
 
 
-def revoke_resource_grant(  # noqa: C901
+def revoke_resource_grant(
     grant_id: int,
     *,
     user: Any | None,

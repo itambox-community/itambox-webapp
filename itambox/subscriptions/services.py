@@ -1,14 +1,23 @@
 """Subscription lifecycle service: one row lock, one save, one audit entry per transition."""
 
+from __future__ import annotations
+
+import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 
 from django.db import router, transaction
+from django.db.models import QuerySet
 
 from core.managers import Scope
 from extras.models import JournalEntry
+from users.models import User
 
 from .models import Subscription
+
+Precondition = Callable[[Subscription], None]
+CommentSource = str | Callable[[Subscription], str]
 
 
 @dataclass(frozen=True)
@@ -17,12 +26,12 @@ class LifecycleResult:
     changed: bool
 
 
-def _lock(subscription, queryset=None):
+def _lock(subscription: Subscription, queryset: QuerySet[Subscription] | None = None) -> Subscription:
     base = queryset if queryset is not None else Subscription.objects.for_scope(Scope.current())
     return base.select_for_update(of=("self",)).get(pk=subscription.pk)
 
 
-def _journal(subscription, user, comment):
+def _journal(subscription: Subscription, user: User, comment: str) -> None:
     # Pass content_object directly so JournalEntry.save() derives tenant from
     # the already-locked Subscription instance without an extra GFK SELECT.
     JournalEntry.objects.create(
@@ -32,7 +41,17 @@ def _journal(subscription, user, comment):
     )
 
 
-def _transition(subscription, apply_name, comment, *, user, queryset, precondition, args=(), kwargs=None):
+def _transition(
+    subscription: Subscription,
+    apply_name: str,
+    comment: CommentSource,
+    *,
+    user: User | None,
+    queryset: QuerySet[Subscription] | None,
+    precondition: Precondition | None,
+    args: tuple[object, ...] = (),
+    kwargs: dict[str, object] | None = None,
+) -> LifecycleResult:
     """Lock the row once, apply the transition, and journal it in the same transaction."""
     with transaction.atomic(using=router.db_for_write(Subscription)):
         locked = _lock(subscription, queryset)
@@ -41,7 +60,7 @@ def _transition(subscription, apply_name, comment, *, user, queryset, preconditi
         locked.snapshot()
         locked._row_locked = True
         try:
-            changed = getattr(locked, apply_name)(*args, **(kwargs or {}))
+            changed = bool(getattr(locked, apply_name)(*args, **(kwargs or {})))
         finally:
             locked._row_locked = False
         if changed and user is not None:
@@ -49,8 +68,16 @@ def _transition(subscription, apply_name, comment, *, user, queryset, preconditi
     return LifecycleResult(locked, changed)
 
 
-def renew(subscription, renewal_date, cost=None, *, user=None, queryset=None, precondition: Callable | None = None):
-    def comment(sub):
+def renew(
+    subscription: Subscription,
+    renewal_date: datetime.date,
+    cost: Decimal | None = None,
+    *,
+    user: User | None = None,
+    queryset: QuerySet[Subscription] | None = None,
+    precondition: Precondition | None = None,
+) -> LifecycleResult:
+    def comment(sub: Subscription) -> str:
         return "Renewed subscription. Next renewal date: %(renewal_date)s. Cost: %(renewal_cost)s %(currency)s." % {
             "renewal_date": renewal_date,
             "renewal_cost": cost if cost is not None else "Not set",
@@ -68,8 +95,16 @@ def renew(subscription, renewal_date, cost=None, *, user=None, queryset=None, pr
     )
 
 
-def cancel(subscription, cancellation_date=None, reason="", *, user=None, queryset=None, precondition=None):
-    def comment(sub):
+def cancel(
+    subscription: Subscription,
+    cancellation_date: datetime.date | None = None,
+    reason: str = "",
+    *,
+    user: User | None = None,
+    queryset: QuerySet[Subscription] | None = None,
+    precondition: Precondition | None = None,
+) -> LifecycleResult:
+    def comment(sub: Subscription) -> str:
         text = f"Cancelled subscription. Cancellation Date: {sub.cancellation_date}."
         return f"{text} Reason: {reason}" if reason else text
 
@@ -84,7 +119,13 @@ def cancel(subscription, cancellation_date=None, reason="", *, user=None, querys
     )
 
 
-def suspend(subscription, *, user=None, queryset=None, precondition=None):
+def suspend(
+    subscription: Subscription,
+    *,
+    user: User | None = None,
+    queryset: QuerySet[Subscription] | None = None,
+    precondition: Precondition | None = None,
+) -> LifecycleResult:
     return _transition(
         subscription,
         "_apply_suspend",
@@ -95,7 +136,13 @@ def suspend(subscription, *, user=None, queryset=None, precondition=None):
     )
 
 
-def resume(subscription, *, user=None, queryset=None, precondition=None):
+def resume(
+    subscription: Subscription,
+    *,
+    user: User | None = None,
+    queryset: QuerySet[Subscription] | None = None,
+    precondition: Precondition | None = None,
+) -> LifecycleResult:
     return _transition(
         subscription,
         "_apply_resume",
@@ -106,7 +153,13 @@ def resume(subscription, *, user=None, queryset=None, precondition=None):
     )
 
 
-def expire(subscription, *, user=None, queryset=None, precondition=None):
+def expire(
+    subscription: Subscription,
+    *,
+    user: User | None = None,
+    queryset: QuerySet[Subscription] | None = None,
+    precondition: Precondition | None = None,
+) -> LifecycleResult:
     return _transition(
         subscription,
         "_apply_expire",

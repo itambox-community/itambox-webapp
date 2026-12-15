@@ -31,7 +31,7 @@ class TestScheduledReportCronMessage(TestCase):
         self._clean("0 8 * * 1-5")
 
     def test_unexpected_croniter_failure_is_not_converted_into_a_form_error(self):
-        with patch("extras.models.croniter", side_effect=RuntimeError("boom")), self.assertRaises(RuntimeError):
+        with patch("extras.models.reports.croniter", side_effect=RuntimeError("boom")), self.assertRaises(RuntimeError):
             self._clean("0 8 * * 1-5")
 
 

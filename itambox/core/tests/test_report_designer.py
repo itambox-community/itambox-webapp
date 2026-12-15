@@ -438,12 +438,12 @@ class ReportDesignerIssue181CoverageTests(SimpleTestCase):
         )
         request.user = SimpleNamespace(is_superuser=False)
         with (
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch(
                 "core.reports.build_report_context",
                 return_value=([], [], [], {}, "", {"report_name": "preview"}),
             ),
-            patch("extras.views.render_report_html", return_value="<h1>preview</h1>") as render,
+            patch("extras.views.reports.render_report_html", return_value="<h1>preview</h1>") as render,
         ):
             response = preview.post(request)
         assert response.status_code == 200
@@ -465,12 +465,12 @@ class ReportDesignerIssue181CoverageTests(SimpleTestCase):
         )
         request.user = SimpleNamespace(is_superuser=False)
         with (
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch(
                 "core.reports.build_report_context",
                 return_value=([], [], [], {}, "", {"report_name": "preview"}),
             ) as build_context,
-            patch("extras.views.render_report_html", return_value="<h1>preview</h1>"),
+            patch("extras.views.reports.render_report_html", return_value="<h1>preview</h1>"),
         ):
             response = ReportTemplatePreviewView().post(request)
 
@@ -486,7 +486,7 @@ class ReportDesignerIssue181CoverageTests(SimpleTestCase):
         detail = ReportTemplateDetailView()
         detail_template = SimpleNamespace(name="Report", schedules=Mock())
         detail.get_object = Mock(return_value=detail_template)
-        with patch("extras.views.ObjectDetailView.get_context_data", return_value={}):
+        with patch("extras.views.reports.ObjectDetailView.get_context_data", return_value={}):
             context = detail.get_context_data()
         assert list(context["schedules"]) == []
 
@@ -499,38 +499,38 @@ class ReportDesignerIssue181CoverageTests(SimpleTestCase):
         )
         build_context = (["Asset Tag"], [{"Asset Tag": "A-1"}], [], {}, "", {"report_name": "My Report"})
         with (
-            patch("extras.views.get_object_or_404", return_value=template),
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_object_or_404", return_value=template),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch("core.reports.build_report_context", return_value=build_context),
-            patch("extras.views.render_report_csv", return_value="Asset Tag\nA-1\n"),
+            patch("extras.views.reports.render_report_csv", return_value="Asset Tag\nA-1\n"),
         ):
             csv_response = ReportTemplateDownloadView().get(SimpleNamespace(GET={"format": "csv"}), 1)
         assert csv_response.status_code == 200
         assert 'filename="my_report_' in csv_response["Content-Disposition"]
 
         with (
-            patch("extras.views.get_object_or_404", return_value=template),
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_object_or_404", return_value=template),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch("core.reports.build_report_context", return_value=build_context),
-            patch("extras.views.render_report_html", return_value="<p>html</p>"),
+            patch("extras.views.reports.render_report_html", return_value="<p>html</p>"),
         ):
             html_response = ReportTemplateDownloadView().get(SimpleNamespace(GET={"format": "html"}), 1)
         assert html_response["Content-Type"].startswith("text/html")
 
         with (
-            patch("extras.views.get_object_or_404", return_value=template),
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_object_or_404", return_value=template),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch("core.reports.build_report_context", return_value=build_context),
-            patch("extras.views.render_report_html", return_value="<p>html</p>"),
-            patch("extras.views.report_pdf_bytes", return_value=b"pdf"),
+            patch("extras.views.reports.render_report_html", return_value="<p>html</p>"),
+            patch("extras.views.reports.report_pdf_bytes", return_value=b"pdf"),
         ):
             pdf_response = ReportTemplateDownloadView().get(SimpleNamespace(GET={"format": "pdf", "print": "true"}), 1)
         assert pdf_response["Content-Type"].startswith("application/pdf")
         assert pdf_response["Content-Disposition"].startswith("inline;")
 
         with (
-            patch("extras.views.get_object_or_404", return_value=template),
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_object_or_404", return_value=template),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch("core.reports.build_report_context", side_effect=ReportPermissionDenied("domain permission")),
         ):
             denied_response = ReportTemplateDownloadView().get(SimpleNamespace(GET={"format": "csv"}), 1)
@@ -548,7 +548,7 @@ class ReportTemplateFilterTenantWriteTests(TestCase):
         )
         self.template.filter_tenants.add(self.tenant_a)
         self.admin = SimpleNamespace(is_superuser=True, is_staff=True)
-        self.current_user = patch("extras.forms.get_current_user", return_value=self.admin)
+        self.current_user = patch("extras.forms.reports.get_current_user", return_value=self.admin)
         self.current_user.start()
         self.addCleanup(self.current_user.stop)
 

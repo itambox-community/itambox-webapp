@@ -106,7 +106,7 @@ class NotificationChannelConfigRedactionTests(APITestCase):
 
 
 class NotificationActionFormattingTests(SimpleTestCase):
-    @patch("extras.views.async_task")
+    @patch("extras.views.alerts.async_task")
     def test_alert_rule_run_now_message_preserves_name_text(self, async_task):
         rule = SimpleNamespace(pk=42, name="Ops' primary")
 
@@ -118,7 +118,7 @@ class NotificationActionFormattingTests(SimpleTestCase):
             "Evaluation queued for 'Ops' primary'. New alerts will appear shortly.",
         )
 
-    @patch("extras.views.send_notification_to_channel", return_value=True)
+    @patch("extras.views.alerts.send_notification_to_channel", return_value=True)
     def test_notification_channel_success_message_preserves_name_text(self, send_notification):
         channel = SimpleNamespace(name="Ops' primary", get_channel_type_display=lambda: "Email")
 
@@ -127,7 +127,7 @@ class NotificationActionFormattingTests(SimpleTestCase):
         self.assertEqual(result["message"], "Test notification sent successfully via 'Ops' primary'.")
         send_notification.assert_called_once()
 
-    @patch("extras.views.send_notification_to_channel", return_value=False)
+    @patch("extras.views.alerts.send_notification_to_channel", return_value=False)
     def test_notification_channel_failure_message_preserves_name_text(self, send_notification):
         channel = SimpleNamespace(name="Ops' primary", get_channel_type_display=lambda: "Email")
 

@@ -789,13 +789,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/assets/forms/audit_forms.py",
-      "context": "ClassDef:AssetAuditConfirmForm/FunctionDef:__init__",
-      "statement": "Location.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/assets/forms/bulk_forms.py",
       "context": "ClassDef:AssetBulkEditForm",
       "statement": "Location.objects",
@@ -1260,13 +1253,6 @@
       "rule": "unscoped-objects",
       "path": "itambox/assets/views/request_views.py",
       "context": "ClassDef:RequestApproveView",
-      "statement": "AssetRequest.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/assets/views/request_views.py",
-      "context": "ClassDef:RequestBulkReceiveView/FunctionDef:_get_authorized_requests",
       "statement": "AssetRequest.objects",
       "count": 1
     },
@@ -1965,233 +1951,233 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertAcknowledgeView",
       "statement": "AlertLog.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertLogListView",
       "statement": "AlertLog.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertLogListView/FunctionDef:get_context_data",
       "statement": "AlertLog.objects",
       "count": 2
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertResolveView",
       "statement": "AlertLog.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleBulkDeleteView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleCreateView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleDeleteView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleDetailView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleListView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleRunNowView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleUpdateView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelBulkDeleteView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelCreateView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelDeleteView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelListView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelTestView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelUpdateView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateBulkDeleteView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateCreateView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateDeleteView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateDetailView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateListView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplatePreviewView/FunctionDef:post",
       "statement": "Tenant.objects",
       "count": 2
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateUpdateView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterDeleteView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterDetailView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterEditView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterListView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportBulkDeleteView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportCreateView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportDeleteView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportListView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportUpdateView",
       "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterDeleteView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterDetailView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterEditView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterListView",
+      "statement": "SavedFilter.objects",
       "count": 1
     },
     {
@@ -2876,13 +2862,6 @@
     {
       "rule": "unscoped-objects",
       "path": "itambox/inventory/views/accessory_views.py",
-      "context": "ClassDef:AccessoryCheckoutView/FunctionDef:get_queryset",
-      "statement": "Accessory.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/accessory_views.py",
       "context": "ClassDef:AccessoryDeleteView",
       "statement": "Accessory.objects",
       "count": 1
@@ -2906,13 +2885,6 @@
       "path": "itambox/inventory/views/accessory_views.py",
       "context": "ClassDef:AccessoryListView",
       "statement": "Accessory.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/accessory_views.py",
-      "context": "ClassDef:AccessoryListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -2948,13 +2920,6 @@
       "path": "itambox/inventory/views/accessory_views.py",
       "context": "ClassDef:AccessoryStockListView",
       "statement": "AccessoryStock.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/accessory_views.py",
-      "context": "ClassDef:AccessoryStockListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -2995,13 +2960,6 @@
     {
       "rule": "unscoped-objects",
       "path": "itambox/inventory/views/component_views.py",
-      "context": "ClassDef:ComponentCheckoutView/FunctionDef:get_queryset",
-      "statement": "Component.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/component_views.py",
       "context": "ClassDef:ComponentDeleteView",
       "statement": "Component.objects",
       "count": 1
@@ -3025,13 +2983,6 @@
       "path": "itambox/inventory/views/component_views.py",
       "context": "ClassDef:ComponentListView",
       "statement": "Component.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/component_views.py",
-      "context": "ClassDef:ComponentListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -3071,13 +3022,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/component_views.py",
-      "context": "ClassDef:ComponentStockListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableAssignmentListView",
       "statement": "ConsumableAssignment.objects",
@@ -3107,13 +3051,6 @@
     {
       "rule": "unscoped-objects",
       "path": "itambox/inventory/views/consumable_views.py",
-      "context": "ClassDef:ConsumableCheckoutView/FunctionDef:get_queryset",
-      "statement": "Consumable.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableDeleteView",
       "statement": "Consumable.objects",
       "count": 1
@@ -3137,13 +3074,6 @@
       "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableListView",
       "statement": "Consumable.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/consumable_views.py",
-      "context": "ClassDef:ConsumableListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -3179,13 +3109,6 @@
       "path": "itambox/inventory/views/consumable_views.py",
       "context": "ClassDef:ConsumableStockListView",
       "statement": "ConsumableStock.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/inventory/views/consumable_views.py",
-      "context": "ClassDef:ConsumableStockListView/FunctionDef:get_context_data",
-      "statement": "AssetHolder.objects",
       "count": 1
     },
     {
@@ -3634,20 +3557,6 @@
       "path": "itambox/organization/filters.py",
       "context": "ClassDef:SiteFilterSet",
       "statement": "Tenant.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/organization/filters.py",
-      "context": "ClassDef:TenantFilterSet",
-      "statement": "TenantGroup.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/organization/filters.py",
-      "context": "ClassDef:TenantGroupFilterSet",
-      "statement": "TenantGroup.objects",
       "count": 1
     },
     {

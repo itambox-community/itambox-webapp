@@ -10,7 +10,8 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from assets.models import AssetType, Manufacturer
-from core.filters import BaseFilterSet
+from core.filters import BaseFilterSet, scope_user_filter_queryset
+from core.managers import Scope
 from extras.models import Tag  # Import Tag
 from organization.models import (
     AssetHolder,
@@ -159,10 +160,11 @@ class LocationFilterSet(BaseOrgFilterSet):
 
 # --- TenantGroup Filter ---
 class TenantGroupFilterSet(BaseOrgFilterSet):
-    # Callable queryset → re-evaluated per request through the tenant-scoping
-    # TenantGroup manager, so the filter dropdown only lists accessible groups.
+    # Callable queryset -> re-evaluated per request through explicit scope
+    # narrowing so the filter dropdown only lists accessible groups.
     parent = django_filters.ModelChoiceFilter(
-        queryset=lambda request: TenantGroup.objects.all(), widget=forms.Select(attrs={"class": "form-select"})
+        queryset=lambda request: TenantGroup.objects.for_scope(Scope.current()),
+        widget=forms.Select(attrs={"class": "form-select"}),
     )
 
     class Meta:
@@ -203,7 +205,8 @@ def _tenant_filter_managed_by_queryset(request):
 
 class TenantFilterSet(BaseOrgFilterSet):
     group = django_filters.ModelChoiceFilter(
-        queryset=lambda request: TenantGroup.objects.all(), widget=forms.Select(attrs={"class": "form-select"})
+        queryset=lambda request: TenantGroup.objects.for_scope(Scope.current()),
+        widget=forms.Select(attrs={"class": "form-select"}),
     )
     managed_by = django_filters.ModelChoiceFilter(
         queryset=_tenant_filter_managed_by_queryset,
@@ -313,8 +316,7 @@ class ContactRoleFilterSet(BaseOrgFilterSet):
 
 
 def _user_queryset(request):
-
-    return get_user_model().objects.all()
+    return scope_user_filter_queryset(get_user_model().objects.all())
 
 
 class RoleFilterSet(BaseOrgFilterSet):

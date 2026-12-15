@@ -231,7 +231,7 @@ class SeedHistoryMixin:
     # Main entry point
     # ──────────────────────────────────────────────────────────────────────────
 
-    def _simulate_history(self):  # noqa: C901  (complex-but-linear, keep together)
+    def _simulate_history(self):  # (complex-but-linear, keep together)
         """Generate a ~2-year MSP change history through the real change-log engine.
 
         The engine drives actual ``snapshot() → mutate → save()`` calls wrapped in
