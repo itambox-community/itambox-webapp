@@ -696,6 +696,50 @@ class CoverageLaneSeparationTests(unittest.TestCase):
                 )
 
 
+def _job_block(workflow_text, job_name):
+    """Return the raw text of one top-level job under ``jobs:``."""
+    lines = workflow_text.splitlines()
+    start = None
+    header = f"  {job_name}:"
+    for index, line in enumerate(lines):
+        if line == header:
+            start = index
+            break
+    if start is None:
+        raise AssertionError(f"the CI workflow has no job named {job_name!r}")
+    for index in range(start + 1, len(lines)):
+        line = lines[index]
+        if re.match(r"^  [a-z0-9_-]+:$", line):
+            return "\n".join(lines[start:index])
+    return "\n".join(lines[start:])
+
+
+class PushRunPolicyTests(unittest.TestCase):
+    """Pushes to main run the slim fast-check set; the merge queue owns full certification (#1157)."""
+
+    HEAVY_CERTIFICATION_JOBS = ("test", "coverage-gates", "migration-qualification")
+    SLIM_PUSH_JOBS = ("lint", "template-lint", "stylelint", "inline-style", "docs", "frontend")
+
+    def setUp(self):
+        self.text = WORKFLOW_PATH.read_text(encoding="utf-8")
+
+    def test_heavy_certification_jobs_skip_redundant_push_runs(self):
+        for job_name in self.HEAVY_CERTIFICATION_JOBS:
+            with self.subTest(job=job_name):
+                header_lines = _job_block(self.text, job_name).split("    steps:", 1)[0]
+                self.assertIn("github.event_name != 'push'", header_lines)
+                self.assertNotIn("github.event_name != 'merge_group'", header_lines)
+                self.assertNotIn("github.event_name != 'pull_request'", header_lines)
+
+    def test_slim_fast_jobs_remain_unguarded_on_push_for_cache_warming(self):
+        before_jobs = self.text.split("\njobs:", 1)[0]
+        self.assertIn("push:", before_jobs)
+        for job_name in self.SLIM_PUSH_JOBS:
+            with self.subTest(job=job_name):
+                header_lines = _job_block(self.text, job_name).split("    steps:", 1)[0]
+                self.assertNotIn("github.event_name != 'push'", header_lines)
+
+
 def _flatten(suite):
     for item in suite:
         if isinstance(item, unittest.TestSuite):
