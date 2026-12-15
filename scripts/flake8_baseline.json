@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "canonical_python": "3.12",
-  "policy_sha256": "4e822a724685d4caa69fc2b891324759071f190e288263db10f9c6eb4679cba5",
+  "policy_sha256": "28da4280a4dcebb2283db0936b0bf0b125238a01ae0201b698bfcf11e639ca3d",
   "findings": [
     {
       "path": "itambox/assets/api/serializers.py",
@@ -33,6 +33,30 @@
       "message": "'checkin_asset' is too complex (13)",
       "source": "def checkin_asset(",
       "context": "Module:body/FunctionDef:checkin_asset:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/auth/ldap.py",
+      "code": "C901",
+      "message": "'MultiTenantLDAPBackend.authenticate' is too complex (12)",
+      "source": "    def authenticate(self, request, username=None, password=None, **kwargs):",
+      "context": "Module:body/ClassDef:MultiTenantLDAPBackend:body/FunctionDef:authenticate:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/auth/ldap.py",
+      "code": "C901",
+      "message": "'TenantLDAPSettings.__getattr__' is too complex (13)",
+      "source": "    def __getattr__(self, name):",
+      "context": "Module:body/ClassDef:TenantLDAPSettings:body/FunctionDef:__getattr__:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/auth/ldap.py",
+      "code": "C901",
+      "message": "'TryExcept 27' is too complex (13)",
+      "source": "try:",
+      "context": "Module:body/Try:self",
       "count": 1
     },
     {
@@ -100,11 +124,27 @@
       "count": 1
     },
     {
+      "path": "itambox/core/management/commands/_seed/history.py",
+      "code": "C901",
+      "message": "'SeedHistoryMixin._simulate_history' is too complex (29)",
+      "source": "    def _simulate_history(self):  # (complex-but-linear, keep together)",
+      "context": "Module:body/ClassDef:SeedHistoryMixin:body/FunctionDef:_simulate_history:self",
+      "count": 1
+    },
+    {
       "path": "itambox/core/management/commands/_seed/licensing.py",
       "code": "C901",
       "message": "'SeedLicensingMixin._seed_licensing' is too complex (11)",
       "source": "    def _seed_licensing(self):",
       "context": "Module:body/ClassDef:SeedLicensingMixin:body/FunctionDef:_seed_licensing:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/management/commands/_seed/lifecycle.py",
+      "code": "C901",
+      "message": "'SeedLifecycleMixin._seed_lifecycle' is too complex (30)",
+      "source": "    def _seed_lifecycle(self):  # (complex-but-linear, keep together)",
+      "context": "Module:body/ClassDef:SeedLifecycleMixin:body/FunctionDef:_seed_lifecycle:self",
       "count": 1
     },
     {
@@ -142,6 +182,14 @@
     {
       "path": "itambox/core/management/commands/prune_changelog.py",
       "code": "C901",
+      "message": "'Command._prune_expiry_runs' is too complex (13)",
+      "source": "    def _prune_expiry_runs(self, *, now, global_days, tenant, batch_size, dry_run, archive_writer):",
+      "context": "Module:body/ClassDef:Command:body/FunctionDef:_prune_expiry_runs:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/management/commands/prune_changelog.py",
+      "code": "C901",
       "message": "'Command.handle' is too complex (13)",
       "source": "    def handle(self, *args, **options):",
       "context": "Module:body/ClassDef:Command:body/FunctionDef:handle:self",
@@ -161,6 +209,14 @@
       "message": "'ChangeLoggingMixin._log_change' is too complex (11)",
       "source": "    def _log_change(self, action, prechange_data=None, postchange_data=None, message=\"\", user=None):",
       "context": "Module:body/ClassDef:ChangeLoggingMixin:body/FunctionDef:_log_change:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/core/models.py",
+      "code": "C901",
+      "message": "'_AuthorizedCollector.delete' is too complex (19)",
+      "source": "    def delete(self):  # mirrors django.db.models.deletion.Collector.delete",
+      "context": "Module:body/ClassDef:_AuthorizedCollector:body/FunctionDef:delete:self",
       "count": 1
     },
     {
@@ -228,6 +284,14 @@
       "count": 1
     },
     {
+      "path": "itambox/core/tasks/resource_grants.py",
+      "code": "C901",
+      "message": "'sweep_expired_resource_grants' is too complex (23)",
+      "source": "def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) -> TaskResult:",
+      "context": "Module:body/FunctionDef:sweep_expired_resource_grants:self",
+      "count": 1
+    },
+    {
       "path": "itambox/core/validators.py",
       "code": "C901",
       "message": "'validate_external_url' is too complex (12)",
@@ -252,7 +316,7 @@
       "count": 1
     },
     {
-      "path": "itambox/extras/forms.py",
+      "path": "itambox/extras/forms/alerts.py",
       "code": "C901",
       "message": "'NotificationChannelForm.clean' is too complex (13)",
       "source": "    def clean(self):",
@@ -329,6 +393,22 @@
       "message": "'RoleForm.clean' is too complex (13)",
       "source": "    def clean(self):",
       "context": "Module:body/ClassDef:RoleForm:body/FunctionDef:clean:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/organization/services/resource_access.py",
+      "code": "C901",
+      "message": "'_resource_grant_container_ids' is too complex (11)",
+      "source": "def _resource_grant_container_ids(",
+      "context": "Module:body/FunctionDef:_resource_grant_container_ids:self",
+      "count": 1
+    },
+    {
+      "path": "itambox/organization/services/resource_grants.py",
+      "code": "C901",
+      "message": "'revoke_resource_grant' is too complex (14)",
+      "source": "def revoke_resource_grant(",
+      "context": "Module:body/FunctionDef:revoke_resource_grant:self",
       "count": 1
     },
     {
@@ -409,6 +489,30 @@
       "message": "'UserPreferencesForm.__init__' is too complex (11)",
       "source": "    def __init__(self, user, *args, **kwargs):",
       "context": "Module:body/ClassDef:UserPreferencesForm:body/FunctionDef:__init__:self",
+      "count": 1
+    },
+    {
+      "path": "scripts/check_openapi_schema.py",
+      "code": "C901",
+      "message": "'load_baseline' is too complex (19)",
+      "source": "def load_baseline(path, expected_header):  # fail-closed parser validates one canonical document",
+      "context": "Module:body/FunctionDef:load_baseline:self",
+      "count": 1
+    },
+    {
+      "path": "scripts/check_openapi_schema.py",
+      "code": "C901",
+      "message": "'load_diagnostics_report' is too complex (20)",
+      "source": "def load_diagnostics_report(path, expected_header):  # strict canonical artifact parser",
+      "context": "Module:body/FunctionDef:load_diagnostics_report:self",
+      "count": 1
+    },
+    {
+      "path": "scripts/check_openapi_schema.py",
+      "code": "C901",
+      "message": "'parse_spectacular_stderr' is too complex (13)",
+      "source": "def parse_spectacular_stderr(stderr, repo_root):  # strict parser rejects every unknown line",
+      "context": "Module:body/FunctionDef:parse_spectacular_stderr:self",
       "count": 1
     }
   ]

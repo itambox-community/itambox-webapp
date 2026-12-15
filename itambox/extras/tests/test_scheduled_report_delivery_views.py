@@ -54,7 +54,7 @@ class RetryDeliveryViewTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    @patch("extras.views.retry_failed_deliveries")
+    @patch("extras.views.reports.retry_failed_deliveries")
     def test_retry_outcome_codes_render_the_operator_message(self, mock_retry):
         cases = (
             ("retry.no_archive", "no retained archived output", message_constants.WARNING),
@@ -77,7 +77,7 @@ class RetryDeliveryViewTests(TestCase):
                     f"{code!r} rendered {rendered!r}",
                 )
 
-    @patch("extras.views.retry_failed_deliveries")
+    @patch("extras.views.reports.retry_failed_deliveries")
     def test_partial_retry_renders_the_still_failing_detail(self, mock_retry):
         mock_retry.return_value = SimpleNamespace(
             code="retry.partial",
@@ -99,7 +99,7 @@ class ScheduledReportRetryDeliveryPermissionTests(SimpleTestCase):
         view.request.user = Mock()
         view.kwargs = {"pk": 42}
 
-        with patch("extras.views.get_object_or_404", side_effect=Http404):
+        with patch("extras.views.reports.get_object_or_404", side_effect=Http404):
             self.assertFalse(view.has_permission())
 
         view.request.user.has_perms.assert_not_called()
@@ -111,7 +111,7 @@ class ScheduledReportRetryDeliveryPermissionTests(SimpleTestCase):
         view.request.user.has_perms.return_value = False
         view.kwargs = {"pk": 42}
 
-        with patch("extras.views.get_object_or_404", return_value=Mock()):
+        with patch("extras.views.reports.get_object_or_404", return_value=Mock()):
             self.assertFalse(view.has_permission())
 
 
@@ -145,7 +145,7 @@ class TriggerDeliveryDetailTests(TestCase):
 
         if archive is not None:
             archive()
-        with patch("extras.views.generate_scheduled_report_task", side_effect=side_effect):
+        with patch("extras.views.reports.generate_scheduled_report_task", side_effect=side_effect):
             response = self.client.post(reverse(TRIGGER_URL, kwargs={"pk": self.sched.pk}))
         self.assertEqual(response.status_code, 302)
         return [str(message) for message in get_messages(response.wsgi_request)]

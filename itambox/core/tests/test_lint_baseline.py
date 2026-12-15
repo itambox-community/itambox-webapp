@@ -728,3 +728,24 @@ def test_bugbear_violation_is_part_of_enforced_policy(fixture_project):
     result = _run(fixture_project, baseline=_baseline())
     assert result.returncode != 0, result.stdout + result.stderr
     assert "pkg/mod.py: B006 count 0 -> 1" in result.stdout
+
+
+def test_disable_noqa_catches_c901_suppression_comment(tmp_path):
+    """Repository setup.cfg sets disable-noqa = true so # noqa: C901 cannot bypass the ratchet (#1155)."""
+    (tmp_path / "setup.cfg").write_text(
+        "[flake8]\nmax-complexity = 2\nselect = C901\ndisable-noqa = true\n",
+        encoding="utf-8",
+    )
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    module = pkg / "mod.py"
+    module.write_text(
+        "def branchy(x):  # noqa: C901\n    if x == 1:\n        return 1\n    if x == 2:\n        return 2\n    return 0\n",
+        encoding="utf-8",
+    )
+    result = _run((tmp_path, module), baseline=_baseline())
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert "pkg/mod.py: C901 count 0 -> 1" in result.stdout
+
+    repo_cfg = (REPO_ROOT / "setup.cfg").read_text(encoding="utf-8")
+    assert "disable-noqa = true" in repo_cfg
