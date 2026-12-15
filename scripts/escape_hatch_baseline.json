@@ -1259,13 +1259,6 @@
     {
       "rule": "unscoped-objects",
       "path": "itambox/assets/views/request_views.py",
-      "context": "ClassDef:RequestBulkReceiveView/FunctionDef:_get_authorized_requests",
-      "statement": "AssetRequest.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/assets/views/request_views.py",
       "context": "ClassDef:RequestCancelView",
       "statement": "AssetRequest.objects",
       "count": 1
