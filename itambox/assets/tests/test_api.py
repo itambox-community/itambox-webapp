@@ -344,6 +344,10 @@ class ITAMBoxAPITestCase(APITestCase):
         tenant_group = TenantGroup.objects.create(name="API Scope Group", slug="api-scope-group")
         self.tenant_a.group = tenant_group
         self.tenant_a.save(update_fields=["group"])
+        # Place a second tenant in the same group where staff lacks add_supplier so
+        # group-wide create reaches the 403 object-authorization check (no 500).
+        self.tenant_b.group = tenant_group
+        self.tenant_b.save(update_fields=["group"])
 
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.staff_token.key}")
         # An unreachable TenantGroup is hidden by serializer PK scoping (400, not an existence oracle).

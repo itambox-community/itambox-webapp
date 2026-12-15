@@ -10,7 +10,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from assets.models import AssetType, Manufacturer
-from core.filters import BaseFilterSet
+from core.filters import BaseFilterSet, scope_user_filter_queryset
 from extras.models import Tag  # Import Tag
 from organization.models import (
     AssetHolder,
@@ -313,8 +313,7 @@ class ContactRoleFilterSet(BaseOrgFilterSet):
 
 
 def _user_queryset(request):
-
-    return get_user_model().objects.all()
+    return scope_user_filter_queryset(get_user_model().objects.all())
 
 
 class RoleFilterSet(BaseOrgFilterSet):
