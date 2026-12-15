@@ -21,4 +21,4 @@ application = get_wsgi_application()
 # strawberry, graphql, saml2 and drf-spectacular (several seconds). Reading
 # ``url_patterns`` only imports modules and builds the pattern tree; it opens no
 # database connection. ``get_resolver`` is cached, so repeating this is a no-op.
-get_resolver().url_patterns
+_ = get_resolver().url_patterns

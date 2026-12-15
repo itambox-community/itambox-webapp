@@ -14,6 +14,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
@@ -402,7 +403,7 @@ class RollbackTests(_MembershipServiceTestBase):
 
         with (
             mock.patch.object(rolegrants_service, "_desired_scope_keys", side_effect=poisoned),
-            self.assertRaises(Exception),
+            self.assertRaises(ValidationError),
         ):
             execute_membership_write(
                 actor=self.actor,
