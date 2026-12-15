@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from core.filters import scope_user_choice_filters
 from core.forms.scoping import TenantScopedFilterSetMixin
 from core.tenant_scope import get_ancestor_tenant_group_ids
 from organization.models import Role, RoleGrantScope, Tenant
@@ -117,6 +118,7 @@ class UserGroupFilterSet(TenantScopedFilterSetMixin, django_filters.FilterSet):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        scope_user_choice_filters(self.filters)
         self.form.helper = FormHelper()
         self.form.helper.form_method = "get"
         self.form.helper.form_tag = False

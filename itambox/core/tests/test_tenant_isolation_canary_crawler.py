@@ -36,6 +36,7 @@ from graphql.type import GraphQLEnumType, GraphQLList, GraphQLNonNull, GraphQLOb
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.viewsets import ViewSetMixin
 
+from assets.filters import AssetReservationFilterSet
 from assets.models import (
     Asset,
     AssetAssignment,
@@ -55,11 +56,19 @@ from assets.models import (
 from assets.services import checkout_asset
 from assets.views.asset_views import AssetListView
 from compliance.models import AuditSession, CustodyTemplate, SignatureProviderConfig
-from core.managers import ExplicitScopeManager, ExplicitScopeSoftDeleteManager
+from core.context import set_current_user
+from core.filters import ObjectChangeFilterSet
+from core.managers import (
+    ExplicitScopeManager,
+    ExplicitScopeSoftDeleteManager,
+    set_current_all_accessible,
+    set_current_tenant,
+    set_current_tenant_group,
+)
 from core.models import ObjectChange
 from core.schema import schema as graphql_schema
 from core.tasks.context import TaskContext
-from core.tests.mixins import TenantTestMixin
+from core.tests.mixins import TenantTestMixin, grant
 from extras.models import (
     AlertLog,
     AlertRule,
@@ -100,6 +109,7 @@ from organization.models import (
 from procurement.models import Contract, PurchaseOrder, PurchaseOrderLine
 from software.models import InstalledSoftware, Software
 from subscriptions.models import Subscription, SubscriptionAssignment
+from users.filters import UserGroupFilterSet
 from users.models import Token
 
 User = get_user_model()
@@ -291,6 +301,8 @@ def _seed_tenant_b_canaries() -> tuple[Tenant, dict[type, object]]:
 
     role_b = Role.objects.create(name=f"{CANARY} Role", slug=f"{CANARY_SLUG}-role", tenant=tenant_b, permissions=[])
     objs[Role] = role_b
+    grant(user_b, tenant_b, role_b)
+    objs[User] = user_b
 
     objs[TenantResourceGrantExpiryRun] = TenantResourceGrantExpiryRun.objects.create(
         tenant=tenant_b,
@@ -626,7 +638,7 @@ class TenantIsolationCanaryCrawlerTests(TenantTestMixin, TestCase):
             permissions=all_view_perms,
         )
         cls.grant(cls.user_a, cls.tenant_a, cls.role_a)
-        cls.token_a = Token.objects.create(user=cls.user_a, tenant=cls.tenant_a, write_enabled=False)
+        cls.token_a = Token.objects.create(user=cls.user_a, tenant=cls.tenant_a, write_enabled=True)
         cls.tenant_b, cls.tenant_b_objects = _seed_tenant_b_canaries()
 
     def setUp(self):
@@ -742,3 +754,38 @@ class TenantIsolationCanaryCrawlerTests(TenantTestMixin, TestCase):
 
         # Removing the unscoped override restores a clean pass.
         self._crawl_ui_list("/assets/assets/")
+
+    def test_user_choice_filters_isolate_tenant_b_across_scopes(self):
+        """User dropdown filters scope to visible tenant members across all non-system scopes."""
+        user_b = self.tenant_b_objects[User]
+        group_a = TenantGroup.objects.create(name="Canary Alpha Group", slug="canary-alpha-group")
+        self.tenant_a.group = group_a
+        self.tenant_a.save(update_fields=["group"])
+
+        # Single-tenant, group, and all-accessible scopes all see user_a and hide user_b.
+        for scope_mode in ("tenant", "group", "all_accessible"):
+            with self.subTest(scope_mode=scope_mode):
+                set_current_user(self.user_a)
+                set_current_tenant(self.tenant_a if scope_mode == "tenant" else None)
+                set_current_tenant_group(group_a if scope_mode == "group" else None)
+                set_current_all_accessible(scope_mode == "all_accessible")
+                for filter_cls, field_name in (
+                    (AssetReservationFilterSet, "created_by"),
+                    (ObjectChangeFilterSet, "user"),
+                    (UserGroupFilterSet, "members"),
+                ):
+                    pks = set(filter_cls().form.fields[field_name].queryset.values_list("pk", flat=True))
+                    self.assertIn(self.user_a.pk, pks)
+                    self.assertNotIn(user_b.pk, pks)
+
+        # Scope.SYSTEM (superuser without tenant filter) keeps full user visibility.
+        superuser = User.objects.create_superuser(
+            username="canary_global_admin", email="global@alpha.test", password="password"
+        )
+        set_current_user(superuser)
+        set_current_tenant(None)
+        set_current_tenant_group(None)
+        set_current_all_accessible(False)
+        system_pks = set(AssetReservationFilterSet().form.fields["created_by"].queryset.values_list("pk", flat=True))
+        self.assertIn(self.user_a.pk, system_pks)
+        self.assertIn(user_b.pk, system_pks)
