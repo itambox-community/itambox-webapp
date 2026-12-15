@@ -129,6 +129,8 @@ SECURE_HSTS_PRELOAD = os.environ.get("ITAMBOX_HSTS_PRELOAD", "True").lower() in 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Cloudflare Tunnel is the only trusted proxy in the demo deployment. Keep

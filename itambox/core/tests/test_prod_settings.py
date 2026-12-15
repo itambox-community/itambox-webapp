@@ -155,11 +155,32 @@ class TestSettingsNamespaceLoader:
         assert loader.ENV == "prod"
         assert loader.__dict__["SETTINGS_LOADER_SOURCE"] == "prod"
 
-    def test_unrecognized_environment_falls_back_to_base_namespace(self):
-        loader = _load_settings_namespace("legacy", "base")
+    def test_dev_environment_imports_the_development_namespace(self):
+        loader = _load_settings_namespace("dev", "dev")
 
-        assert loader.ENV == "legacy"
-        assert loader.__dict__["SETTINGS_LOADER_SOURCE"] == "base"
+        assert loader.ENV == "dev"
+        assert loader.__dict__["SETTINGS_LOADER_SOURCE"] == "dev"
+
+    @pytest.mark.parametrize("value", ["production", "staging", "legacy", "PROD", "Dev", "", " ", " prod", "dev "])
+    def test_unrecognized_environment_fails_closed(self, value):
+        with pytest.raises(ImproperlyConfigured, match="ITAMBOX_ENV"):
+            _load_settings_namespace(value, "base")
+
+    def test_unset_environment_defaults_to_prod_outside_tests(self):
+        settings_path = Path(__file__).resolve().parents[1] / "settings" / "__init__.py"
+        spec = importlib.util.spec_from_file_location("core.settings._unset_probe", settings_path)
+        loader = importlib.util.module_from_spec(spec)
+        loader.__package__ = "core.settings"
+        fake_prod = types.ModuleType("core.settings.prod")
+        fake_prod.__dict__["SETTINGS_LOADER_SOURCE"] = "prod"
+        env = {k: v for k, v in os.environ.items() if k not in ("ITAMBOX_ENV", "ITAMBOX_DEBUG")}
+        with mock.patch.dict(os.environ, env, clear=True):
+            with mock.patch.object(sys, "argv", ["gunicorn"]):
+                with mock.patch.dict(sys.modules, {fake_prod.__name__: fake_prod}):
+                    spec.loader.exec_module(loader)
+
+        assert loader.ENV == "prod"
+        assert loader.__dict__["SETTINGS_LOADER_SOURCE"] == "prod"
 
 
 class TestProdSettingsPosture:
@@ -169,6 +190,11 @@ class TestProdSettingsPosture:
         prod = _load_prod({})
         assert prod.SESSION_COOKIE_SECURE is True
         assert prod.CSRF_COOKIE_SECURE is True
+
+    def test_cookie_samesite_is_explicit(self):
+        prod = _load_prod({})
+        assert prod.SESSION_COOKIE_SAMESITE == "Lax"
+        assert prod.CSRF_COOKIE_SAMESITE == "Lax"
 
     def test_ssl_redirect_enabled(self):
         prod = _load_prod({})
@@ -642,3 +668,32 @@ class TestProductionEntryPaths:
         combined = out + err
         assert "ITAMBOX_API_TOKEN_PEPPERS" in combined
         assert SECRET_MARKER not in combined
+
+
+class TestLdapTransportCheck:
+    @staticmethod
+    def _run(configs, debug=False):
+        with override_settings(DEBUG=debug, ITAMBOX_TENANT_LDAP_CONFIGS=configs):
+            return production_checks.check_production_ldap_transport(None)
+
+    def test_plaintext_ldap_warns(self):
+        found = self._run({"alpha": {"SERVER_URI": "ldap://ldap.example.com"}})
+        assert [w.id for w in found] == ["core.W008"]
+        assert "alpha" in found[0].msg
+
+    def test_plaintext_ldap_with_start_tls_is_clean(self):
+        assert self._run({"alpha": {"SERVER_URI": "ldap://ldap.example.com", "START_TLS": True}}) == []
+
+    def test_ldaps_is_clean(self):
+        assert self._run({"alpha": {"SERVER_URI": "ldaps://ldap.example.com"}}) == []
+
+    def test_start_tls_false_string_still_warns(self):
+        found = self._run({"alpha": {"SERVER_URI": "ldap://h", "START_TLS": "false"}})
+        assert len(found) == 1
+
+    def test_not_reported_outside_production(self):
+        assert self._run({"alpha": {"SERVER_URI": "ldap://h"}}, debug=True) == []
+
+    def test_no_configs_or_malformed_entries_are_clean(self):
+        assert self._run({}) == []
+        assert self._run({"alpha": "nonsense"}) == []

@@ -296,7 +296,7 @@ Each variable accepts a JSON object keyed by tenant slug. These configure per-te
 !!! note "SSO configuration format"
     Each SSO variable is a single-line JSON string. Escape inner quotes or use a `.env`-compatible quoting strategy. Example for LDAP:
     ```
-    ITAMBOX_TENANT_LDAP_CONFIGS='{"tenant-alpha": {"SERVER_URI": "ldap://ldap.alpha-corp.com", ...}}'
+    ITAMBOX_TENANT_LDAP_CONFIGS='{"tenant-alpha": {"SERVER_URI": "ldaps://ldap.alpha-corp.com", ...}}'
     ```
 
 ---
