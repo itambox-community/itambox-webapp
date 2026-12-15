@@ -31,7 +31,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
-    "@typescript-eslint/parser": "^8.72.1",
+    "@typescript-eslint/parser": "^8.75.0",
     "autoprefixer": "^10.6.2",
     "cssnano": "^9.9.0",
     "esbuild": "^0.28.1",
@@ -48,7 +48,7 @@
     "stylelint": "18.0.0",
     "stylelint-config-standard-scss": "18.0.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.75.0"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",
