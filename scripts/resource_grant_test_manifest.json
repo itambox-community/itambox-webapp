@@ -6,10 +6,13 @@
     "itambox/assets/tests/test_asset_query_counts.py",
     "itambox/assets/tests/test_bulk_action_authorization.py",
     "itambox/assets/tests/test_bulk_scan.py",
+    "itambox/compliance/tests/test_signature_providers.py",
     "itambox/core/tests/test_kernel_leaves.py",
+    "itambox/core/tests/test_objectchange_explicit_scope.py",
     "itambox/core/tests/test_oidc_identity_binding.py",
     "itambox/core/tests/test_plugins.py",
     "itambox/core/tests/test_pwa.py",
+    "itambox/core/tests/test_seed_demo_dataset.py",
     "itambox/core/tests/test_tenant_query_efficiency.py",
     "itambox/core/tests/test_tenant_scope_resolution.py",
     "itambox/inventory/tests/test_list_template_decoupling.py",
@@ -17,7 +20,8 @@
     "itambox/organization/tests/test_membership_service_identity.py",
     "itambox/subscriptions/tests/test_lifecycle_service.py",
     "scripts/tests/test_check_escape_hatches.py",
-    "scripts/tests/test_ci_workflow_policy.py"
+    "scripts/tests/test_ci_workflow_policy.py",
+    "scripts/tests/test_typing_policy.py"
   ],
   "baseline_tests": [
     "itambox/assets/api/tests/test_specification_api_adapters.py",
@@ -376,6 +380,7 @@
     "itambox/compliance/tests/test_reconciliation.py",
     "itambox/compliance/tests/test_report_persistence.py",
     "itambox/compliance/tests/test_scoping.py",
+    "itambox/compliance/tests/test_signature_providers.py",
     "itambox/compliance/tests/test_tenant_session.py",
     "itambox/compliance/tests/test_verify_modal.py",
     "itambox/core/tests/test_alert_api_tenant_scope.py",
@@ -410,6 +415,7 @@
     "itambox/core/tests/test_multi_tenant_auth.py",
     "itambox/core/tests/test_no_form_patches.py",
     "itambox/core/tests/test_notification_security.py",
+    "itambox/core/tests/test_objectchange_explicit_scope.py",
     "itambox/core/tests/test_oidc_identity_binding.py",
     "itambox/core/tests/test_plugins.py",
     "itambox/core/tests/test_provider_lifecycle.py",
@@ -424,6 +430,7 @@
     "itambox/core/tests/test_saml_identity_adapter.py",
     "itambox/core/tests/test_search_safety.py",
     "itambox/core/tests/test_security_mitigations.py",
+    "itambox/core/tests/test_seed_demo_dataset.py",
     "itambox/core/tests/test_service_view_failclosed.py",
     "itambox/core/tests/test_signal_validation.py",
     "itambox/core/tests/test_snipeit_stages_hardware.py",
@@ -580,7 +587,8 @@
     "scripts/tests/test_e2e_gate.py",
     "scripts/tests/test_exception_policy.py",
     "scripts/tests/test_localization_catalog_gate.py",
-    "scripts/tests/test_release_sbom.py"
+    "scripts/tests/test_release_sbom.py",
+    "scripts/tests/test_typing_policy.py"
   ],
   "supporting_files": [
     "itambox/assets/tests/data/graphql_schema_text.graphql",

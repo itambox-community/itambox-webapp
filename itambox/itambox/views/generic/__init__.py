@@ -37,7 +37,6 @@ from itambox.views.generic.table_context import TableContextBuilder  # noqa: F40
 
 from itambox.views.generic.mixins import (  # noqa: F401
     CachedObjectMixin,
-    ObjectPermissionRequiredMixin,
     GetReturnURLMixin,
     ActionsMixin,
     TableMixin,
@@ -95,7 +94,6 @@ __all__ = [
     "TableContextBuilder",
     # mixins
     "CachedObjectMixin",
-    "ObjectPermissionRequiredMixin",
     "GetReturnURLMixin",
     "ActionsMixin",
     "TableMixin",

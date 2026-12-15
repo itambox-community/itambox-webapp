@@ -184,8 +184,8 @@ using imports such as `from itambox.api import BaseModelSerializer` must import
 from the concrete module instead:
 
 ```python
-from itambox.api.base import BaseModelSerializer, ValidatedModelSerializer
-from itambox.api.fields import ChoiceField, ContentTypeField, RelatedObjectCountField, SerializedPKRelatedField
+from itambox.api.base import BaseModelSerializer
+from itambox.api.fields import ChoiceField, ContentTypeField, SerializedPKRelatedField
 from itambox.api.gfk_fields import GFKSerializerField
 from itambox.api.mixins import BulkDestroyModelMixin, BulkUpdateModelMixin, ETagMixin, ObjectValidationMixin
 from itambox.api.pagination import ITAMBoxPagination
