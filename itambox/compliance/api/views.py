@@ -50,10 +50,10 @@ def _scope_by_asset_tenant(queryset):
 
 
 class CustodyTemplateViewSet(ITAMBoxModelViewSet):
-    # CustodyTemplate has a direct (nullable) tenant FK + TenantScopingSoftDeleteManager
-    # with allow_global_tenant, so BaseViewSet.get_queryset() auto-applies
-    # filter_by_tenant() — returning the active tenant's own templates plus the
-    # shared global (tenant=None) templates. No custom get_queryset needed.
+    # CustodyTemplate has a direct (nullable) tenant FK + ExplicitScopeSoftDeleteManager
+    # with allow_global_tenant, so BaseViewSet.get_queryset() applies
+    # for_scope(Scope.current()) — returning the active tenant's own templates plus
+    # the shared global (tenant=None) templates. No custom get_queryset needed.
     queryset = (
         CustodyTemplate.objects.select_related("tenant", "tenant_group", "category").prefetch_related("tags").all()
     )

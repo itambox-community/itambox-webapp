@@ -29,21 +29,20 @@ Dict shape (both functions)
 
 Tenant scoping
 --------------
-Both functions rely entirely on the model managers, which apply
-``filter_by_tenant()`` automatically based on the active tenant stored in the
-``_current_tenant`` ContextVar.  No explicit tenant filtering is needed here.
+Both functions scope every read explicitly via ``for_scope(Scope.current())``
+(or ``filter_by_tenant()``) against the active tenant context:
 
-* ``Software.objects`` uses ``TenantScopingSoftDeleteManager`` with
+* ``Software.objects`` uses ``ExplicitScopeSoftDeleteManager`` with
   ``allow_global_tenant = True``, so global (null-tenant) entries that are
-  visible to all tenants are included.
+  visible to all tenants are included when scoped.
 
-* ``InstalledSoftware.objects`` uses ``TenantScopingManager`` with
+* ``InstalledSoftware.objects`` uses ``ExplicitScopeManager`` with
   ``tenant_lookup = 'asset__tenant'``, scoping installs through the asset.
 
-* ``License.objects`` uses ``SoftDeleteLicenseManager`` (a
-  ``TenantScopingSoftDeleteManager`` subclass), scoping by the license's own
-  ``tenant`` field (with ``allow_global_tenant`` false on License, so only the
-  active tenant's licenses are counted).
+* ``License.objects`` uses ``SoftDeleteLicenseManager`` (an explicit-scope
+  soft-delete manager), scoping by the license's own ``tenant`` field (with
+  ``allow_global_tenant`` false on License, so only the active tenant's
+  licenses are counted).
 
 Result: a tenant A call cannot see tenant B's installs or entitlements.
 
