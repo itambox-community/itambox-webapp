@@ -305,7 +305,7 @@ def _seed_tenant_b_canaries() -> tuple[Tenant, dict[type, object]]:
         applies_to={"asset": True, "accessory": True, "component": True, "consumable": True},
     )
     asset_role = AssetRole.objects.create(name="CanarySharedRole", slug="canary-shared-role")
-    status_avail = StatusLabel.objects.create(name="CanaryAvail", slug="canary-avail", type="deployable")
+    status_deployed = StatusLabel.objects.create(name="CanaryDeployed", slug="canary-deployed", type="deployed")
     status_retired = StatusLabel.objects.create(name="CanaryRetired", slug="canary-retired", type="archived")
     asset_type = AssetType.objects.create(
         manufacturer=manufacturer,
@@ -325,7 +325,7 @@ def _seed_tenant_b_canaries() -> tuple[Tenant, dict[type, object]]:
         asset_tag=f"{CANARY}-TAG1",
         serial_number=f"{CANARY}-SN1",
         asset_type=asset_type,
-        status=status_avail,
+        status=status_deployed,
         location=loc_b,
         tenant=tenant_b,
     )
