@@ -23,7 +23,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        gcc libldap2-dev libsasl2-dev libssl-dev \
+        gcc libldap2-dev libpq-dev libsasl2-dev libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /uvx /bin/
 
@@ -84,7 +84,7 @@ RUN useradd --system --uid 1001 --create-home appuser \
 # image was built with instead of inheriting stale security fixes.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        apt ca-certificates openssl libssl3 postgresql-client libldap-2.5-0 libsasl2-2 xmlsec1 tzdata libmagic1 libpcre2-8-0 \
+        apt ca-certificates openssl libssl3 postgresql-client libpq5 libldap-2.5-0 libsasl2-2 xmlsec1 tzdata libmagic1 libpcre2-8-0 \
         util-linux bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 \
         libc6 libc-bin libpam0g libpam-modules libpam-modules-bin libpam-runtime \
         libzstd1 zlib1g \

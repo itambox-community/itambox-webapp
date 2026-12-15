@@ -149,6 +149,7 @@ jobs:
               gcc \
               libmagic1 \
               libldap2-dev \
+              libpq-dev \
               libsasl2-dev \
               libssl-dev \
               xmlsec1
@@ -161,7 +162,7 @@ jobs:
 
       - name: Verify native runtime bindings
         run: |
-          uv run --locked --no-sync python -c "import ldap, magic; print(ldap.__version__); print(magic.from_buffer(b'ITAMbox'))"
+          uv run --locked --no-sync python -c "import ldap, magic, psycopg; print(ldap.__version__); print(magic.from_buffer(b'ITAMbox')); assert psycopg.pq.__impl__ == 'c', psycopg.pq.__impl__; print('psycopg', psycopg.__version__, psycopg.pq.__impl__)"
           xmlsec1 --version
 
       # Cheap and early: the checked-module allowlist is small, and a module
@@ -440,7 +441,7 @@ jobs:
               update_packages
             fi
             timeout --kill-after=10s 300s "${APT[@]}" "${apt_options[@]}" install -y --no-install-recommends \
-              libldap2-dev libsasl2-dev
+              libldap2-dev libpq-dev libsasl2-dev
           fi
 
       - name: Install dependencies
@@ -917,7 +918,7 @@ jobs:
               update_packages
             fi
             timeout --kill-after=10s 300s "${APT[@]}" "${apt_options[@]}" install -y --no-install-recommends \
-              libldap2-dev libsasl2-dev
+              libldap2-dev libpq-dev libsasl2-dev
           fi
 
       - name: Install dependencies
