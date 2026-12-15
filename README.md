@@ -5,14 +5,14 @@
 </p>
 
 <p align="center">
-  <strong>The operational system of record for IT assets, from request to retirement.</strong><br>
-  Open-source, self-hosted IT asset management for internal IT teams and managed service providers.
+  <strong>Open-source, self-hosted IT asset management for internal IT teams and MSPs.</strong><br>
+  Track hardware, stock, software, licenses, subscriptions, procurement, custody, and audits in one multi-tenant system.
 </p>
 
 <p align="center">
   <a href="https://itambox.dev">Website</a>
   · <a href="https://demo.itambox.dev">Live demo</a>
-  · <a href="itambox/docs/index.md">Documentation</a>
+  · <a href="itambox/docs/index.md">Docs</a>
   · <a href="CHANGELOG.md">Changelog</a>
   · <a href="CONTRIBUTING.md">Contributing</a>
   · <a href="SECURITY.md">Security</a>
@@ -22,126 +22,68 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-6f42c1.svg" alt="Apache-2.0 license"></a>
   <a href="https://github.com/itambox-community/itambox-webapp/actions/workflows/ci.yml"><img src="https://github.com/itambox-community/itambox-webapp/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <img src="https://img.shields.io/badge/status-stable-2ea44f.svg" alt="Stable release">
-  <img src="https://img.shields.io/badge/python-3.12-3776ab.svg" alt="Python 3.12 only">
+  <img src="https://img.shields.io/badge/python-3.12-3776ab.svg" alt="Python 3.12">
   <img src="https://img.shields.io/badge/database-PostgreSQL%2016%2B-4169e1.svg" alt="PostgreSQL 16 or newer">
-</p>
-
-ITAMbox gives IT teams one operational history for the assets they manage and the decisions made around them. Instead of separating asset records, stock, software, licensing, procurement, custody, compliance, and disposal across disconnected tools and spreadsheets, ITAMbox connects them in one tenant-aware system.
-
-Built for both internal IT departments and MSPs, ITAMbox combines a broad asset-management data model with operational workflows, explicit authorization boundaries, auditability, and programmable integration surfaces.
-
-<p align="center">
-  <a href="#itamboxs-role">ITAMbox's Role</a> |
-  <a href="#why-itambox">Why ITAMbox?</a> |
-  <a href="#try-the-live-demo">Live Demo</a> |
-  <a href="#getting-started">Getting Started</a> |
-  <a href="#integrations-and-extensibility">Integrations</a> |
-  <a href="#screenshots">Screenshots</a>
 </p>
 
 <p align="center">
   <img src="assets/readme/hero-tour.webp" width="900" alt="Product tour: asset search, check-out basket, license seats and tenant switching">
 </p>
 
-## ITAMbox's Role
+## What ITAMbox is
 
-ITAMbox serves as the operational system of record for IT assets and the decisions around them. It records what exists, where it is, who is responsible for it, how it was acquired, what it costs, which software, licenses, subscriptions, suppliers, and contracts relate to it, and what happened throughout its lifecycle.
+ITAMbox is a self-hosted IT asset management platform built for teams that outgrew spreadsheets and disconnected tools. It tracks the full lifecycle of an asset, from request and purchase order to stock, assignment, maintenance, audit, and retirement, while keeping hardware, software, commercial data, and accountability linked together.
 
-ITAMbox does **not** try to replace endpoint management, remote monitoring, a service desk, accounting, or a general-purpose ERP. Those systems discover, control, support, or transact. ITAMbox provides the authoritative lifecycle, ownership, stock, custody, commercial, and governance context that connects them.
-
-For managed service providers, tenant boundaries are part of the authorization model rather than a presentation-layer filter. Individual tenants, tenant groups, delegated administration, and explicitly authorized cross-tenant resource flows can coexist without collapsing tenant isolation. Tenant visibility and application permissions remain separate authorization decisions.
+ITAMbox is not an RMM, MDM, ticketing system, or ERP. It works alongside those tools as the source of truth for what you own, who has it, what it costs, and how it is licensed.
 
 <p align="center">
   <img src="assets/readme/asset.webp" width="900" alt="Asset record showing hardware details, custody, warranty and lifecycle costs">
 </p>
 
-## Why ITAMbox?
+## Key features
 
-### One lifecycle instead of disconnected records
-
-An asset should not begin as one row in a request spreadsheet, become another row in a purchase order, disappear into a stock list, and later reappear in an assignment database. ITAMbox links these stages into one operational history from request and procurement through fulfillment, stock, assignment, maintenance, audit, and disposal.
-
-### Built for internal IT teams and MSPs
-
-Internal IT teams can manage a single organization with granular roles and structured ownership. MSPs can operate across customer tenants, tenant groups, and delegated scopes while preserving explicit authorization boundaries and auditability.
-
-### Hardware, software, and commercial context together
-
-Hardware does not exist in isolation. ITAMbox connects assets with software installations, license seats, SaaS subscriptions, suppliers, contracts, purchase orders, cost centers, accessories, consumables, components, locations, users, and custody records.
-
-### Governance by design
-
-Role-based access, tenant scoping, delegated resource grants, custody acknowledgement, audit campaigns, change history, retention controls, and recycle-bin workflows provide accountability without depending on spreadsheets or tribal knowledge.
-
-### Structured without being rigid
-
-Custom fields, tags, labels, saved filters, configurable lists, attachments, journals, bulk imports, and exports allow teams to adapt ITAMbox to their operating model without abandoning a coherent core data model.
-
-### Ready for integration and automation
-
-REST/OpenAPI, scoped GraphQL, SCIM, identity-provider integrations, imports, exports, webhooks, event rules, background jobs, and extension points allow ITAMbox to participate in a larger IT operations architecture rather than becoming another isolated database.
-
-### Open source and self-hosted
-
-ITAMbox is licensed under Apache 2.0 and designed to run on infrastructure you control. Your deployment, data, integrations, retention policies, and upgrade decisions remain under your administration.
-
-> [!IMPORTANT]
-> ITAMbox 1.0 is the stable release line, maintained through `1.0.x` patch releases. The current release is `1.0.6`. Each release declares its supported upgrade origin (`1.0.6` upgrades from `1.0.5`), as set out in the [upgrade policy](itambox/docs/policies/upgrade.md). Capabilities marked **Beta** may change in minor releases. Keep tested backups and read the changelog before upgrading.
-
-Maturity is declared per capability rather than per module. The [capability maturity guide](itambox/docs/operations/capability-maturity.md) lists the public grades, activation modes, and known limitations. Tenant Resource Grants are a Stable, security-critical capability whose expiry and recovery behavior is documented in the [resource grant expiry runbook](itambox/docs/operations/resource-grant-expiry.md). SCIM is Stable, and the plugin system is Experimental.
-
-The Report Designer is Stable and available in every deployment. CSV exports use each template's selected columns, and custom HTML/Jinja templates run in a restricted sandbox. All templates share one canonical schema and rendering path.
+- **Full hardware & stock lifecycle:** Assets, accessories, consumables, components, kits, check-in/check-out baskets, reservations, loaners, maintenance, and disposal workflows.
+- **Software, licenses & SaaS:** Software catalog, installed software tracking, seat-based licenses, SaaS subscriptions, renewals, and utilization tracking.
+- **Procurement & financials:** Requests, approvals, fulfillment, purchase orders, suppliers, contracts, warranties, cost centers, and depreciation.
+- **Multi-tenancy built for MSPs:** Strict tenant isolation enforced in the authorization layer, tenant groups, delegated administration, and time-bound cross-tenant resource grants.
+- **Compliance & auditability:** Custody receipts and e-sign handoffs, barcode/QR audit campaigns, full change history, retention controls, and soft-delete recovery.
+- **Customizable data model:** Custom fields, fieldsets, tags, label printing, saved filters, dashboards, configurable tables, and a built-in Report Designer (HTML, CSV, PDF, XLSX).
+- **APIs, identity & automation:** Tenant-scoped REST/OpenAPI and read-only GraphQL APIs, LDAP/SAML/OIDC/TOTP, SCIM provisioning, Intune discovery, bulk CSV import/export, webhooks, event rules, alerts, scheduled reports, and an experimental plugin API.
 
 ## Try the live demo
 
-A public demo is available at [demo.itambox.dev](https://demo.itambox.dev). It contains seeded organizations and representative workflows, redeploys on every merge to `main`, and may be reset without notice. Do not enter real, personal, or confidential data.
+Explore ITAMbox at **[demo.itambox.dev](https://demo.itambox.dev)** (redeployed automatically from `main` with sample data; resets periodically, so do not enter real data):
 
-| Username | Password | Account |
+| Username | Password | Role |
 |---|---|---|
 | `lars.eklund` | `demopass2026` | MSP staff at Northwind IT |
-| `admin@helixbio.com` | `demopass2026` | Administrator for HelixBio tenants |
+| `admin@helixbio.com` | `demopass2026` | Tenant admin at HelixBio |
 | `niklas.jung@helixbio.com` | `demopass2026` | Regular employee at HelixBio |
 
-## Getting started
+## Quick start & deployment
 
-- **Explore the product:** use the [public demo](https://demo.itambox.dev) with seeded data.
-- **Deploy ITAMbox:** follow the [installation guide](itambox/docs/operations/installation.md).
-- **Plan recoverability:** read [backup and restore](itambox/docs/operations/backup-restore.md) before storing important data.
-- **Prepare an upgrade:** follow the [upgrade guide](itambox/docs/operations/upgrades.md) and test against a copy of your own data.
-- **Run from source or contribute:** begin with [CONTRIBUTING.md](CONTRIBUTING.md) and [DEVELOPMENT.md](DEVELOPMENT.md).
-- **Evaluate maturity:** read the [capability maturity guide](itambox/docs/operations/capability-maturity.md).
+Official container images are published on every tagged release to GitHub Container Registry:
 
-> [!NOTE]
-> Every tagged release publishes an official container image to the GitHub Container Registry at `ghcr.io/itambox-community/itambox-webapp:<version>`, with build-provenance and SPDX-SBOM attestations bound to its registry digest. ITAMbox can also run from a repository checkout or a locally built image. It is not distributed as a Python package, and `main` does not publish images.
+```bash
+docker pull ghcr.io/itambox-community/itambox-webapp:1.1.0
+```
 
-## Integrations and extensibility
+Images include build-provenance and SPDX SBOM attestations. You can also run ITAMbox from source or a local build.
 
-ITAMbox is designed to participate in a broader IT operations environment rather than become another isolated database.
-
-- **REST/OpenAPI** exposes tenant-scoped application resources with generated Swagger UI and ReDoc documentation.
-- **GraphQL** provides a scoped schema for assets, inventory, software, licenses, and subscriptions.
-- **Identity integrations** include LDAP, SAML, OIDC, privileged-account TOTP, and SCIM provisioning.
-- **Discovery and data exchange** include Intune discovery, structured imports, exports, and bulk workflows.
-- **Automation** includes background jobs, event rules, alerts, scheduled reports, and outbound webhooks where enabled by capability status.
-- **Customization and extension** include custom fields, tags, labels, saved filters, report definitions, and an Experimental plugin system.
-
-The [integration guide](itambox/docs/integration/developer_guide.md) documents REST and GraphQL usage. See the [SCIM guide](itambox/docs/integration/scim.md), [bulk import guide](itambox/docs/integration/bulk_import_guide.md), and [plugin documentation](itambox/docs/plugins/getting_started.md) for specialized workflows.
-
-## Architecture at a glance
-
-ITAMbox is built with Django 5.2 and Python 3.12 (3.13 is not supported), requires PostgreSQL 16 or newer, and uses a server-rendered Tabler interface enhanced with HTMX, TypeScript, and SCSS. Django REST Framework provides REST/OpenAPI, Strawberry (with strawberry-graphql-django) provides the scoped, read-only GraphQL schema, django-q2 handles background work through the PostgreSQL ORM broker, and Valkey or Redis provides shared production cache, rate-limit state, and SAML replay protection.
-
-Architecture boundaries, implementation conventions, test lanes, and contributor quality gates are documented in [DEVELOPMENT.md](DEVELOPMENT.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [AGENTS.md](AGENTS.md).
+- **Install & deploy:** [Installation guide](itambox/docs/operations/installation.md)
+- **Backups & upgrades:** [Backup and restore](itambox/docs/operations/backup-restore.md) · [Upgrade guide](itambox/docs/operations/upgrades.md)
+- **Integrations:** [REST & GraphQL](itambox/docs/integration/developer_guide.md) · [SCIM](itambox/docs/integration/scim.md) · [Bulk import](itambox/docs/integration/bulk_import_guide.md)
+- **Development:** [CONTRIBUTING.md](CONTRIBUTING.md) · [DEVELOPMENT.md](DEVELOPMENT.md) · [Plugin guide](itambox/docs/plugins/getting_started.md)
 
 ## Screenshots
 
 <p align="center">
-  <strong>Tenant-aware operations</strong><br>
+  <strong>Multi-tenant workspace</strong><br>
   <img src="assets/readme/tenant-tabs.webp" width="900" alt="ITAMbox tenant-aware workspace for an MSP operating across authorized customer environments">
 </p>
 
 <p align="center">
-  <strong>Inventory and procurement</strong><br>
+  <strong>Procurement & purchase orders</strong><br>
   <img src="assets/readme/procurement.webp" width="900" alt="Purchase order showing supplier, delivery location, line items and order value">
 </p>
 
@@ -155,34 +97,23 @@ Architecture boundaries, implementation conventions, test lanes, and contributor
   <img src="assets/readme/dashboard-mobile.webp" width="390" alt="ITAMbox mobile dashboard with operations overview, stock alerts, and subscription renewals">
 </p>
 
-## Documentation
+## Tech stack
 
-The repository includes operator, integration, model, plugin, and development documentation under [`itambox/docs/`](itambox/docs/index.md).
+- **Backend:** Django 5.2, Python 3.12, PostgreSQL 16+
+- **Frontend:** Server-rendered Tabler UI with HTMX, TypeScript, and SCSS
+- **APIs:** Django REST Framework + drf-spectacular (OpenAPI) and Strawberry GraphQL (read-only)
+- **Async & caching:** django-q2 (PostgreSQL ORM broker) and Valkey/Redis
 
-Useful starting points:
+## Releases & maturity
 
-- [Installation](itambox/docs/operations/installation.md)
-- [Backup and restore](itambox/docs/operations/backup-restore.md)
-- [Upgrades](itambox/docs/operations/upgrades.md)
-- [Bulk import](itambox/docs/integration/bulk_import_guide.md)
-- [SCIM provisioning](itambox/docs/integration/scim.md)
-- [REST and GraphQL integration](itambox/docs/integration/developer_guide.md)
-- [Plugin development](itambox/docs/plugins/getting_started.md)
-- [Capability maturity](itambox/docs/operations/capability-maturity.md)
+The current release is `1.1.0` (stable `1.1.x` line). Upgrade paths and version compatibility are defined in the [upgrade policy](itambox/docs/policies/upgrade.md) and [compatibility policy](itambox/docs/policies/compatibility.md). Feature status and known limitations are tracked per capability in the [capability maturity guide](itambox/docs/operations/capability-maturity.md).
 
-## Get involved
+## Community & security
 
-- Ask questions, share workflows, and discuss the project in [GitHub Discussions](https://github.com/itambox-community/itambox-webapp/discussions).
-- Report reproducible defects using the [bug report template](https://github.com/itambox-community/itambox-webapp/issues/new?template=bug_report.md).
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-- Use [DEVELOPMENT.md](DEVELOPMENT.md) for architecture and implementation conventions.
-
-New ideas are welcome in Discussions. Changes to released behavior follow the [compatibility policy](itambox/docs/policies/compatibility.md), and fixes for the maintained line ship as patch releases.
-
-## Security
-
-Do not report vulnerabilities through public GitHub issues. Follow [SECURITY.md](SECURITY.md) and contact [security@itambox.dev](mailto:security@itambox.dev) privately.
+- Questions, ideas, and feedback: [GitHub Discussions](https://github.com/itambox-community/itambox-webapp/discussions)
+- Bug reports: [Issue tracker](https://github.com/itambox-community/itambox-webapp/issues/new?template=bug_report.md)
+- Security vulnerabilities: Do not open a public issue. Follow [SECURITY.md](SECURITY.md) or email [security@itambox.dev](mailto:security@itambox.dev).
 
 ## License
 
-ITAMbox is licensed under the [Apache License 2.0](LICENSE). Third-party attribution is recorded in [NOTICE](NOTICE).
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party attributions.

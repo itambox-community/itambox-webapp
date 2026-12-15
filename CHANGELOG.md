@@ -6,6 +6,39 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+Minor release focused on tenant-isolation verification, hardened Compose and container defaults, domain and frontend cleanups, and tighter lint/typing gates. Supported upgrade origin: `1.0.6`. No database migrations.
+
+### Security
+
+- Fixed five cross-tenant data leaks caught by the new black-box tenant-isolation canary crawler:
+  - `TokenAuthentication` now binds the authenticated user (`set_current_user`) alongside the tenant context so REST API token requests isolate `TenantGroup` listings, detail lookups, and serializer PK validation.
+  - Static and callable `User` dropdown filters (`AssetReservationFilterSet.created_by`, `ObjectChangeFilterSet.user`, `UserGroupFilterSet.members`, `MembershipFilterSet.user`) now scope choices to users with a membership in the active tenant scope instead of listing accounts across all tenants.
+  - `TenantGroupFilterSet.parent` and `TenantFilterSet.group` now evaluate through `TenantGroup.objects.for_scope(Scope.current())`.
+  - `UserGroupFilterSet.grants_tenant` and `UserGroupFilterSet.roles` now narrow to the caller's accessible tenants for non-superuser group admins while keeping full visibility for global superusers.
+  - Inventory catalog and stock list views (`Accessory`, `Component`, `Consumable`) now scope `AssetHolder` filter/context lookups to the active tenant scope.
+- Added a black-box tenant-isolation canary crawler covering all registered UI list/detail views, REST collections/details, and GraphQL query fields, including a fault-injection self-test.
+- Extended the escape-hatch AST gate across tasks, GraphQL schemas, signals, filters, and auth backends, and added static coverage for unscoped `Model.objects` reads on explicit-scope models.
+
+### Operational changes
+
+- Hardened default Compose and container image settings (see [1.0.6 to 1.1.0 upgrade notes](itambox/docs/operations/upgrades.md#106-to-110)):
+  - `docker-compose.yml` now binds the app port to `127.0.0.1:8000:8000` by default (override with `ITAMBOX_BIND_ADDRESS` if exposing directly).
+  - Added a `HEALTHCHECK` to the container image (`/health/`) and a worker health check for `qcluster`.
+  - Bounded Valkey cache memory (`--maxmemory 256mb --maxmemory-policy allkeys-lru`, configurable via `VALKEY_MAXMEMORY`).
+  - Added Gunicorn worker count and request-recycling defaults (`WEB_CONCURRENCY`, `GUNICORN_MAX_REQUESTS`, `GUNICORN_MAX_REQUESTS_JITTER`).
+
+### Changed & fixed
+
+- Unified request-scoped contextvar lifecycle and `TenantGroup` tree caching, and removed N+1 queries across SCIM, organization, asset, and object detail changelog views.
+- Extracted dedicated service and runner layers for asset requests (`assets/services/requests.py`), bulk asset tasks (`assets/tasks/bulk_runner.py`), and subscriptions (`subscriptions/services.py`, with UI/REST `JournalEntry` parity and single-lock renewals), and unified inventory family views onto shared base views.
+- Passed `request` on API asset checkouts for parity with UI checkout flows.
+- Split `organization/models.py` and `extras/{models,forms,views}.py` into topic packages with preserved external imports and zero migrations.
+- Decoupled inventory tabs and modals from generic `object_list`, scoped `htmx:afterSettle` handlers to `evt.detail.target`, extracted `sign_portal` JS to TypeScript, removed `.csp-style-*` debt, and stamped vendor frontend assets for cache busting.
+- Migrated remaining Flake8 `B`/`E`/`F`/`W` rules to Ruff, narrowed Flake8 to `C901` with `disable-noqa = true` so `# noqa: C901` cannot bypass the complexity ratchet, and expanded whole-module mypy checking from 15 to 26 modules.
+- Rewrote `README.md` for clarity and removed unused legacy static screenshots under `assets/screenshots/`.
+
 ## [1.0.6] - 2026-12-14
 
 Patch release hardening explicit tenant scoping, transactional integrity, audit state handling, frontend HTMX swaps, and container/CI hygiene. No database migrations.
@@ -652,7 +685,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.0.6...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.0
 [1.0.6]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.6
 [1.0.5]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.5
 [1.0.4]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.4
