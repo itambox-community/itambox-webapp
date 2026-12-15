@@ -52,6 +52,7 @@ from assets.models import (
     Supplier,
     Warranty,
 )
+from assets.services import checkout_asset
 from assets.views.asset_views import AssetListView
 from compliance.models import AuditSession, CustodyTemplate, SignatureProviderConfig
 from core.managers import ExplicitScopeManager, ExplicitScopeSoftDeleteManager
@@ -305,6 +306,7 @@ def _seed_tenant_b_canaries() -> tuple[Tenant, dict[type, object]]:
         applies_to={"asset": True, "accessory": True, "component": True, "consumable": True},
     )
     asset_role = AssetRole.objects.create(name="CanarySharedRole", slug="canary-shared-role")
+    status_avail = StatusLabel.objects.create(name="CanaryAvail", slug="canary-avail", type="deployable")
     status_deployed = StatusLabel.objects.create(name="CanaryDeployed", slug="canary-deployed", type="deployed")
     status_retired = StatusLabel.objects.create(name="CanaryRetired", slug="canary-retired", type="archived")
     asset_type = AssetType.objects.create(
@@ -325,7 +327,7 @@ def _seed_tenant_b_canaries() -> tuple[Tenant, dict[type, object]]:
         asset_tag=f"{CANARY}-TAG1",
         serial_number=f"{CANARY}-SN1",
         asset_type=asset_type,
-        status=status_deployed,
+        status=status_avail,
         location=loc_b,
         tenant=tenant_b,
     )
@@ -341,11 +343,17 @@ def _seed_tenant_b_canaries() -> tuple[Tenant, dict[type, object]]:
         tenant=tenant_b,
     )
 
-    objs[AssetAssignment] = AssetAssignment.objects.create(
-        asset=asset_b,
-        assigned_user=holder_b,
-        notes=f"{CANARY} Assignment",
-    )
+    with TaskContext(tenant_id=tenant_b.pk, user_id=admin_b.pk, operation="test.canary_crawler.seed"):
+        checkout_asset(
+            asset=asset_b,
+            holder=holder_b,
+            user=admin_b,
+            notes=f"{CANARY} Assignment",
+            status=status_deployed,
+            _suppress_custody_receipt=True,
+        )
+    asset_b.refresh_from_db()
+    objs[AssetAssignment] = AssetAssignment.objects.get(asset=asset_b, is_active=True)
     objs[AssetMaintenance] = AssetMaintenance.objects.create(
         asset=asset_b,
         start_date=today,
