@@ -3,6 +3,9 @@ Environment-aware settings loader.
 
 Selects the settings module using a *fail-closed* strategy:
 
+0. Any ``ITAMBOX_ENV`` value other than ``dev``/``prod`` (a typo such as
+   ``production``, or an empty/whitespace value) aborts startup with
+   ``ImproperlyConfigured``; it never falls back to the base settings.
 1. ``DJANGO_SETTINGS_MODULE`` set to ``core.settings.dev``/``core.settings.prod``
    bypasses this loader entirely.
 2. ``ITAMBOX_ENV`` (``dev``/``prod``) takes precedence when set.
@@ -17,6 +20,8 @@ Selects the settings module using a *fail-closed* strategy:
 import os
 import sys
 
+from django.core.exceptions import ImproperlyConfigured
+
 ENV = os.environ.get("ITAMBOX_ENV", None)
 
 if ENV is None:
@@ -30,12 +35,12 @@ if ENV is None:
         # Nothing configured: fail closed to production.
         ENV = "prod"
 
+if ENV not in ("dev", "prod"):
+    raise ImproperlyConfigured(f"ITAMBOX_ENV must be 'dev' or 'prod' (got {ENV!r}). Unset it to default to 'prod'.")
+
 if ENV == "prod":
     # Django consumes the selected module's public names as settings.
     from .prod import *  # noqa: F403, F401
-elif ENV == "dev":
+else:
     # Django consumes the selected module's public names as settings.
     from .dev import *  # noqa: F403, F401
-else:
-    # The fallback also exposes the base settings namespace.
-    from .base import *  # noqa: F403, F401
