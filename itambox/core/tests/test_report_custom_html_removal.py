@@ -85,11 +85,11 @@ class ReportCustomHTMLRemovalTests(TestCase):
         context_data = {}
 
         with (
-            patch("extras.views.get_current_tenant", return_value=active_tenant) as get_active_tenant,
-            patch("extras.views._specification_inputs", return_value=([], [])),
+            patch("extras.views.reports.get_current_tenant", return_value=active_tenant) as get_active_tenant,
+            patch("extras.views.reports._specification_inputs", return_value=([], [])),
             patch.object(ReportTemplate, "full_clean"),
             patch("core.reports.build_report_context", return_value=([], [], [], [], None, context_data)) as build,
-            patch("extras.views.render_report_html", return_value="<html></html>"),
+            patch("extras.views.reports.render_report_html", return_value="<html></html>"),
         ):
             response = ReportTemplatePreviewView().post(request)
 

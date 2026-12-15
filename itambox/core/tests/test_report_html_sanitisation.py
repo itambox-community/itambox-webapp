@@ -110,7 +110,7 @@ class SinkTests(SimpleTestCase):
         )
         request.user = SimpleNamespace(is_superuser=False)
         with (
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch("core.reports.build_report_context", return_value=BUILD),
         ):
             response = ReportTemplatePreviewView().post(request)
@@ -126,8 +126,8 @@ class SinkTests(SimpleTestCase):
             template_content=HOSTILE,
         )
         with (
-            patch("extras.views.get_object_or_404", return_value=template),
-            patch("extras.views.get_current_tenant", return_value=None),
+            patch("extras.views.reports.get_object_or_404", return_value=template),
+            patch("extras.views.reports.get_current_tenant", return_value=None),
             patch("core.reports.build_report_context", return_value=BUILD),
         ):
             return ReportTemplateDownloadView().get(SimpleNamespace(GET=params), 1)
@@ -149,7 +149,7 @@ class SinkTests(SimpleTestCase):
         assert_inert(message.message().get_payload())
 
     def test_pdf_input_is_sanitised(self):
-        with patch("extras.views.report_pdf_bytes", return_value=b"pdf") as pdf:
+        with patch("extras.views.reports.report_pdf_bytes", return_value=b"pdf") as pdf:
             self._download(format="pdf")
         assert_inert(pdf.call_args.args[0])
 

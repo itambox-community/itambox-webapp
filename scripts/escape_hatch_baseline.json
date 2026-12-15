@@ -1951,233 +1951,233 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertAcknowledgeView",
       "statement": "AlertLog.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertLogListView",
       "statement": "AlertLog.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertLogListView/FunctionDef:get_context_data",
       "statement": "AlertLog.objects",
       "count": 2
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertResolveView",
       "statement": "AlertLog.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleBulkDeleteView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleCreateView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleDeleteView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleDetailView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleListView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleRunNowView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:AlertRuleUpdateView",
       "statement": "AlertRule.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelBulkDeleteView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelCreateView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelDeleteView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelListView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelTestView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/alerts.py",
       "context": "ClassDef:NotificationChannelUpdateView",
       "statement": "NotificationChannel.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateBulkDeleteView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateCreateView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateDeleteView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateDetailView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateListView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplatePreviewView/FunctionDef:post",
       "statement": "Tenant.objects",
       "count": 2
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ReportTemplateUpdateView",
       "statement": "ReportTemplate.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterDeleteView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterDetailView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterEditView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
-      "context": "ClassDef:SavedFilterListView",
-      "statement": "SavedFilter.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportBulkDeleteView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportCreateView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportDeleteView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportListView",
       "statement": "ScheduledReport.objects",
       "count": 1
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/extras/views.py",
+      "path": "itambox/extras/views/reports.py",
       "context": "ClassDef:ScheduledReportUpdateView",
       "statement": "ScheduledReport.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterDeleteView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterDetailView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterEditView",
+      "statement": "SavedFilter.objects",
+      "count": 1
+    },
+    {
+      "rule": "unscoped-objects",
+      "path": "itambox/extras/views/saved_filters.py",
+      "context": "ClassDef:SavedFilterListView",
+      "statement": "SavedFilter.objects",
       "count": 1
     },
     {

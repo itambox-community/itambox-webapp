@@ -199,8 +199,8 @@ class ReportPinnedDownloadTests(SimpleTestCase):
 
     def _view_patches(self, provider, *, authorized):
         return (
-            patch("extras.views.get_object_or_404", return_value=self.template),
-            patch("extras.views.get_current_tenant", return_value=self.ambient_tenant),
+            patch("extras.views.reports.get_object_or_404", return_value=self.template),
+            patch("extras.views.reports.get_current_tenant", return_value=self.ambient_tenant),
             patch("django.apps.apps.get_model", return_value=self.tenant_model),
             patch("core.reports.orchestration.get_current_user", return_value=self.user),
             patch("core.reports.orchestration.accessible_tenant_ids", return_value=set()),

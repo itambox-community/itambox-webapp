@@ -108,7 +108,7 @@ def _enum(name, path, class_name, attribute, kind, openness, contract_class, fro
 ENUM_SOURCES = (
     _enum(
         "extras.ScheduledReport.FREQUENCY_CHOICES",
-        "itambox/extras/models.py",
+        "itambox/extras/models/reports.py",
         "ScheduledReport",
         "FREQUENCY_CHOICES",
         KIND_PAIRS,
@@ -118,7 +118,7 @@ ENUM_SOURCES = (
     ),
     _enum(
         "extras.ScheduledReport.FORMAT_CHOICES",
-        "itambox/extras/models.py",
+        "itambox/extras/models/reports.py",
         "ScheduledReport",
         "FORMAT_CHOICES",
         KIND_PAIRS,
@@ -127,7 +127,7 @@ ENUM_SOURCES = (
     ),
     _enum(
         "extras.ReportTemplate.REPORT_TYPE_CHOICES",
-        "itambox/extras/models.py",
+        "itambox/extras/models/reports.py",
         "ReportTemplate",
         "REPORT_TYPE_CHOICES",
         KIND_PAIRS,
@@ -136,7 +136,7 @@ ENUM_SOURCES = (
     ),
     _enum(
         "extras.ReportTemplateForm.COLUMN_CHOICES",
-        "itambox/extras/forms.py",
+        "itambox/extras/forms/reports.py",
         "ReportTemplateForm",
         "COLUMN_CHOICES",
         KIND_PAIRS,
@@ -145,7 +145,7 @@ ENUM_SOURCES = (
     ),
     _enum(
         "extras.AlertRule.ALERT_TYPE_CHOICES",
-        "itambox/extras/models.py",
+        "itambox/extras/models/alerts.py",
         "AlertRule",
         "ALERT_TYPE_CHOICES",
         KIND_PAIRS,
@@ -154,7 +154,7 @@ ENUM_SOURCES = (
     ),
     _enum(
         "extras.AlertRule.SEVERITY_CHOICES",
-        "itambox/extras/models.py",
+        "itambox/extras/models/alerts.py",
         "AlertRule",
         "SEVERITY_CHOICES",
         KIND_PAIRS,

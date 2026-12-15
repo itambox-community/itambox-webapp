@@ -389,7 +389,7 @@ class Command(SystemTaskCommand):
         )
         return total
 
-    def _prune_expiry_runs(self, *, now, global_days, tenant, batch_size, dry_run, archive_writer):  # noqa: C901
+    def _prune_expiry_runs(self, *, now, global_days, tenant, batch_size, dry_run, archive_writer):
         """Prune terminal expiry runs by finished time, before ObjectChange rows."""
 
         terminal = {

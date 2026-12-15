@@ -189,7 +189,7 @@ class TestSavedFilterListUrlFallback(TestCase):
                 return "/extras/saved-filters/"
             raise side_effect
 
-        with patch("extras.views.reverse", side_effect=fake_reverse):
+        with patch("extras.views.saved_filters.reverse", side_effect=fake_reverse):
             return view._list_url(request, "organization.tenant")
 
     def test_model_without_list_route_returns_to_the_saved_filter_list(self):
