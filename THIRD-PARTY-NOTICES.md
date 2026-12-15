@@ -90,7 +90,7 @@ package is called out explicitly.
 
 ## graphiql
 
-- Version: 6.0.0
+- Version: 6.1.0
 - License: MIT
 - Copyright: Copyright (c) 2021 GraphQL Contributors
 - License text: [`LICENSES/MIT-graphiql.txt`](LICENSES/MIT-graphiql.txt)
