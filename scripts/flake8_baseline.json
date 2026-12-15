@@ -36,14 +36,6 @@
       "count": 1
     },
     {
-      "path": "itambox/assets/views/request_views.py",
-      "code": "C901",
-      "message": "'approve_asset_request' is too complex (14)",
-      "source": "def approve_asset_request(request_instance, user, request=None, **kwargs):",
-      "context": "Module:body/FunctionDef:approve_asset_request:self",
-      "count": 1
-    },
-    {
       "path": "itambox/core/filters.py",
       "code": "C901",
       "message": "'BaseFilterSet.__init__' is too complex (13)",

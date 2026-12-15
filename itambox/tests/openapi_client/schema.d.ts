@@ -1160,10 +1160,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1171,10 +1170,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1182,10 +1180,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1193,10 +1190,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1204,10 +1200,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1217,10 +1212,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1228,10 +1222,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1239,10 +1232,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1250,10 +1242,9 @@ export interface paths {
     /**
      * @description CRUD API for Contracts.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-     *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1263,10 +1254,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1274,10 +1264,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1285,10 +1274,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1296,10 +1284,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1307,10 +1294,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1320,10 +1306,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1331,10 +1316,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1342,10 +1326,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1353,10 +1336,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Order line items.
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-     *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-     *   calling `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1366,10 +1348,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1377,10 +1358,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1388,10 +1368,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1399,10 +1378,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1410,10 +1388,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1423,10 +1400,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1434,10 +1410,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1445,10 +1420,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -1456,10 +1430,9 @@ export interface paths {
     /**
      * @description CRUD API for Purchase Orders (with nested read-only line items).
      *
-     * Tenant scoping is handled automatically:
-     * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-     *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-     *   `filter_by_tenant()`).
+     * Tenant scoping is enforced explicitly:
+     * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+     *   `for_scope(Scope.current())` at query time.
      * - `StrictTenantPermission` enforces the boundary at object-level on
      *   detail endpoints.
      */
@@ -33574,10 +33547,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -33640,10 +33612,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -33702,10 +33673,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -33764,10 +33734,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -33812,10 +33781,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -33874,10 +33842,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -33923,10 +33890,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -33997,10 +33963,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34057,10 +34022,9 @@ export interface operations {
   /**
    * @description CRUD API for Contracts.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `Contract.objects` filters to the
-   *   active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `Contract.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34131,10 +34095,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34178,10 +34141,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34240,10 +34202,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34302,10 +34263,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34350,10 +34310,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34412,10 +34371,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34461,10 +34419,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34535,10 +34492,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34595,10 +34551,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Order line items.
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrderLine.objects` filters
-   *   to the active tenant at query time (via `BaseViewSet.get_queryset`
-   *   calling `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrderLine.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34669,10 +34624,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34729,10 +34683,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34791,10 +34744,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34853,10 +34805,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34901,10 +34852,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -34963,10 +34913,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -35012,10 +34961,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -35086,10 +35034,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
@@ -35146,10 +35093,9 @@ export interface operations {
   /**
    * @description CRUD API for Purchase Orders (with nested read-only line items).
    *
-   * Tenant scoping is handled automatically:
-   * - `TenantScopingSoftDeleteManager` on `PurchaseOrder.objects` filters to
-   *   the active tenant at query time (via `BaseViewSet.get_queryset` calling
-   *   `filter_by_tenant()`).
+   * Tenant scoping is enforced explicitly:
+   * - `BaseViewSet.get_queryset()` narrows `PurchaseOrder.objects` via
+   *   `for_scope(Scope.current())` at query time.
    * - `StrictTenantPermission` enforces the boundary at object-level on
    *   detail endpoints.
    */
