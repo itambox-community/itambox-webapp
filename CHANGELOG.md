@@ -6,11 +6,21 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-15
+
+Patch release with fail-closed environment selection, the PostgreSQL driver migration to `psycopg` v3, and CI and dependency maintenance. Supported upgrade origin: `1.1.0`. No database migrations.
+
 ### Security
 
-- An unrecognised `ITAMBOX_ENV` value (for example `production` or `staging`) now aborts startup with `ImproperlyConfigured` instead of loading the base settings with the development fallback secret key. Only `dev` and `prod` are accepted; unset still defaults to `prod`.
+- An unrecognised `ITAMBOX_ENV` value (for example `production` or `staging`) now aborts startup with `ImproperlyConfigured` instead of loading the base settings with the development fallback secret key. Only `dev` and `prod` are accepted; unset still defaults to `prod` (#1202, #1206).
 - Production settings declare `SESSION_COOKIE_SAMESITE` and `CSRF_COOKIE_SAMESITE` as `Lax` explicitly.
 - New production system check `core.W008` warns when a tenant LDAP `SERVER_URI` uses plaintext `ldap://` without `START_TLS`. The `.env.example` and installation guide examples now use `ldaps://`.
+
+### Changed
+
+- The PostgreSQL driver moves from `psycopg2-binary` to `psycopg` v3 (`3.3.10`) (#1203, #1208). Linux and container builds use the compiled `psycopg[c]` against the system `libpq5`; local development on Windows and macOS uses `psycopg[binary]`. Source checkouts on Linux need `libpq-dev` before `uv sync --locked`.
+- CI and contributor hygiene (#1205, #1207): removed the unused `factory_boy` development dependency (and transitive `faker`), dropped stale `master` workflow triggers, corrected a stale CI test-count comment and `AGENTS.md`, and added `make docs-gap-check`.
+- Dependency and toolchain refresh: `uv` 0.13.15 (#1177), `graphiql` 6.1.0 with updated `THIRD-PARTY-NOTICES.md` (#1174), `autoprefixer` 10.7.1 (#1176), `@typescript-eslint/*` 8.76.0 (#1175), and `github/codeql-action/upload-sarif` 4.39.6 (#1173).
 
 ## [1.1.0] - 2026-12-15
 
@@ -691,7 +701,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.1
 [1.1.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.0
 [1.0.6]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.6
 [1.0.5]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.5
