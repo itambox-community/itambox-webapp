@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from types import TracebackType
 from typing import Protocol, Self
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def task_failure_audit_context():
+def task_failure_audit_context() -> Iterator[None]:
     """Audit a task-failure mutation without attributing it to the caller.
 
     A failed ``TaskContext`` restores the surrounding request context before the
@@ -80,6 +81,10 @@ class TaskContext:
         is_active: bool
         is_superuser: bool
         pk: int
+
+        @property
+        def is_authenticated(self) -> bool:
+            pass
 
     tenant_id: int | None
     user_id: int | None
@@ -148,8 +153,8 @@ class TaskContext:
                 if self.user:
                     membership_model = apps.get_model("organization", "Membership")
                     membership = membership_model._base_manager.filter(
-                        user=self.user,
-                        tenant=self.tenant,
+                        user_id=self.user.pk,
+                        tenant_id=self.tenant.pk,
                         is_active=True,
                     ).first()
                     if membership:
