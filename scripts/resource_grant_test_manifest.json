@@ -39,6 +39,7 @@
     "itambox/subscriptions/tests/test_lifecycle_service.py",
     "scripts/tests/test_check_escape_hatches.py",
     "scripts/tests/test_ci_workflow_policy.py",
+    "scripts/tests/test_release_policy.py",
     "scripts/tests/test_typing_policy.py"
   ],
   "baseline_tests": [
@@ -619,6 +620,7 @@
     "scripts/tests/test_e2e_gate.py",
     "scripts/tests/test_exception_policy.py",
     "scripts/tests/test_localization_catalog_gate.py",
+    "scripts/tests/test_release_policy.py",
     "scripts/tests/test_release_sbom.py",
     "scripts/tests/test_typing_policy.py"
   ],
