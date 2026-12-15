@@ -84,7 +84,7 @@ class TaskContext:
 
         @property
         def is_authenticated(self) -> bool:
-            raise NotImplementedError
+            pass
 
     tenant_id: int | None
     user_id: int | None

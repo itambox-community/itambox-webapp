@@ -6,18 +6,15 @@ import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING
 
 from django.db import router, transaction
 from django.db.models import QuerySet
 
 from core.managers import Scope
 from extras.models import JournalEntry
+from users.models import User
 
 from .models import Subscription
-
-if TYPE_CHECKING:
-    from users.models import User
 
 Precondition = Callable[[Subscription], None]
 CommentSource = str | Callable[[Subscription], str]

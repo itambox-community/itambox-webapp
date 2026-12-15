@@ -17,13 +17,13 @@ class _ReportTemplate(Protocol):
 
 class _ReportQueryset(Protocol):
     def count(self) -> int:
-        raise NotImplementedError
+        pass
 
     def filter(self, *args: object, **kwargs: object) -> Self:
-        raise NotImplementedError
+        pass
 
     def __getitem__(self, key: slice) -> Iterable[object]:
-        raise NotImplementedError
+        pass
 
 
 PUBLIC_REPORT_TYPES = (

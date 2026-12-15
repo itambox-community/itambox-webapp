@@ -13,18 +13,15 @@ import datetime
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 from django.core.exceptions import PermissionDenied
+from django.db.models import Model
 
 from core.models import Job, Notification
 from core.tasks.context import TaskContext
 from core.tasks.utils import TaskResult, TaskStatus, classify_task_error, reverse_job_detail
-
-if TYPE_CHECKING:
-    from django.db.models import Model
-
-    from users.models import User
+from users.models import User
 
 OUTCOME_SUCCESS = "success"
 OUTCOME_SKIPPED = "skipped"

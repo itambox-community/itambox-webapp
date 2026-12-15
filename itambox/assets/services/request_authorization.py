@@ -12,7 +12,7 @@ class _RequestActor(Protocol):
     is_staff: bool
 
     def has_perm(self, perm: str, obj: object = ...) -> bool:
-        raise NotImplementedError
+        pass
 
 
 REQUEST_ACTION_PERMISSIONS: dict[str, str] = {
