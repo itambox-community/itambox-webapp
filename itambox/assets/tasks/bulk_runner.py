@@ -13,12 +13,15 @@ import datetime
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import cast
 
 from django.core.exceptions import PermissionDenied
+from django.db.models import Model
 
 from core.models import Job, Notification
 from core.tasks.context import TaskContext
 from core.tasks.utils import TaskResult, TaskStatus, classify_task_error, reverse_job_detail
+from users.models import User
 
 OUTCOME_SUCCESS = "success"
 OUTCOME_SKIPPED = "skipped"
@@ -64,7 +67,7 @@ def parse_date(value: object) -> datetime.date | None:
         return None
 
 
-def deny_permission(spec: BulkTaskSpec, job: Job, *, tenant_id, user_id) -> TaskResult:
+def deny_permission(spec: BulkTaskSpec, job: Job, *, tenant_id: int | None, user_id: int | None) -> TaskResult:
     code = f"{spec.code}.permission_revoked"
     spec.logger.warning(
         "%s denied [%s] tenant_id=%s actor_id=%s job_id=%s",
@@ -79,11 +82,18 @@ def deny_permission(spec: BulkTaskSpec, job: Job, *, tenant_id, user_id) -> Task
     return TaskResult(TaskStatus.TERMINAL, code)
 
 
-def claim_job(spec: BulkTaskSpec, job_id, tenant_id, user_id, item_count) -> tuple[Job | None, TaskResult | None]:
+def claim_job(
+    spec: BulkTaskSpec,
+    job_id: int,
+    tenant_id: int | None,
+    user_id: int | None,
+    item_count: int,
+) -> tuple[Job | None, TaskResult | None]:
     """Claim the pending job; returns ``(job, None)`` or ``(None, terminal result)``."""
     log_extra = {"tenant_id": tenant_id, "actor_id": user_id, "job_id": job_id}
     try:
-        job = Job.objects.get(pk=job_id, tenant_id=tenant_id)
+        # typing: django-plugin-limit: nullable FK tenant_id lookup accepts None at runtime
+        job = Job.objects.get(pk=job_id, tenant_id=tenant_id)  # type: ignore[misc]
     except Job.DoesNotExist:
         spec.logger.error("%s job not found", spec.title, extra=log_extra)
         return None, TaskResult(TaskStatus.TERMINAL, f"{spec.code}.job_not_found")
@@ -99,7 +109,7 @@ def claim_job(spec: BulkTaskSpec, job_id, tenant_id, user_id, item_count) -> tup
     return job, None
 
 
-def run_item(spec: BulkTaskSpec, log_extra: dict, pk, handler: Callable[[], str]) -> str:
+def run_item(spec: BulkTaskSpec, log_extra: dict[str, object], pk: int | str, handler: Callable[[], str]) -> str:
     """Run one item's handler; one item's failure never aborts the batch."""
     try:
         return handler()
@@ -117,13 +127,17 @@ def process_items(
     spec: BulkTaskSpec,
     job: Job,
     pks: Sequence[int | str],
-    log_extra: dict,
+    log_extra: dict[str, object],
     handler: Callable[[int | str], str],
 ) -> tuple[int, int, int]:
     """Run ``handler`` for every pk and return ``(success, skipped, failed)`` counts."""
     success = skipped = failed = 0
     for pk in pks:
-        outcome = run_item(spec, log_extra, pk, lambda pk=pk: handler(pk))
+
+        def _invoke(target_pk: int | str = pk) -> str:
+            return handler(target_pk)
+
+        outcome = run_item(spec, log_extra, pk, _invoke)
         if outcome == OUTCOME_SUCCESS:
             success += 1
             job.append_log(spec.success_log.format(pk=pk))
@@ -139,7 +153,7 @@ def process_items(
 def finish_job(
     spec: BulkTaskSpec,
     job: Job,
-    ctx,
+    ctx: TaskContext,
     *,
     success: int,
     skipped: int,
@@ -151,10 +165,10 @@ def finish_job(
     if success == 0 and skipped == 0:
         job.mark_failed(spec.all_failed_job_message)
         Notification.objects.create(
-            user=ctx.user,
+            user=cast("User | None", ctx.user),
             kind=Notification.KIND_PERSONAL,
-            subject=spec.all_failed_subject,
-            message=spec.all_failed_message,
+            subject=str(spec.all_failed_subject),
+            message=str(spec.all_failed_message),
             level=Notification.LEVEL_DANGER,
             target_url=reverse_job_detail(job.pk),
         )
@@ -178,10 +192,10 @@ def finish_job(
     result["total"] = total
     job.mark_completed(result=result)
     Notification.objects.create(
-        user=ctx.user,
+        user=cast("User | None", ctx.user),
         kind=Notification.KIND_PERSONAL,
-        subject=spec.complete_subject,
-        message=spec.complete_message(success),
+        subject=str(spec.complete_subject),
+        message=str(spec.complete_message(success)),
         level=Notification.LEVEL_SUCCESS,
         target_url=reverse_job_detail(job.pk),
     )
@@ -200,7 +214,7 @@ def run_bulk_job(
     tenant_id: int | None,
     user_id: int | None,
     item_count: int,
-    run: Callable[[Job, TaskContext, dict], TaskResult],
+    run: Callable[[Job, TaskContext, dict[str, object]], TaskResult],
 ) -> TaskResult:
     """Claim the job, run ``run`` under ``TaskContext`` and record any boundary failure.
 
@@ -218,7 +232,12 @@ def run_bulk_job(
     try:
         with TaskContext(tenant_id=tenant_id, user_id=user_id, operation=spec.operation) as ctx:
             log_extra = {**ctx.log_context, "job_id": job_id}
-            if ctx.user is None or ctx.tenant is None or not ctx.user.has_perm(spec.permission, obj=ctx.tenant):
+            actor = cast("User | None", ctx.user)
+            if (
+                actor is None
+                or ctx.tenant is None
+                or not actor.has_perm(spec.permission, obj=cast("Model", ctx.tenant))
+            ):
                 return deny_permission(spec, job, tenant_id=tenant_id, user_id=user_id)
 
             try:
@@ -229,10 +248,10 @@ def run_bulk_job(
                 spec.logger.error("%s task failed", spec.title, extra={**log_extra, "exception_type": type(e).__name__})
                 job.mark_failed(f"[{status.value}] {spec.code}.boundary_failed")
                 Notification.objects.create(
-                    user=ctx.user,
+                    user=cast("User | None", ctx.user),
                     kind=Notification.KIND_PERSONAL,
-                    subject=spec.error_subject,
-                    message=spec.error_message,
+                    subject=str(spec.error_subject),
+                    message=str(spec.error_message),
                     level=Notification.LEVEL_DANGER,
                     target_url=reverse_job_detail(job.pk),
                 )

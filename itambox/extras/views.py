@@ -628,9 +628,9 @@ class _BulkAlertActionView(LoginRequiredMixin, PermissionRequiredMixin, View):
             locked_qs = locked_qs.exclude(tenant__isnull=True, tenant_resolution_status="unresolved")
             current_tenant = get_current_tenant()
             if request.user.is_superuser and current_tenant is None:
-                # TenantScopingManager intentionally gives superusers a global
-                # queryset without a scope. A bulk mutation must never use that
-                # global path: without an active tenant, fail closed.
+                # Scope.SYSTEM intentionally gives superusers a global
+                # queryset without a tenant pin. A bulk mutation must never use
+                # that global path: without an active tenant, fail closed.
                 locked_qs = locked_qs.none()
             elif not request.user.is_superuser:
                 locked_qs = locked_qs.filter(tenant__isnull=False)
@@ -1542,7 +1542,6 @@ class ReportTemplateDownloadView(CapabilityRequiredMixin, PermissionRequiredMixi
         return self.request.user.has_perms(perms, obj=obj)
 
     def get(self, request, pk, *args, **kwargs):
-        # objects automatically handles tenant scoping!
         template = get_object_or_404(ReportTemplate.objects.for_scope(Scope.current()).all(), pk=pk)
 
         # Enforce multi-tenant thread-local active tenant binding

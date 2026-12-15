@@ -53,6 +53,7 @@ class Subscription(CustomFieldDataMixin, AutoSlugMixin, BookmarkableMixin, Delet
     export_aliases = {"auto_renewal": "vendor_contract_auto_renews"}
     objects = ExplicitScopeSoftDeleteManager()
     all_objects = ExplicitScopeAllObjectsManager()
+    _row_locked: bool = False
 
     """Represents a recurring service agreement (SaaS, Support, etc.)."""
     name = models.CharField(
