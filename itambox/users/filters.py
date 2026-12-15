@@ -6,8 +6,10 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from core.context import get_current_user
 from core.filters import scope_user_choice_filters
 from core.forms.scoping import TenantScopedFilterSetMixin
+from core.tenant_access import accessible_tenant_ids
 from core.tenant_scope import get_ancestor_tenant_group_ids
 from organization.models import Role, RoleGrantScope, Tenant
 
@@ -119,6 +121,18 @@ class UserGroupFilterSet(TenantScopedFilterSetMixin, django_filters.FilterSet):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         scope_user_choice_filters(self.filters)
+        # Keep grants_tenant and roles complete for global superusers, but narrow
+        # them to accessible tenants for non-superuser group admins so the filter
+        # dropdowns never enumerate foreign tenants or roles.
+        user = get_current_user()
+        if user is not None and getattr(user, "is_authenticated", False) and not getattr(user, "is_superuser", False):
+            accessible = accessible_tenant_ids(user)
+            grants_qs = self.filters["grants_tenant"].extra["queryset"].filter(pk__in=accessible)
+            self.filters["grants_tenant"].queryset = grants_qs
+            self.filters["grants_tenant"].extra["queryset"] = grants_qs
+            roles_qs = self.filters["roles"].extra["queryset"].filter(tenant_id__in=accessible)
+            self.filters["roles"].queryset = roles_qs
+            self.filters["roles"].extra["queryset"] = roles_qs
         self.form.helper = FormHelper()
         self.form.helper.form_method = "get"
         self.form.helper.form_tag = False

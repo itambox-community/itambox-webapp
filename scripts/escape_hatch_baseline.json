@@ -3561,20 +3561,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/organization/filters.py",
-      "context": "ClassDef:TenantFilterSet",
-      "statement": "TenantGroup.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/organization/filters.py",
-      "context": "ClassDef:TenantGroupFilterSet",
-      "statement": "TenantGroup.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/organization/forms/assetholder_form.py",
       "context": "ClassDef:AssetHolderForm",
       "statement": "Tenant.objects",

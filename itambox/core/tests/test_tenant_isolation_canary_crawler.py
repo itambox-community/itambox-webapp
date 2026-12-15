@@ -650,11 +650,10 @@ class TenantIsolationCanaryCrawlerTests(TenantTestMixin, TestCase):
     def _assert_no_canary(self, surface: str, response) -> None:
         self.assertNotEqual(response.status_code, 500, f"{surface} returned HTTP 500")
         body = response.content.decode("utf-8", errors="replace").lower()
-        self.assertNotIn(
-            CANARY_LOWER,
-            body,
-            f"Tenant-B canary leaked on {surface} (HTTP {response.status_code})",
-        )
+        pos = body.find(CANARY_LOWER)
+        if pos != -1:
+            snippet = body[max(0, pos - 80) : pos + 120].replace("\n", " ")
+            self.fail(f"Tenant-B canary leaked on {surface} (HTTP {response.status_code}): ...{snippet}...")
 
     def _crawl_ui_list(self, route: str) -> None:
         response = self.client.get(route)
