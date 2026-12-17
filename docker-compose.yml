@@ -92,7 +92,7 @@ services:
     # /var/lib/postgresql/data path against this image leaves the container
     # unhealthy. An existing 16 volume is not readable by this cluster layout:
     # migrate it, do not relabel it (itambox/docs/operations/upgrades.md).
-    image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${ITAMBOX_DB_USER:-itambox}
