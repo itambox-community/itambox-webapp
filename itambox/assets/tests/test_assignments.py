@@ -130,7 +130,9 @@ class AssetAssignmentTestCase(TestCase):
         with (
             patch("core.models.EmailSettings.load", return_value=email_config),
             patch("compliance.registry.signature_providers.get", return_value=provider),
-            patch("assets.services.send_mail", side_effect=RuntimeError("mail backend offline")) as send_mail,
+            patch(
+                "assets.services.assignments.send_mail", side_effect=RuntimeError("mail backend offline")
+            ) as send_mail,
             self.assertLogs("assets.services", level="ERROR") as logs,
             # The notification runs after the outermost commit now; execute the
             # captured callback to observe the boundary behaviour.
@@ -178,7 +180,7 @@ class AssetAssignmentTestCase(TestCase):
         with (
             patch("core.models.EmailSettings.load", return_value=email_config),
             patch("compliance.registry.signature_providers.get", return_value=provider),
-            patch("assets.services.send_mail") as send_mail,
+            patch("assets.services.assignments.send_mail") as send_mail,
         ):
             with self.assertRaises(ValidationError) as raised:
                 checkout_asset(asset=asset, holder=holder, user=self.user, request=request)

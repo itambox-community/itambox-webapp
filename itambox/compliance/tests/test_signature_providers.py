@@ -376,7 +376,7 @@ class CheckoutLinksToTheSigningPageTests(_ProviderRegistrationMixin, TestCase):
 
         with (
             patch("core.models.EmailSettings.load", return_value=email_config),
-            patch("assets.services.send_mail") as send_mail,
+            patch("assets.services.assignments.send_mail") as send_mail,
             self.captureOnCommitCallbacks(execute=True),
         ):
             checkout_asset(asset=asset, holder=holder, user=user, request=SimpleNamespace(user=user))

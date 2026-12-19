@@ -964,20 +964,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/assets/services/__init__.py",
-      "context": "FunctionDef:_resolve_custody_template",
-      "statement": "CustodyTemplate.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/assets/services/__init__.py",
-      "context": "FunctionDef:active_assignment_of",
-      "statement": "AssetAssignment.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/assets/services/request_fulfillment.py",
       "context": "FunctionDef:_manually_complete_group",
       "statement": "AssetRequest.objects",

@@ -529,7 +529,7 @@ class CheckoutCustodyTests(CheckoutAssetFixtureMixin, TestCase):
     def test_signature_request_is_scheduled_after_commit_with_the_scoped_payload(self):
         self.make_template(email_signature_request=True)
 
-        with patch("assets.services.send_mail") as send_mail:
+        with patch("assets.services.assignments.send_mail") as send_mail:
             callbacks = self.checkout_with_mail(request=self.request)
             send_mail.assert_not_called()
 
