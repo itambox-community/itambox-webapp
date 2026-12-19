@@ -1137,7 +1137,7 @@ class CustodySigningSessionHandoffTests(CustodyRBACFixtureMixin, TestCase):
 
     def test_internal_detail_renders_copy_qr_and_email_controls_without_extra_tokens(self):
         self._login_operator()
-        with patch("compliance.views.custody_handoff_email_is_configured", return_value=True):
+        with patch("compliance.views.custody_receipts.custody_handoff_email_is_configured", return_value=True):
             response = self.client.get(reverse("compliance:custodyreceipt_detail", kwargs={"pk": self.receipt_a.pk}))
         body = response.content.decode("utf-8", errors="replace")
 
@@ -1215,7 +1215,9 @@ class CustodySigningSessionHandoffTests(CustodyRBACFixtureMixin, TestCase):
         self._login_operator()
         with (
             override_settings(ITAMBOX_BASE_URL="https://public.example.test"),
-            patch("compliance.views.render_custody_handoff_qr_svg", return_value=b"<svg />") as render_qr,
+            patch(
+                "compliance.views.custody_receipts.render_custody_handoff_qr_svg", return_value=b"<svg />"
+            ) as render_qr,
         ):
             response = self.client.get(self._qr_url())
 
@@ -1324,7 +1326,7 @@ class CustodySigningSessionHandoffTests(CustodyRBACFixtureMixin, TestCase):
     def test_email_disabled_configuration_is_safe_and_not_success(self):
         self._login_operator()
         with (
-            patch("compliance.views.custody_handoff_email_is_configured", return_value=False),
+            patch("compliance.views.custody_receipts.custody_handoff_email_is_configured", return_value=False),
             patch("compliance.services.custody_handoff_email_is_configured", return_value=False),
             patch("compliance.services.send_email_notification") as send_email,
         ):
@@ -1667,7 +1669,7 @@ class CustodySigningSessionHandoffTests(CustodyRBACFixtureMixin, TestCase):
         the QR collapse panel must be a sibling AFTER the row, the figure must
         carry the mobile-safe margin/centering hooks, and the img must keep
         its intrinsic square size contract plus the theme-safe CSS hook."""
-        with patch("compliance.views.custody_handoff_email_is_configured", return_value=False):
+        with patch("compliance.views.custody_receipts.custody_handoff_email_is_configured", return_value=False):
             self._login_operator()
             response = self.client.get(reverse("compliance:custodyreceipt_detail", kwargs={"pk": self.receipt_a.pk}))
 
@@ -1912,7 +1914,7 @@ class CustodyReceiptExportTests(CustodyRBACFixtureMixin, TestCase):
         )
         self._login_to_tenant(self.tenant_admin, self.tenant_a)
 
-        with patch("compliance.views.report_pdf_bytes", return_value=b"%PDF-test") as render_pdf:
+        with patch("compliance.views.custody_receipts.report_pdf_bytes", return_value=b"%PDF-test") as render_pdf:
             response = self.client.get(self._pdf_url())
 
         self.assertEqual(response.status_code, 200)
@@ -1948,7 +1950,9 @@ class CustodyReceiptExportTests(CustodyRBACFixtureMixin, TestCase):
             with self.subTest(is_image=is_image):
                 self.receipt_a.signature_canvas = signature
                 self.receipt_a.save(update_fields=["signature_canvas", "updated_at"])
-                with patch("compliance.views.report_pdf_bytes", return_value=b"%PDF-test") as render_pdf:
+                with patch(
+                    "compliance.views.custody_receipts.report_pdf_bytes", return_value=b"%PDF-test"
+                ) as render_pdf:
                     response = self.client.get(self._pdf_url())
                 self.assertEqual(response.status_code, 200)
                 rendered_html = render_pdf.call_args.args[0]
@@ -2014,8 +2018,10 @@ class CustodyReceiptExportTests(CustodyRBACFixtureMixin, TestCase):
         self._login_to_tenant(self.tenant_admin, self.tenant_a)
 
         with (
-            patch("compliance.views.report_pdf_bytes", side_effect=RuntimeError("secret renderer detail")),
-            self.assertLogs("compliance.views", level="ERROR") as captured,
+            patch(
+                "compliance.views.custody_receipts.report_pdf_bytes", side_effect=RuntimeError("secret renderer detail")
+            ),
+            self.assertLogs("compliance.views.custody_receipts", level="ERROR") as captured,
         ):
             response = self.client.get(self._pdf_url())
 

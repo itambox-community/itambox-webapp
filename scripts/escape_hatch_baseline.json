@@ -1608,62 +1608,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "ClassDef:CustodyReceiptDetailView/FunctionDef:get_context_data",
-      "statement": "CustodySigningSession.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "ClassDef:CustodyTemplateDeleteView",
-      "statement": "CustodyTemplate.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "ClassDef:CustodyTemplateDetailView",
-      "statement": "CustodyTemplate.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "ClassDef:CustodyTemplateEditView",
-      "statement": "CustodyTemplate.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "ClassDef:CustodyTemplateListView",
-      "statement": "CustodyTemplate.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "ClassDef:SignatureProviderConfigListView",
-      "statement": "SignatureProviderConfig.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "ClassDef:_ProviderConfigQuerysetMixin",
-      "statement": "SignatureProviderConfig.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/compliance/views.py",
-      "context": "FunctionDef:_custody_receipt_export_payload",
-      "statement": "CustodySigningSession.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/compliance/views_audit.py",
       "context": "ClassDef:AuditSessionCloseView",
       "statement": "AuditSession.objects",

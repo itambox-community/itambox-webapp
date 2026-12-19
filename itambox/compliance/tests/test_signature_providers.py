@@ -180,7 +180,7 @@ class ProviderSigningFlowTests(_ProviderRegistrationMixin, _ReceiptFixtureMixin,
     def test_without_an_active_config_the_page_fails_closed(self):
         self.make_config(self.tenant, is_active=False)
 
-        with self.assertLogs("compliance.views", level="ERROR"):
+        with self.assertLogs("compliance.views.custody_signing", level="ERROR"):
             response = self.client.get(self.sign_url)
 
         self.assertEqual(response.status_code, 503)
@@ -191,7 +191,7 @@ class ProviderSigningFlowTests(_ProviderRegistrationMixin, _ReceiptFixtureMixin,
         self.use_provider(self.receipt, BrokenESign.name)
         self.make_config(self.tenant, provider=BrokenESign.name)
 
-        with self.assertLogs("compliance.views", level="ERROR"):
+        with self.assertLogs("compliance.views.custody_signing", level="ERROR"):
             response = self.client.get(self.sign_url)
 
         self.assertEqual(response.status_code, 502)
