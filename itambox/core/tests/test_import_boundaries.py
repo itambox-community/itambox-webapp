@@ -248,7 +248,7 @@ class DashboardAndResidualImportTests(SimpleTestCase):
 
     def test_issue_447_residual_imports_are_module_top(self):
         # source-text: static boundary test inspects production source by design
-        widgets = ast.parse(_module_path("extras.dashboard.widgets").read_text(encoding="utf-8"))
+        widgets = ast.parse(_module_path("extras.dashboard.widgets.scoping").read_text(encoding="utf-8"))
         top_tenant_imports = [
             node
             for node in widgets.body
@@ -259,7 +259,9 @@ class DashboardAndResidualImportTests(SimpleTestCase):
         self.assertEqual(len(top_tenant_imports), 1)
         for function_name in ("_resolve_target_tenant", "get_config_form"):
             source = self._function_source(
-                "extras/dashboard/widgets.py",
+                "extras/dashboard/widgets/base.py"
+                if function_name == "get_config_form"
+                else "extras/dashboard/widgets/scoping.py",
                 "DashboardWidget" if function_name == "get_config_form" else None,
                 function_name,
             )
@@ -313,7 +315,7 @@ class DashboardAndResidualImportTests(SimpleTestCase):
         )
 
     def test_dashboard_target_authorization_does_not_use_ambient_catalogue_or_membership_rule(self):
-        source = self._function_source("extras/dashboard/widgets.py", "DashboardWidget", "get_config_form")
+        source = self._function_source("extras/dashboard/widgets/base.py", "DashboardWidget", "get_config_form")
         self.assertNotIn("Tenant.objects", source)
 
         create_source = self._function_source("extras/dashboard/views.py", "DashboardCreateView", "post")
