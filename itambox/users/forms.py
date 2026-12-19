@@ -203,6 +203,10 @@ class UserPreferencesForm(TenantScopedFormMixin, forms.Form):
         self.user = user
         self.fields["default_workspace"].choices = workspace_choices(self.user)
         self.fields["default_workspace"].initial = ""
+        self._load_initial_preferences()
+        self.fields["language"].initial = self._initial_language()
+
+    def _load_initial_preferences(self):
         try:
             # Use filter().first() to avoid DoesNotExist exception
             prefs = UserPreference.objects.filter(user=self.user).first()
@@ -244,8 +248,8 @@ class UserPreferencesForm(TenantScopedFormMixin, forms.Form):
             self.fields["pagination_per_page"].initial = settings.DEFAULT_PAGINATE_COUNT
             self.fields["theme"].initial = UserPreference.DEFAULT_THEME
 
+    def _initial_language(self):
         # Language initial: stored preference first, else the active language
-
         valid_languages = dict(settings.LANGUAGES)
         stored_language = None
         try:
@@ -259,7 +263,7 @@ class UserPreferencesForm(TenantScopedFormMixin, forms.Form):
             stored_language = translation.get_language()
         if stored_language not in valid_languages:
             stored_language = settings.LANGUAGE_CODE
-        self.fields["language"].initial = stored_language
+        return stored_language
 
     def save(self):
         """Save form data to UserPreference."""
@@ -580,13 +584,16 @@ class GroupManagedRoleGrantForm(TenantScopedFormMixin, forms.Form):
         self._requesting_user = requesting_user
         if owner is None:
             return
+        # unscoped-objects: deliberate base-manager picker narrowed to the owner's roles
         self.fields["role"].queryset = Role.objects.filter(
             tenant=owner,
             deleted_at__isnull=True,
         ).order_by("name")
+        # unscoped-objects: deliberate base-manager picker; tenant groups are validated against the owner's graph in clean()
         self.fields["scope_group"].queryset = TenantGroup.objects.filter(
             deleted_at__isnull=True,
         ).order_by("name")
+        # unscoped-objects: deliberate base-manager picker narrowed to tenants managed by the owner
         self.fields["assigned_tenants"].queryset = Tenant.objects.filter(
             managed_by=owner,
             deleted_at__isnull=True,
@@ -607,36 +614,9 @@ class GroupManagedRoleGrantForm(TenantScopedFormMixin, forms.Form):
 
         scope = cleaned.get("managed_scope") or self.SCOPE_EXPLICIT
         cleaned["managed_scope"] = scope
-        requested_tenant_ids = None
-        if scope == RoleGrantScope.SCOPE_TENANT_GROUP:
-            cleaned["assigned_tenants"] = []
-            scope_group = cleaned.get("scope_group")
-            if scope_group is None:
-                self.add_error("scope_group", _("Pick a tenant group."))
-                return cleaned
-            requested_tenant_ids = set(
-                Tenant.objects.filter(
-                    managed_by=owner,
-                    group_id__in=get_descendant_tenant_group_ids(scope_group.pk),
-                    deleted_at__isnull=True,
-                ).values_list("pk", flat=True)
-            )
-        elif scope == self.SCOPE_EXPLICIT:
-            cleaned["scope_group"] = None
-            assigned = list(cleaned.get("assigned_tenants") or [])
-            if not assigned:
-                self.add_error("assigned_tenants", _("Pick at least one managed tenant."))
-                return cleaned
-            if any(tenant.managed_by_id != owner.pk for tenant in assigned):
-                self.add_error(
-                    "assigned_tenants",
-                    _("Choose only tenants managed by this group's tenant."),
-                )
-                return cleaned
-            requested_tenant_ids = {tenant.pk for tenant in assigned}
-        else:
-            cleaned["scope_group"] = None
-            cleaned["assigned_tenants"] = []
+        valid, requested_tenant_ids = self._requested_tenant_ids(cleaned, scope, owner)
+        if not valid:
+            return cleaned
 
         try:
             validate_role_grant(
@@ -649,6 +629,41 @@ class GroupManagedRoleGrantForm(TenantScopedFormMixin, forms.Form):
         except forms.ValidationError as exc:
             raise forms.ValidationError(exc.messages) from None
         return cleaned
+
+    def _requested_tenant_ids(self, cleaned, scope, owner):
+        """Return ``(valid, tenant_ids)``; ``valid`` is False once an error was attached."""
+        requested_tenant_ids = None
+        if scope == RoleGrantScope.SCOPE_TENANT_GROUP:
+            cleaned["assigned_tenants"] = []
+            scope_group = cleaned.get("scope_group")
+            if scope_group is None:
+                self.add_error("scope_group", _("Pick a tenant group."))
+                return False, None
+            # unscoped-objects: base-manager picker narrowed to the managed graph of the owning provider tenant
+            requested_tenant_ids = set(
+                Tenant.objects.filter(
+                    managed_by=owner,
+                    group_id__in=get_descendant_tenant_group_ids(scope_group.pk),
+                    deleted_at__isnull=True,
+                ).values_list("pk", flat=True)
+            )
+        elif scope == self.SCOPE_EXPLICIT:
+            cleaned["scope_group"] = None
+            assigned = list(cleaned.get("assigned_tenants") or [])
+            if not assigned:
+                self.add_error("assigned_tenants", _("Pick at least one managed tenant."))
+                return False, None
+            if any(tenant.managed_by_id != owner.pk for tenant in assigned):
+                self.add_error(
+                    "assigned_tenants",
+                    _("Choose only tenants managed by this group's tenant."),
+                )
+                return False, None
+            requested_tenant_ids = {tenant.pk for tenant in assigned}
+        else:
+            cleaned["scope_group"] = None
+            cleaned["assigned_tenants"] = []
+        return True, requested_tenant_ids
 
 
 class BaseGroupManagedRoleGrantFormSet(forms.BaseFormSet):
@@ -663,32 +678,43 @@ class BaseGroupManagedRoleGrantFormSet(forms.BaseFormSet):
         row_count_by_role = {}
         all_managed_roles = set()
         for form in self.forms:
-            if not hasattr(form, "cleaned_data"):
-                continue
-            cleaned = form.cleaned_data
-            if cleaned.get("DELETE") or not cleaned.get("role"):
+            cleaned = self._active_cleaned_data(form)
+            if cleaned is None:
                 continue
             role_id = cleaned["role"].pk
             scope = cleaned.get("managed_scope") or GroupManagedRoleGrantForm.SCOPE_EXPLICIT
             row_count_by_role[role_id] = row_count_by_role.get(role_id, 0) + 1
-            if scope == RoleGrantScope.SCOPE_TENANT_GROUP:
-                signature = (role_id, scope, cleaned["scope_group"].pk)
-            elif scope == RoleGrantScope.SCOPE_ALL_MANAGED:
+            if scope == RoleGrantScope.SCOPE_ALL_MANAGED:
                 all_managed_roles.add(role_id)
-                signature = (role_id, scope, None)
-            else:
-                tenant_ids = {tenant.pk for tenant in cleaned.get("assigned_tenants") or []}
-                overlap = explicit_tenants_by_role.setdefault(role_id, set()) & tenant_ids
-                if overlap:
-                    raise forms.ValidationError(_("The same role includes a managed tenant more than once."))
-                explicit_tenants_by_role[role_id].update(tenant_ids)
-                signature = None
+            signature = self._row_signature(cleaned, role_id, scope, explicit_tenants_by_role)
             if signature is not None and signature in signatures:
                 raise forms.ValidationError(_("The same role and coverage are listed more than once."))
             if signature is not None:
                 signatures.add(signature)
         if any(row_count_by_role[role_id] > 1 for role_id in all_managed_roles):
             raise forms.ValidationError(_("'All managed tenants' already covers every other selection for that role."))
+
+    @staticmethod
+    def _active_cleaned_data(form):
+        if not hasattr(form, "cleaned_data"):
+            return None
+        cleaned = form.cleaned_data
+        if cleaned.get("DELETE") or not cleaned.get("role"):
+            return None
+        return cleaned
+
+    @staticmethod
+    def _row_signature(cleaned, role_id, scope, explicit_tenants_by_role):
+        if scope == RoleGrantScope.SCOPE_TENANT_GROUP:
+            return (role_id, scope, cleaned["scope_group"].pk)
+        if scope == RoleGrantScope.SCOPE_ALL_MANAGED:
+            return (role_id, scope, None)
+        tenant_ids = {tenant.pk for tenant in cleaned.get("assigned_tenants") or []}
+        overlap = explicit_tenants_by_role.setdefault(role_id, set()) & tenant_ids
+        if overlap:
+            raise forms.ValidationError(_("The same role includes a managed tenant more than once."))
+        explicit_tenants_by_role[role_id].update(tenant_ids)
+        return None
 
 
 GroupManagedRoleGrantFormSet = forms.formset_factory(
@@ -779,63 +805,12 @@ class UserGroupForm(TenantScopedFormMixin, forms.ModelForm):
         # Keep the persisted activation state explicitly so reactivation can be
         # treated as restoring every retained grant, not as a metadata-only edit.
         self._initial_is_active = self.instance.is_active if self.instance.pk else None
-        is_superuser = bool(user is None or user.is_superuser)
         self._submitted_owner_changed = False
 
-        tenant_qs = Tenant.objects.filter(deleted_at__isnull=True).order_by("name")
-        if not is_superuser:
-            manageable_ids = [
-                candidate.pk
-                for candidate in tenant_qs.filter(pk__in=accessible_tenant_ids(user))
-                if user.has_perm("users.add_usergroup", obj=candidate)
-            ]
-            tenant_qs = tenant_qs.filter(pk__in=manageable_ids)
-
-        owner = None
-        if self.instance.pk:
-            owner = self.instance.tenant
-            if self.is_bound:
-                raw_owner = self.data.get("tenant")
-                self._submitted_owner_changed = raw_owner not in (None, "") and str(raw_owner) != str(owner.pk)
-            # unscoped: an existing group keeps rendering its owner even if that tenant was soft-deleted
-            self.fields["tenant"].queryset = Tenant.all_objects.filter(pk=owner.pk)
-            self.fields["tenant"].initial = owner.pk
-            self.fields["tenant"].disabled = True
-        else:
-            self.fields["tenant"].queryset = tenant_qs
-            if self.is_bound:
-                try:
-                    owner = tenant_qs.filter(pk=self.data.get("tenant")).first()
-                except (TypeError, ValueError):
-                    owner = None
-            elif tenant is not None and tenant_qs.filter(pk=tenant.pk).exists():
-                owner = tenant
-                self.fields["tenant"].initial = tenant.pk
-
+        tenant_qs = self._manageable_tenants(user)
+        owner = self._configure_owner_field(tenant, tenant_qs)
         if owner is not None:
-            self.fields["roles"].queryset = (
-                Role.objects.filter(
-                    tenant=owner,
-                    deleted_at__isnull=True,
-                )
-                .select_related("tenant")
-                .order_by("name")
-            )
-            membership_qs = Membership.objects.filter(tenant=owner)
-            if self.instance.pk:
-                membership_qs = membership_qs.filter(
-                    Q(is_active=True) | Q(group_memberships__user_group=self.instance)
-                ).distinct()
-            else:
-                membership_qs = membership_qs.filter(is_active=True)
-            self.fields["members"].queryset = membership_qs.select_related(
-                "user",
-                "tenant",
-            ).order_by(
-                "user__last_name",
-                "user__first_name",
-                "user__username",
-            )
+            self._scope_owner_choices(owner)
         self.fields["roles"].label_from_instance = self._role_label
         self.fields["members"].label_from_instance = self._membership_label
 
@@ -867,6 +842,69 @@ class UserGroupForm(TenantScopedFormMixin, forms.ModelForm):
             ),
             Fieldset(str(_("Roles in this tenant")), "roles"),
             Fieldset(str(_("Members")), "members"),
+        )
+
+    @staticmethod
+    def _manageable_tenants(user):
+        is_superuser = bool(user is None or user.is_superuser)
+        # unscoped-objects: deliberate base-manager owner picker narrowed by the requesting user's authority
+        tenant_qs = Tenant.objects.filter(deleted_at__isnull=True).order_by("name")
+        if not is_superuser:
+            manageable_ids = [
+                candidate.pk
+                for candidate in tenant_qs.filter(pk__in=accessible_tenant_ids(user))
+                if user.has_perm("users.add_usergroup", obj=candidate)
+            ]
+            tenant_qs = tenant_qs.filter(pk__in=manageable_ids)
+        return tenant_qs
+
+    def _configure_owner_field(self, tenant, tenant_qs):
+        owner = None
+        if self.instance.pk:
+            owner = self.instance.tenant
+            if self.is_bound:
+                raw_owner = self.data.get("tenant")
+                self._submitted_owner_changed = raw_owner not in (None, "") and str(raw_owner) != str(owner.pk)
+            # unscoped: an existing group keeps rendering its owner even if that tenant was soft-deleted
+            self.fields["tenant"].queryset = Tenant.all_objects.filter(pk=owner.pk)
+            self.fields["tenant"].initial = owner.pk
+            self.fields["tenant"].disabled = True
+        else:
+            self.fields["tenant"].queryset = tenant_qs
+            if self.is_bound:
+                try:
+                    owner = tenant_qs.filter(pk=self.data.get("tenant")).first()
+                except (TypeError, ValueError):
+                    owner = None
+            elif tenant is not None and tenant_qs.filter(pk=tenant.pk).exists():
+                owner = tenant
+                self.fields["tenant"].initial = tenant.pk
+        return owner
+
+    def _scope_owner_choices(self, owner):
+        # unscoped-objects: deliberate base-manager role picker narrowed to the owning tenant
+        self.fields["roles"].queryset = (
+            Role.objects.filter(
+                tenant=owner,
+                deleted_at__isnull=True,
+            )
+            .select_related("tenant")
+            .order_by("name")
+        )
+        membership_qs = Membership.objects.filter(tenant=owner)
+        if self.instance.pk:
+            membership_qs = membership_qs.filter(
+                Q(is_active=True) | Q(group_memberships__user_group=self.instance)
+            ).distinct()
+        else:
+            membership_qs = membership_qs.filter(is_active=True)
+        self.fields["members"].queryset = membership_qs.select_related(
+            "user",
+            "tenant",
+        ).order_by(
+            "user__last_name",
+            "user__first_name",
+            "user__username",
         )
 
     def _managed_initial(self):
@@ -1023,36 +1061,7 @@ class UserGroupForm(TenantScopedFormMixin, forms.ModelForm):
             self._sync_manual_memberships(group)
 
     def _sync_role_grants(self, group):
-        own_roles = list(self.cleaned_data.get("roles") or [])
-        roles_by_id = {role.pk: role for role in own_roles}
-        desired_scopes = {role.pk: {(RoleGrantScope.SCOPE_OWN, None, None)} for role in own_roles}
-
-        if self.managed_formset is not None:
-            for form in self.managed_formset.forms:
-                if not hasattr(form, "cleaned_data"):
-                    continue
-                cleaned = form.cleaned_data
-                if cleaned.get("DELETE") or not cleaned.get("role"):
-                    continue
-                role = cleaned["role"]
-                roles_by_id[role.pk] = role
-                role_scopes = desired_scopes.setdefault(role.pk, set())
-                scope = cleaned.get("managed_scope") or GroupManagedRoleGrantForm.SCOPE_EXPLICIT
-                if scope == RoleGrantScope.SCOPE_ALL_MANAGED:
-                    role_scopes.add((RoleGrantScope.SCOPE_ALL_MANAGED, None, None))
-                elif scope == RoleGrantScope.SCOPE_TENANT_GROUP:
-                    role_scopes.add(
-                        (
-                            RoleGrantScope.SCOPE_TENANT_GROUP,
-                            None,
-                            cleaned["scope_group"].pk,
-                        )
-                    )
-                else:
-                    role_scopes.update(
-                        (RoleGrantScope.SCOPE_TENANT, tenant.pk, None)
-                        for tenant in cleaned.get("assigned_tenants") or []
-                    )
+        roles_by_id, desired_scopes = self._desired_role_scopes()
 
         existing = {
             grant.role_id: grant for grant in group.role_grants.select_related("role").prefetch_related("scopes")
@@ -1070,22 +1079,51 @@ class UserGroupForm(TenantScopedFormMixin, forms.ModelForm):
                     granted_by=self._requesting_user,
                 )
                 grant.save()
+            self._reconcile_grant_scopes(grant, scope_keys)
 
-            existing_scopes = {
-                (scope.scope_type, scope.tenant_id, scope.tenant_group_id): scope for scope in grant.scopes.all()
-            }
-            for key, scope in existing_scopes.items():
-                if key not in scope_keys:
-                    scope.delete()
-            for scope_type, tenant_id, tenant_group_id in scope_keys:
-                if (scope_type, tenant_id, tenant_group_id) in existing_scopes:
+    def _desired_role_scopes(self):
+        own_roles = list(self.cleaned_data.get("roles") or [])
+        roles_by_id = {role.pk: role for role in own_roles}
+        desired_scopes = {role.pk: {(RoleGrantScope.SCOPE_OWN, None, None)} for role in own_roles}
+
+        if self.managed_formset is not None:
+            for form in self.managed_formset.forms:
+                if not hasattr(form, "cleaned_data"):
                     continue
-                RoleGrantScope.objects.create(
-                    role_grant=grant,
-                    scope_type=scope_type,
-                    tenant_id=tenant_id,
-                    tenant_group_id=tenant_group_id,
-                )
+                cleaned = form.cleaned_data
+                if cleaned.get("DELETE") or not cleaned.get("role"):
+                    continue
+                role = cleaned["role"]
+                roles_by_id[role.pk] = role
+                desired_scopes.setdefault(role.pk, set()).update(self._managed_scope_keys(cleaned))
+        return roles_by_id, desired_scopes
+
+    @staticmethod
+    def _managed_scope_keys(cleaned):
+        scope = cleaned.get("managed_scope") or GroupManagedRoleGrantForm.SCOPE_EXPLICIT
+        if scope == RoleGrantScope.SCOPE_ALL_MANAGED:
+            return {(RoleGrantScope.SCOPE_ALL_MANAGED, None, None)}
+        if scope == RoleGrantScope.SCOPE_TENANT_GROUP:
+            return {(RoleGrantScope.SCOPE_TENANT_GROUP, None, cleaned["scope_group"].pk)}
+        return {(RoleGrantScope.SCOPE_TENANT, tenant.pk, None) for tenant in cleaned.get("assigned_tenants") or []}
+
+    @staticmethod
+    def _reconcile_grant_scopes(grant, scope_keys):
+        existing_scopes = {
+            (scope.scope_type, scope.tenant_id, scope.tenant_group_id): scope for scope in grant.scopes.all()
+        }
+        for key, scope in existing_scopes.items():
+            if key not in scope_keys:
+                scope.delete()
+        for scope_type, tenant_id, tenant_group_id in scope_keys:
+            if (scope_type, tenant_id, tenant_group_id) in existing_scopes:
+                continue
+            RoleGrantScope.objects.create(
+                role_grant=grant,
+                scope_type=scope_type,
+                tenant_id=tenant_id,
+                tenant_group_id=tenant_group_id,
+            )
 
     def _sync_manual_memberships(self, group):
         memberships = list(self.cleaned_data.get("members") or [])
