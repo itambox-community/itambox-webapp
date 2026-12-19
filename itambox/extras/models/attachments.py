@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.managers import (
     ExplicitScopeManager,
+    instance_tenant,
 )
 from core.models import BaseModel, ChangeLoggingMixin
 from core.validators import validate_file_attachment, validate_image_attachment
@@ -78,7 +79,7 @@ class JournalEntry(ChangeLoggingMixin, BaseModel):
         # UI, REST and seed create paths all agree regardless of ambient context.
         parent = self.content_object
         if parent is not None:
-            self.tenant = getattr(parent, "tenant", None)
+            self.tenant = instance_tenant(parent)
             self.tenant_group = getattr(parent, "tenant_group", None)
         super().save(*args, **kwargs)
 
