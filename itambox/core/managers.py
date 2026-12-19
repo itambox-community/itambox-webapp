@@ -592,3 +592,45 @@ class ExplicitScopeAllObjectsManager(models.Manager.from_queryset(TenantScopingS
 class TenantScopingAllObjectsManager(models.Manager.from_queryset(TenantScopingSoftDeleteQuerySet)):
     def get_queryset(self):
         return super().get_queryset().filter_by_tenant()
+
+
+def allowed_tenant_ids_for_scope(scope: Scope) -> list[int]:
+    """Resolve the allowed tenant ids for a non-system ``Scope``.
+
+    Mirrors the tenant resolution inside ``for_scope`` so callers that cannot
+    use a scoping queryset -- for example a model whose default manager is a
+    plain manager -- still enforce the same allowed set. ``Scope.SYSTEM`` and
+    ``Scope.DENIED`` resolve to an empty list; callers must handle ``SYSTEM``
+    before calling.
+    """
+    if scope.kind == Scope.TENANT:
+        return [scope.tenant.pk]
+    Tenant = apps.get_model("organization", "Tenant")
+    if scope.kind == Scope.GROUP:
+        return TenantScopingQuerySet._group_scope_tenant_ids(scope.group, Tenant, user=scope.user)
+    if scope.kind == Scope.ALL_ACCESSIBLE:
+        return TenantScopingQuerySet._all_accessible_tenant_ids(scope.user)
+    return []
+
+
+def instance_tenant(instance) -> Any:
+    """Return the owning ``Tenant`` for ``instance`` via its scope declaration.
+
+    Resolves a direct ``tenant`` field or walks the declared ``tenant_lookup``
+    ORM path (for example ``asset__tenant``). Returns ``None`` when the row is
+    tenantless/global or a hop in the path is missing; callers decide whether
+    ``None`` is an allowed global row or must fail closed.
+    """
+    if instance is None:
+        return None
+    declaration = tenant_scope_declaration(type(instance))
+    if declaration.strategy == TenantScopeDeclaration.FIELD:
+        return getattr(instance, "tenant", None)
+    if declaration.strategy == TenantScopeDeclaration.LOOKUP and declaration.lookup:
+        value = instance
+        for part in declaration.lookup.split("__"):
+            value = getattr(value, part, None)
+            if value is None:
+                return None
+        return value
+    return None

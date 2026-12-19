@@ -1,13 +1,14 @@
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from assets.api.nested_serializers import NestedSupplierSerializer
 from assets.models import Supplier
-from core.managers import Scope, get_current_tenant
+from core.managers import Scope, get_current_tenant, instance_tenant
 from extras.api.serializers import TagSerializer
 from itambox.api.base import BaseModelSerializer
-from itambox.api.fields import validate_gfk_target_tenant
+from itambox.api.fields import validate_gfk_content_type_limit, validate_gfk_target_tenant
 from organization.api.serializers import NestedTenantSerializer
 from organization.models import CostCenter, Membership, Tenant
 from procurement.models import Contract
@@ -224,7 +225,19 @@ class SubscriptionAssignmentSerializer(BaseModelSerializer):
             content_type = getattr(self.instance, "content_type", None)
         if object_id is None and self.instance is not None:
             object_id = getattr(self.instance, "object_id", None)
-        validate_gfk_target_tenant(content_type, object_id)
+        validate_gfk_content_type_limit(content_type, SubscriptionAssignment)
+        target = validate_gfk_target_tenant(content_type, object_id)
+        if target is not None:
+            subscription = attrs.get("subscription")
+            if subscription is None and self.instance is not None:
+                subscription = getattr(self.instance, "subscription", None)
+            if subscription is not None:
+                target_tenant = instance_tenant(target)
+                target_tenant_id = getattr(target_tenant, "pk", None)
+                if target_tenant_id != subscription.tenant_id:
+                    raise serializers.ValidationError(
+                        {"object_id": _("The assignment target must belong to the subscription tenant.")}
+                    )
         return attrs
 
     def get_assigned_object(self, obj: SubscriptionAssignment) -> dict[str, object] | None:
