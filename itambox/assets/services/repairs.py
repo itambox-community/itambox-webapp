@@ -1,20 +1,15 @@
 from __future__ import annotations
 
 import datetime
-from typing import TYPE_CHECKING
 
-from core.managers import Scope
-
-if TYPE_CHECKING:
-    from django.contrib.auth.models import AbstractBaseUser
-    from django.http import HttpRequest
-
-
+from django.contrib.auth.models import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
 from core.choices import ObjectChangeActionChoices
+from core.managers import Scope
 
 from ..models import Asset, AssetAssignment, AssetMaintenance
 from .assignments import active_assignment_of, checkin_asset, checkout_asset

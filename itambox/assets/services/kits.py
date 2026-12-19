@@ -1,13 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
-
-from core.managers import Scope
-
-if TYPE_CHECKING:
-    pass
-
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -16,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from core.context import (
     get_current_request_id,
 )
+from core.managers import Scope
 from inventory.services import checkout_inventory_item, validate_checkout_targets
 from licenses.models import LicenseSeatAssignment
 from licenses.services import checkout_license

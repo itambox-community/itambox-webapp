@@ -1,11 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    pass
-
-
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 

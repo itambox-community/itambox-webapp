@@ -2,22 +2,16 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
-
-from core.managers import Scope
-
-if TYPE_CHECKING:
-    from django.http import HttpRequest
-
-
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.choices import ObjectChangeActionChoices
+from core.managers import Scope
 
 from ..choices import StatusTypeChoices
 from ..depreciation import compute_book_value
