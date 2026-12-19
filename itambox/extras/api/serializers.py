@@ -26,7 +26,7 @@ from extras.models import (
     alert_rule_channel_scope_errors,
 )
 from itambox.api.base import BaseModelSerializer
-from itambox.api.fields import ContentTypeField, validate_gfk_target_tenant
+from itambox.api.fields import ContentTypeField, validate_gfk_content_type_limit, validate_gfk_target_tenant
 from itambox.registry import registry
 
 # Keys in NotificationChannel.config that hold credentials (Slack/Teams incoming-
@@ -569,6 +569,7 @@ class JournalEntrySerializer(BaseModelSerializer):
             request = self.context.get("request")
             if request is not None and request.user.is_authenticated:
                 attrs["user"] = request.user
+            validate_gfk_content_type_limit(attrs.get("model"), JournalEntry, field_name="model")
             validate_gfk_target_tenant(attrs.get("model"), attrs.get("object_id"))
         else:
             # Update: the journaled object (model/object_id) and the author are

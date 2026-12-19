@@ -24,9 +24,10 @@ from assets.models import (
     StatusLabel,
     Supplier,
 )
-from core.context import set_current_tenant, set_current_user
+from core.context import set_current_all_accessible, set_current_tenant, set_current_tenant_group, set_current_user
 from core.managers import Scope
 from core.tests.mixins import grant
+from organization.api.serializers import ContactAssignmentSerializer
 from organization.models import (
     Contact,
     ContactAssignment,
@@ -459,3 +460,25 @@ class ContactAssignmentScopedReadTests(TestCase):
         data = SupplierSerializer(Supplier.objects.get(pk=self.supplier.pk), context={"request": None}).data
 
         self.assertEqual([row["id"] for row in data["contacts"]], [self.global_on_supplier.pk])
+
+    def test_serializer_rejects_target_outside_multi_tenant_scope(self):
+        self.addCleanup(set_current_all_accessible, False)
+        self.addCleanup(set_current_tenant_group, None)
+        self.addCleanup(set_current_tenant, None)
+        self.addCleanup(set_current_user, None)
+        for scope_name in ("group", "all_accessible"):
+            with self.subTest(scope=scope_name):
+                set_current_tenant(None)
+                set_current_user(self.user)
+                set_current_tenant_group(self.group if scope_name == "group" else None)
+                set_current_all_accessible(scope_name == "all_accessible")
+                serializer = ContactAssignmentSerializer(
+                    data={
+                        "contact_id": self.contact_a2.pk,
+                        "role_id": self.role.pk,
+                        "assigned_object_type": "assets.asset",
+                        "object_id": self.asset_b.pk,
+                    }
+                )
+                self.assertFalse(serializer.is_valid())
+                self.assertIn("tenant", str(serializer.errors).lower())

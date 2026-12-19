@@ -6,7 +6,7 @@ from rest_framework import serializers
 from core.models import ObjectChange
 from extras.api.serializers import TagSerializer
 from itambox.api.base import BaseModelSerializer
-from itambox.api.fields import ContentTypeField, validate_gfk_target_tenant
+from itambox.api.fields import ContentTypeField, validate_gfk_content_type_limit, validate_gfk_target_tenant
 from itambox.api.serializers import GenericObjectSerializer
 from organization.models import (
     AssetHolder,
@@ -539,5 +539,6 @@ class ContactAssignmentSerializer(BaseModelSerializer):
             content_type = getattr(self.instance, "content_type", None)
         if object_id is None and self.instance is not None:
             object_id = getattr(self.instance, "object_id", None)
+        validate_gfk_content_type_limit(content_type, ContactAssignment)
         validate_gfk_target_tenant(content_type, object_id)
         return attrs
