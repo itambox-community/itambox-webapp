@@ -50,6 +50,18 @@ class SSRFValidatorTests(TestCase):
         with self.assertRaises(ValidationError):
             validate_external_url("http:///nohost")
 
+    def test_rejects_invalid_port_as_validation_error(self):
+        for url in (
+            "https://example.com:99999/hook",
+            "https://example.com:65536/hook",
+            "https://example.com:abc/hook",
+            "https://example.com:-1/hook",
+            "https://[::1/hook",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValidationError):
+                    validate_external_url(url)
+
     @patch("socket.getaddrinfo")
     def test_dns_resolution_failure_fails_closed(self, mock_getaddrinfo):
         """Release blocker #1: an unresolvable host must be REJECTED, not silently
