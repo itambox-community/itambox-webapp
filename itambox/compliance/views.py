@@ -356,6 +356,7 @@ def _evidence_export(receipt):
 
 
 def _custody_receipt_export_payload(receipt):
+    # unscoped-objects: caller passes a receipt from a scoped queryset; sessions are bound to its asset tenant
     signing_sessions = (
         CustodySigningSession.objects.select_related("operator", "intended_holder")
         .filter(receipt=receipt, receipt__asset__tenant_id=receipt.asset.tenant_id)
@@ -638,12 +639,14 @@ def signature_provider_callback(request, config_pk):
 
 
 class CustodyTemplateListView(ObjectListView):
+    # unscoped-objects: generic view scopes its own queryset; the class attribute is only the base queryset
     queryset = CustodyTemplate.objects.select_related("tenant", "tenant_group").prefetch_related("tags")
     table = CustodyTemplateTable
     action_buttons = ("add",)
 
 
 class CustodyTemplateDetailView(ObjectDetailView):
+    # unscoped-objects: generic view scopes its own queryset; the class attribute is only the base queryset
     queryset = CustodyTemplate.objects.select_related("tenant", "tenant_group").prefetch_related("tags")
     related_object_exclusions = ("compliance.custodyreceipt",)
     template_name = "compliance/custodytemplates/custodytemplate_detail.html"
@@ -725,6 +728,7 @@ class CustodyReceiptDetailView(InternalCustodyPermissionMixin, ObjectDetailView)
         context["evidence_check"] = verify_custody_evidence(receipt)
 
         now = timezone.now()
+        # unscoped-objects: receipt came from the scoped detail queryset; sessions are bound to its asset tenant
         signing_sessions = CustodySigningSession.objects.select_related("operator", "intended_holder").filter(
             receipt=receipt,
             receipt__asset__tenant_id=receipt.asset.tenant_id,
@@ -969,6 +973,7 @@ class CustodyReceiptHandoffEmailView(CustodyHandoffViewBase):
 
 
 class CustodyTemplateEditView(ObjectEditView):
+    # unscoped-objects: generic view scopes its own queryset; the class attribute is only the base queryset
     queryset = CustodyTemplate.objects.all()
     model = CustodyTemplate
     model_form = CustodyTemplateForm
@@ -987,6 +992,7 @@ class CustodyTemplateCloneView(CustodyTemplateEditView, ObjectCloneView):
 
 
 class CustodyTemplateDeleteView(ObjectDeleteView):
+    # unscoped-objects: generic view scopes its own queryset; the class attribute is only the base queryset
     queryset = CustodyTemplate.objects.all()
     model = CustodyTemplate
     template_name = "generic/object_confirm_delete.html"
@@ -1029,6 +1035,7 @@ def custody_template_preview(request, pk):
 class _ProviderConfigQuerysetMixin:
     """Install-wide configs are visible to everyone in scope but writable only by platform admins."""
 
+    # unscoped-objects: generic view scopes its own queryset; the class attribute is only the base queryset
     queryset = SignatureProviderConfig.objects.select_related("tenant")
 
     def get_queryset(self):
@@ -1039,6 +1046,7 @@ class _ProviderConfigQuerysetMixin:
 
 
 class SignatureProviderConfigListView(ObjectListView):
+    # unscoped-objects: generic view scopes its own queryset; the class attribute is only the base queryset
     queryset = SignatureProviderConfig.objects.select_related("tenant")
     table = SignatureProviderConfigTable
     filterset = SignatureProviderConfigFilterSet
