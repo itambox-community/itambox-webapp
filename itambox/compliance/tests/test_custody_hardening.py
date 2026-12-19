@@ -321,7 +321,7 @@ class CheckoutUnregisteredProviderTests(TestCase):
 
         with (
             patch("core.models.EmailSettings.load", return_value=email_config),
-            patch("assets.services.send_mail") as send_mail,
+            patch("assets.services.assignments.send_mail") as send_mail,
             self.assertLogs("assets.services", level="ERROR") as logs,
             self.captureOnCommitCallbacks(execute=True),
         ):

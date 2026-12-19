@@ -224,7 +224,7 @@ class AssetsScopingAndLockingTests(TenantTestMixin, TestCase):
         # transaction when disposal.save() hits the nested savepoint, so the
         # savepoint rolls back only the failed INSERT and _active_disposal_error()
         # can query PostgreSQL cleanly without TransactionManagementError.
-        from assets import services as assets_services
+        from assets.services import disposals as assets_services
 
         real_check = assets_services._active_disposal_error
         calls = {"n": 0}

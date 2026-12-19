@@ -719,7 +719,7 @@ class DisposalConstraintAuthorityTests(TenantTestMixin, TestCase):
         def _explode(*args, **kwargs):
             raise IntegrityError("duplicate key value violates unique constraint")
 
-        from assets import services as asset_services
+        from assets.services import disposals as asset_services
 
         real_check = asset_services._active_disposal_error
         calls = {"count": 0}

@@ -124,7 +124,7 @@ class KitCheckoutParityBase(TenantTestMixin, TestCase):
         request = SimpleNamespace(user=self.tenant_user)
         with (
             patch("core.models.EmailSettings.load", return_value=email_config),
-            patch("assets.services.send_mail") as send_mail,
+            patch("assets.services.assignments.send_mail") as send_mail,
         ):
             yield request, send_mail
 
@@ -544,7 +544,7 @@ class KitCheckoutParityTests(KitCheckoutParityBase):
         sign_url = Mock(side_effect=ValidationError("Signing link could not be built"))
         with (
             self.patched_notifications() as (request, send_mail),
-            patch("assets.services.build_custody_sign_url", sign_url),
+            patch("assets.services.assignments.build_custody_sign_url", sign_url),
         ):
             with self.assertLogs("assets.services", level="ERROR") as logs:
                 with self.captureOnCommitCallbacks(execute=True):
