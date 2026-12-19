@@ -321,6 +321,7 @@ def _resolve_custody_template(holder, category):
     category_filters = ([{"category": category}] if category is not None else []) + [{"category__isnull": True}]
     for category_filter in category_filters:
         for scope in scopes:
+            # unscoped-objects: template lookup is bounded by the holder's tenant/group scopes built above
             template = (
                 CustodyTemplate.objects.filter(is_active=True, **scope, **category_filter)
                 .order_by("name", "pk")
@@ -402,6 +403,28 @@ def _assert_checkin_location_tenant(asset: Asset, location: Location | None) -> 
         raise ValidationError(_("Check-in location must belong to the same tenant as the asset."))
 
 
+def _close_active_assignment(active, user, notes, checkin_date) -> None:
+    """End ``active`` at check-in: stamp the return, attribute it and persist."""
+    active.is_active = False
+
+    today = checkin_date or datetime.date.today()
+
+    if checkin_date:
+        dt = datetime.datetime.combine(checkin_date, datetime.time.min)
+        active.checked_in_at = timezone.make_aware(dt)
+    else:
+        active.checked_in_at = timezone.now()
+
+    # Stamp returned_at for loan assignments so is_overdue resolves correctly.
+    if active.is_loan and active.returned_at is None:
+        active.returned_at = today
+
+    active.checked_in_by = user
+    if notes:
+        active.notes = (active.notes + "\n" + notes).strip()
+    active.save()
+
+
 def checkin_asset(
     asset: Asset,
     user: AbstractBaseUser | None = None,
@@ -422,24 +445,7 @@ def checkin_asset(
         )
         if active:
             target = active.assigned_target
-            active.is_active = False
-
-            today = checkin_date or datetime.date.today()
-
-            if checkin_date:
-                dt = datetime.datetime.combine(checkin_date, datetime.time.min)
-                active.checked_in_at = timezone.make_aware(dt)
-            else:
-                active.checked_in_at = timezone.now()
-
-            # Stamp returned_at for loan assignments so is_overdue resolves correctly.
-            if active.is_loan and active.returned_at is None:
-                active.returned_at = today
-
-            active.checked_in_by = user
-            if notes:
-                active.notes = (active.notes + "\n" + notes).strip()
-            active.save()
+            _close_active_assignment(active, user, notes, checkin_date)
 
             supersede_pending_receipts(active)
 
@@ -682,6 +688,7 @@ def active_assignment_of(asset: Asset, *, is_loan: bool | None = None) -> "Asset
     Helper for the repair workflow, which has to name the assignment it just wrote
     through ``checkout_asset`` (that service returns its target, not the row).
     """
+    # unscoped-objects: helper filters by an asset the caller already scope-resolved
     queryset = AssetAssignment.objects.filter(asset=asset, is_active=True)
     if is_loan is not None:
         queryset = queryset.filter(is_loan=is_loan)

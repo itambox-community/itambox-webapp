@@ -28,14 +28,6 @@
       "count": 1
     },
     {
-      "path": "itambox/assets/services/__init__.py",
-      "code": "C901",
-      "message": "'checkin_asset' is too complex (13)",
-      "source": "def checkin_asset(",
-      "context": "Module:body/FunctionDef:checkin_asset:self",
-      "count": 1
-    },
-    {
       "path": "itambox/core/auth/ldap.py",
       "code": "C901",
       "message": "'MultiTenantLDAPBackend.authenticate' is too complex (12)",
