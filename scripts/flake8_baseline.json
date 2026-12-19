@@ -452,46 +452,6 @@
       "count": 1
     },
     {
-      "path": "itambox/users/forms.py",
-      "code": "C901",
-      "message": "'BaseGroupManagedRoleGrantFormSet.clean' is too complex (11)",
-      "source": "    def clean(self):",
-      "context": "Module:body/ClassDef:BaseGroupManagedRoleGrantFormSet:body/FunctionDef:clean:self",
-      "count": 1
-    },
-    {
-      "path": "itambox/users/forms.py",
-      "code": "C901",
-      "message": "'GroupManagedRoleGrantForm.clean' is too complex (11)",
-      "source": "    def clean(self):",
-      "context": "Module:body/ClassDef:GroupManagedRoleGrantForm:body/FunctionDef:clean:self",
-      "count": 1
-    },
-    {
-      "path": "itambox/users/forms.py",
-      "code": "C901",
-      "message": "'UserGroupForm.__init__' is too complex (11)",
-      "source": "    def __init__(self, *args, user=None, tenant=None, **kwargs):",
-      "context": "Module:body/ClassDef:UserGroupForm:body/FunctionDef:__init__:self",
-      "count": 1
-    },
-    {
-      "path": "itambox/users/forms.py",
-      "code": "C901",
-      "message": "'UserGroupForm._sync_role_grants' is too complex (15)",
-      "source": "    def _sync_role_grants(self, group):",
-      "context": "Module:body/ClassDef:UserGroupForm:body/FunctionDef:_sync_role_grants:self",
-      "count": 1
-    },
-    {
-      "path": "itambox/users/forms.py",
-      "code": "C901",
-      "message": "'UserPreferencesForm.__init__' is too complex (11)",
-      "source": "    def __init__(self, user, *args, **kwargs):",
-      "context": "Module:body/ClassDef:UserPreferencesForm:body/FunctionDef:__init__:self",
-      "count": 1
-    },
-    {
       "path": "scripts/check_openapi_schema.py",
       "code": "C901",
       "message": "'load_baseline' is too complex (19)",
