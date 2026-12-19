@@ -3229,6 +3229,9 @@ msgstr "Das URL-Schema muss http oder https sein."
 msgid "URL has no host."
 msgstr "Die URL hat keinen Host."
 
+msgid "URL is not a valid URL."
+msgstr "Die URL ist keine gültige URL."
+
 #, python-format
 msgid "URL host resolves to a disallowed internal address (%(ip)s)."
 msgstr ""

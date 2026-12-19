@@ -24,6 +24,22 @@ def _is_globally_routable(ip):
     return ip.is_global and not ip.is_multicast
 
 
+def _parse_url_parts(url):
+    """Split an outbound URL, converting parser failures to form validation errors."""
+    try:
+        return urlsplit(url)
+    except ValueError:
+        raise ValidationError(_("URL is not a valid URL.")) from None
+
+
+def _url_host_and_port(parts):
+    """Read a split URL's host and port, rejecting unparsable/out-of-range ports."""
+    try:
+        return parts.hostname, parts.port
+    except ValueError:
+        raise ValidationError(_("URL is not a valid URL.")) from None
+
+
 def validate_external_url(url, allow_private=False):
     """
     SSRF guard for user/tenant-configured outbound URLs (webhooks, notification
@@ -39,10 +55,10 @@ def validate_external_url(url, allow_private=False):
     if not url:
         raise ValidationError(_("A URL is required."))
 
-    parts = urlsplit(url)
+    parts = _parse_url_parts(url)
     if parts.scheme not in ("http", "https"):
         raise ValidationError(_("URL scheme must be http or https."))
-    host = parts.hostname
+    host, port = _url_host_and_port(parts)
     if not host:
         raise ValidationError(_("URL has no host."))
 
@@ -56,9 +72,7 @@ def validate_external_url(url, allow_private=False):
     else:
         # Resolve every address the host maps to and reject if ANY is internal.
         try:
-            infos = socket.getaddrinfo(
-                host, parts.port or (443 if parts.scheme == "https" else 80), proto=socket.IPPROTO_TCP
-            )
+            infos = socket.getaddrinfo(host, port or (443 if parts.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
         except socket.gaierror:
             # FAIL CLOSED. An unresolvable host cannot be pinned to a validated
             # address, and "allow it through" would let an attacker-controlled
