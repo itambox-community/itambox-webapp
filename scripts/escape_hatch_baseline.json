@@ -4772,48 +4772,6 @@
     },
     {
       "rule": "unscoped-objects",
-      "path": "itambox/users/forms.py",
-      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:__init__",
-      "statement": "Role.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/users/forms.py",
-      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:__init__",
-      "statement": "Tenant.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/users/forms.py",
-      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:__init__",
-      "statement": "TenantGroup.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/users/forms.py",
-      "context": "ClassDef:GroupManagedRoleGrantForm/FunctionDef:clean",
-      "statement": "Tenant.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/users/forms.py",
-      "context": "ClassDef:UserGroupForm/FunctionDef:__init__",
-      "statement": "Role.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
-      "path": "itambox/users/forms.py",
-      "context": "ClassDef:UserGroupForm/FunctionDef:__init__",
-      "statement": "Tenant.objects",
-      "count": 1
-    },
-    {
-      "rule": "unscoped-objects",
       "path": "itambox/users/services.py",
       "context": "FunctionDef:_accessible_group_ids",
       "statement": "Tenant.objects",
