@@ -99,9 +99,9 @@ class SignatureEvidenceTests(_ReceiptFixtureMixin, TestCase):
     def test_unregistered_provider_fails_closed_instead_of_showing_the_local_pad(self):
         CustodyReceipt.objects.filter(pk=self.receipt.pk).update(signature_provider="retired-esign")
 
-        with self.assertLogs("compliance.views", level="ERROR"):
+        with self.assertLogs("compliance.views.custody_signing", level="ERROR"):
             get_response = self.client.get(self.sign_url)
-        with self.assertLogs("compliance.views", level="ERROR"):
+        with self.assertLogs("compliance.views.custody_signing", level="ERROR"):
             post_response = self.client.post(self.sign_url, {"action": "accept", "signature_canvas": SIGNATURE})
 
         for response in (get_response, post_response):

@@ -288,7 +288,7 @@ class CustodyReceiptViewTests(TestCase):
         url = reverse("compliance:custody_eula_sign", kwargs={"token": self.receipt.token})
         # The pre-lock check runs in the view; the locked re-check runs in the decision service.
         with (
-            mock.patch("compliance.views._receipt_period_is_active", return_value=True) as pre_lock,
+            mock.patch("compliance.views.custody_signing._receipt_period_is_active", return_value=True) as pre_lock,
             mock.patch("compliance.services.receipt_period_is_active", return_value=False) as locked,
         ):
             response = self.client.post(url, {"action": "accept", "signature_canvas": VALID_SIGNATURE})
