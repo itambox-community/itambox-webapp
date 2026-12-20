@@ -6,6 +6,18 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-20
+
+Patch release fixing tenant-scope enforcement for generic foreign keys and validation of invalid webhook URL ports. Supported upgrade origin: `1.1.1`. No database migrations.
+
+### Security
+
+- Generic-FK writes now validate their target through the active explicit scope (`for_scope(Scope.current())`), fail closed for models whose manager cannot scope, enforce declared content-type limits, and derive `JournalEntry` tenant ownership through `tenant_lookup`. This prevents cross-tenant assignment and journal targets in group and all-accessible scopes and for derived-tenant models (#1216, #1218).
+
+### Fixed
+
+- Webhook URL validation now converts invalid or out-of-range ports (for example `:99999`) from raw `ValueError` failures into Django validation errors, returning HTTP 400 instead of HTTP 500 across model `full_clean()` and API create/update paths (#1215, #1217, #1219).
+
 ## [1.1.1] - 2026-12-15
 
 Patch release with fail-closed environment selection, the PostgreSQL driver migration to `psycopg` v3, and CI and dependency maintenance. Supported upgrade origin: `1.1.0`. No database migrations.
@@ -701,7 +713,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.2
 [1.1.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.1
 [1.1.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.0
 [1.0.6]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.6
