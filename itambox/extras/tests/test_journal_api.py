@@ -9,6 +9,7 @@ from core.models import Job
 from core.tests.mixins import grant
 from extras.models import JournalEntry, Tag
 from organization.models import Role, Tenant, TenantGroup
+from software.models import InstalledSoftware, Software
 
 User = get_user_model()
 
@@ -181,6 +182,49 @@ class JournalEntryTenantIsolationAPITests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, resp.data)
         self.assertIn("another tenant", str(resp.data).lower())
         self.assertFalse(JournalEntry.objects.filter(comment="cross").exists())
+
+    def _install_software(self, asset, suffix):
+        software = Software.objects.create(
+            name=f"JE Software {suffix}",
+            manufacturer=self.mfr,
+            tenant=asset.tenant,
+        )
+        return InstalledSoftware.objects.create(asset=asset, software=software)
+
+    def test_create_on_own_nonscoping_manager_target_succeeds(self):
+        self._login_as(self.staff_a, self.tenant_a)
+        job_a = Job.objects.create(name="JE Job A", tenant=self.tenant_a)
+        resp = self.client.post(
+            reverse("api:extras_api:journalentry-list"),
+            data={"model": "core.job", "object_id": job_a.pk, "comment": "own-job"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        entry = JournalEntry.objects.get(comment="own-job")
+        self.assertEqual(entry.tenant, self.tenant_a)
+
+    def test_create_on_other_tenant_derived_tenant_object_rejected(self):
+        self._login_as(self.staff_a, self.tenant_a)
+        foreign = self._install_software(self.asset_b, "B")
+        resp = self.client.post(
+            reverse("api:extras_api:journalentry-list"),
+            data={"model": "software.installedsoftware", "object_id": foreign.pk, "comment": "cross-derived"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, resp.data)
+        self.assertFalse(JournalEntry.objects.filter(comment="cross-derived").exists())
+
+    def test_create_on_own_derived_tenant_object_derives_tenant(self):
+        self._login_as(self.staff_a, self.tenant_a)
+        own = self._install_software(self.asset_a, "A")
+        resp = self.client.post(
+            reverse("api:extras_api:journalentry-list"),
+            data={"model": "software.installedsoftware", "object_id": own.pk, "comment": "own-derived"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        entry = JournalEntry.objects.get(comment="own-derived")
+        self.assertEqual(entry.tenant, self.tenant_a)
 
     # --- update / delete scoping & immutability -----------------------------
 

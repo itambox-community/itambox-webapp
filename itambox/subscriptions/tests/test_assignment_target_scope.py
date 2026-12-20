@@ -1,15 +1,28 @@
+from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import ValidationError
+from django.core.exceptions import FieldDoesNotExist, ValidationError
+from django.db.models import QuerySet
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from assets.models import Asset, StatusLabel, Supplier
-from core.managers import set_current_tenant
+from assets.models import Asset, Manufacturer, StatusLabel, Supplier
+from core.context import set_current_all_accessible, set_current_tenant_group, set_current_user
+from core.managers import Scope, allowed_tenant_ids_for_scope, instance_tenant, set_current_tenant
 from core.tests.mixins import grant
-from organization.models import Role, Tenant
+from extras.models import Tag
+from inventory.models import KitItem
+from itambox.api.fields import (
+    _scoped_gfk_target_queryset,
+    validate_gfk_content_type_limit,
+    validate_gfk_target_tenant,
+)
+from organization.models import Contact, ContactAssignment, ContactRole, Role, Tenant, TenantGroup, TenantResourceGrant
+from software.models import InstalledSoftware, Software
+from subscriptions.api.serializers import SubscriptionAssignmentSerializer
 from subscriptions.forms import SubscriptionAssignmentForm, resolve_assignment_target
 from subscriptions.models import Subscription, SubscriptionAssignment
 
@@ -150,3 +163,217 @@ class SubscriptionAssignmentTargetScopeTests(TestCase):
             response = self.client.post(self.url + self._query(self.asset_b), {"subscription": self.sub_global.pk})
         self.assertEqual(response.status_code, 403)
         self.assertFalse(SubscriptionAssignment.objects.filter(object_id=self.asset_b.pk).exists())
+
+
+class SubscriptionAssignmentSerializerTargetScopeTests(TestCase):
+    """The REST serializer must validate the GFK target through the active scope."""
+
+    def setUp(self):
+        self.group = TenantGroup.objects.create(name="SAS Group", slug="sas-group")
+        self.other_group = TenantGroup.objects.create(name="SAS Other Group", slug="sas-other-group")
+        self.tenant_a = Tenant.objects.create(name="SAS Tenant A", slug="sas-a", group=self.group)
+        self.tenant_b = Tenant.objects.create(name="SAS Tenant B", slug="sas-b", group=self.group)
+        self.tenant_c = Tenant.objects.create(name="SAS Tenant C", slug="sas-c", group=self.other_group)
+
+        self.user = User.objects.create_user(username="sas_user", password="pw")
+        self.user_a_only = User.objects.create_user(username="sas_user_a", password="pw")
+        permissions = ["subscriptions.add_subscriptionassignment"]
+        role_a = Role.objects.create(tenant=self.tenant_a, name="SAS Role A", permissions=permissions)
+        role_b = Role.objects.create(tenant=self.tenant_b, name="SAS Role B", permissions=permissions)
+        role_c = Role.objects.create(tenant=self.tenant_c, name="SAS Role C", permissions=permissions)
+        grant(self.user, self.tenant_a, role_a)
+        grant(self.user, self.tenant_b, role_b)
+        grant(self.user, self.tenant_c, role_c)
+        grant(self.user_a_only, self.tenant_a, role_a)
+
+        status = StatusLabel.objects.create(name="SAS Active", slug="sas-active", type="deployable")
+        self.asset_a = Asset.objects.create(name="SAS Asset A", asset_tag="SAS-A", status=status, tenant=self.tenant_a)
+        self.asset_b = Asset.objects.create(name="SAS Asset B", asset_tag="SAS-B", status=status, tenant=self.tenant_b)
+        self.asset_c = Asset.objects.create(name="SAS Asset C", asset_tag="SAS-C", status=status, tenant=self.tenant_c)
+
+        self.supplier_a = Supplier.objects.create(name="SAS Supplier A", tenant=self.tenant_a)
+        self.sub_a = Subscription.objects.create(name="SAS Sub A", supplier=self.supplier_a, tenant=self.tenant_a)
+        self.asset_ct = ContentType.objects.get_for_model(Asset)
+
+        manufacturer = Manufacturer.objects.create(name="SAS Mfr", slug="sas-mfr")
+        self.installed_b = InstalledSoftware.objects.create(
+            asset=self.asset_b,
+            software=Software.objects.create(name="SAS Software B", manufacturer=manufacturer, tenant=self.tenant_b),
+        )
+
+        self.addCleanup(set_current_user, None)
+        self.addCleanup(set_current_tenant, None)
+        self.addCleanup(set_current_tenant_group, None)
+        self.addCleanup(set_current_all_accessible, False)
+
+    def _activate(self, *, tenant=None, group=None, all_accessible=False, user=None):
+        set_current_tenant(tenant)
+        set_current_tenant_group(group)
+        set_current_all_accessible(all_accessible)
+        set_current_user(user or self.user)
+
+    def _data(self, *, object_id, content_type=None):
+        return {
+            "subscription_id": self.sub_a.pk,
+            "content_type": (content_type or self.asset_ct).pk,
+            "object_id": object_id,
+        }
+
+    def test_single_tenant_own_target_is_valid(self):
+        self._activate(tenant=self.tenant_a)
+        serializer = SubscriptionAssignmentSerializer(data=self._data(object_id=self.asset_a.pk))
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
+    def test_single_tenant_foreign_target_is_invalid(self):
+        self._activate(tenant=self.tenant_a)
+        serializer = SubscriptionAssignmentSerializer(data=self._data(object_id=self.asset_b.pk))
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("tenant", str(serializer.errors).lower())
+
+    def test_group_scope_rejects_target_outside_group(self):
+        self._activate(group=self.group)
+        serializer = SubscriptionAssignmentSerializer(data=self._data(object_id=self.asset_c.pk))
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("tenant", str(serializer.errors).lower())
+
+    def test_group_scope_rejects_target_not_owned_by_subscription_tenant(self):
+        self._activate(group=self.group)
+        serializer = SubscriptionAssignmentSerializer(data=self._data(object_id=self.asset_b.pk))
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("subscription tenant", str(serializer.errors).lower())
+
+    def test_all_accessible_scope_rejects_inaccessible_tenant_target(self):
+        self._activate(all_accessible=True, user=self.user_a_only)
+        serializer = SubscriptionAssignmentSerializer(data=self._data(object_id=self.asset_b.pk))
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("tenant", str(serializer.errors).lower())
+
+    def test_validation_uses_scoped_for_scope_for_derived_tenant_model(self):
+        self._activate(tenant=self.tenant_a)
+        installed_ct = ContentType.objects.get_for_model(InstalledSoftware)
+        with self.assertRaises(DRFValidationError):
+            validate_gfk_target_tenant(installed_ct, self.installed_b.pk)
+
+    def test_serializer_rejects_content_type_outside_limit_choices_to(self):
+        self._activate(tenant=self.tenant_a)
+        subscription_ct = ContentType.objects.get_for_model(Subscription)
+        serializer = SubscriptionAssignmentSerializer(
+            data={"subscription_id": self.sub_a.pk, "content_type": subscription_ct.pk, "object_id": self.sub_a.pk}
+        )
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("content_type", serializer.errors)
+
+    def test_content_type_limit_helper_rejects_excluded_type(self):
+        subscription_ct = ContentType.objects.get_for_model(Subscription)
+        with self.assertRaises(DRFValidationError):
+            validate_gfk_content_type_limit(subscription_ct, SubscriptionAssignment)
+
+    def test_allowed_tenant_ids_for_scope_paths(self):
+        self.assertEqual(
+            allowed_tenant_ids_for_scope(Scope(Scope.TENANT, user=self.user, tenant=self.tenant_a)),
+            [self.tenant_a.pk],
+        )
+        self.assertEqual(
+            set(allowed_tenant_ids_for_scope(Scope(Scope.GROUP, user=self.user, group=self.group))),
+            {self.tenant_a.pk, self.tenant_b.pk},
+        )
+        self.assertEqual(
+            set(allowed_tenant_ids_for_scope(Scope(Scope.ALL_ACCESSIBLE, user=self.user))),
+            {self.tenant_a.pk, self.tenant_b.pk, self.tenant_c.pk},
+        )
+        self.assertEqual(allowed_tenant_ids_for_scope(Scope(Scope.DENIED, user=self.user)), [])
+        self.assertEqual(allowed_tenant_ids_for_scope(Scope(Scope.SYSTEM)), [])
+
+    def test_instance_tenant_handles_direct_lookup_missing_and_undeclared(self):
+        self.assertIsNone(instance_tenant(None))
+        self.assertEqual(instance_tenant(self.asset_b), self.tenant_b)
+        self.assertEqual(instance_tenant(self.installed_b), self.tenant_b)
+        self.assertIsNone(instance_tenant(InstalledSoftware()))
+        self.assertIsNone(instance_tenant(ContactRole()))
+
+    def test_scope_denied_rejects_and_system_resolves_target(self):
+        self._activate(user=self.user)
+        with self.assertRaises(DRFValidationError):
+            validate_gfk_target_tenant(self.asset_ct, self.asset_a.pk)
+        set_current_tenant(None)
+        set_current_tenant_group(None)
+        set_current_all_accessible(False)
+        set_current_user(None)
+        self.assertEqual(validate_gfk_target_tenant(self.asset_ct, self.asset_a.pk), self.asset_a)
+
+    def test_scoped_queryset_non_scoping_manager_fallbacks(self):
+        scope = Scope(Scope.TENANT, user=self.user, tenant=self.tenant_a)
+
+        def fake_model(real_model, *, tenant_lookup=None, has_tenant=True, **attrs):
+            def get_field(name):
+                if name == "tenant" and has_tenant:
+                    return object()
+                raise FieldDoesNotExist(name)
+
+            return SimpleNamespace(
+                _meta=SimpleNamespace(get_field=get_field),
+                _default_manager=SimpleNamespace(all=lambda: QuerySet(model=real_model)),
+                tenant_lookup=tenant_lookup,
+                **attrs,
+            )
+
+        contact_model = fake_model(Contact, allow_global_tenant=True)
+        contact_qs = _scoped_gfk_target_queryset(contact_model, scope)
+        self.assertIn('"tenant_id" IS NULL', str(contact_qs.query))
+
+        for real_model, deny_global in ((InstalledSoftware, True), (KitItem, False)):
+            lookup_model = fake_model(
+                real_model, tenant_lookup="asset__tenant", deny_global_tenant=deny_global, has_tenant=False
+            )
+            if real_model is KitItem:
+                lookup_model.tenant_lookup = "kit__tenant"
+            lookup_qs = _scoped_gfk_target_queryset(lookup_model, scope)
+            self.assertIsInstance(lookup_qs, QuerySet)
+
+        self_model = fake_model(Tenant, tenant_scope_self="tenant")
+        self_qs = _scoped_gfk_target_queryset(self_model, scope)
+        self.assertTrue(self_qs.query.is_empty())
+
+    def test_none_strategy_global_model_and_undeclared_tenant_attr(self):
+        tag = Tag.objects.create(name="SAS Tag", slug="sas-tag")
+        tag_ct = ContentType.objects.get_for_model(Tag)
+        self._activate(tenant=self.tenant_a)
+        self.assertEqual(validate_gfk_target_tenant(tag_ct, tag.pk), tag)
+        with self.assertRaises(DRFValidationError):
+            validate_gfk_target_tenant(ContentType.objects.get_for_model(ContactAssignment), 1)
+
+    def test_target_validation_rejects_non_integer_pk_and_bad_object_id(self):
+        session_ct = ContentType.objects.get(app_label="sessions", model="session")
+        with self.assertRaises(DRFValidationError):
+            validate_gfk_target_tenant(session_ct, 1)
+        self._activate(tenant=self.tenant_a)
+        with self.assertRaises(DRFValidationError):
+            validate_gfk_target_tenant(self.asset_ct, "not-a-number")
+
+    def test_content_type_limit_helper_edge_paths(self):
+        validate_gfk_content_type_limit(None, SubscriptionAssignment)
+        validate_gfk_content_type_limit(self.asset_ct, SubscriptionAssignment, field_name="does_not_exist")
+        allowed_ct = ContentType.objects.get(app_label="inventory", model="componentstock")
+        validate_gfk_content_type_limit(allowed_ct, TenantResourceGrant, field_name="resource_type")
+        with self.assertRaises(DRFValidationError):
+            validate_gfk_content_type_limit(self.asset_ct, TenantResourceGrant, field_name="resource_type")
+        for limit, should_raise in (({"model": "asset"}, False), ({"model": "location"}, True)):
+            fake_model = mock.Mock()
+            fake_model._meta.get_field.return_value.get_limit_choices_to.return_value = limit
+            if should_raise:
+                with self.assertRaises(DRFValidationError):
+                    validate_gfk_content_type_limit(self.asset_ct, fake_model)
+            else:
+                validate_gfk_content_type_limit(self.asset_ct, fake_model)
+
+    def test_validate_without_target_fields_is_noop(self):
+        self._activate(tenant=self.tenant_a)
+        self.assertEqual(SubscriptionAssignmentSerializer().validate({}), {})
+
+    def test_update_path_resolves_instance_target_and_subscription(self):
+        self._activate(tenant=self.tenant_a)
+        assignment = SubscriptionAssignment.objects.create(
+            subscription=self.sub_a, content_type=self.asset_ct, object_id=self.asset_a.pk
+        )
+        serializer = SubscriptionAssignmentSerializer(instance=assignment, data={"notes": "updated"}, partial=True)
+        self.assertTrue(serializer.is_valid(), serializer.errors)

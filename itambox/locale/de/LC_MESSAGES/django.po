@@ -5251,11 +5251,17 @@ msgstr "{value} ist keine gültige Auswahl."
 msgid "Invalid content type."
 msgstr "Ungültiger Inhaltstyp."
 
+msgid "This content type is not allowed."
+msgstr "Dieser Inhaltstyp ist nicht zulässig."
+
 msgid "Referenced object was not found in the current tenant."
 msgstr "Das referenzierte Objekt wurde im aktuellen Mandanten nicht gefunden."
 
 msgid "Referenced object belongs to another tenant."
 msgstr "Das referenzierte Objekt gehört zu einem anderen Mandanten."
+
+msgid "Referenced object was not found in the current tenant or belongs to another tenant."
+msgstr "Das referenzierte Objekt wurde im aktuellen Mandanten nicht gefunden oder gehört zu einem anderen Mandanten."
 
 #, python-brace-format
 msgid "Invalid content type: {content_type}"
