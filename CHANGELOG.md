@@ -6,6 +6,15 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-21
+
+Patch release fixing plugin compatibility with core archive system checks and detail-page template panels. Supported upgrade origin: `1.1.2`. No database migrations.
+
+### Fixed
+
+- Excluded active plugin-owned reverse relations and soft-deletable models from the `core.E003` / `core.E004` archive system checks so plugin models referencing `organization.Tenant` or other core roots do not block `manage.py migrate` or `manage.py check` (#1226, #1228).
+- Rendered `left_panel`, `full_width_panel`, and `right_panel` `{% plugin_template_content %}` hooks inside `asset_detail.html` and `assetrequest_detail.html` (#1230, #1232).
+
 ## [1.1.2] - 2026-12-20
 
 Patch release fixing tenant-scope enforcement for generic foreign keys and validation of invalid webhook URL ports. Supported upgrade origin: `1.1.1`. No database migrations.
@@ -713,7 +722,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.3
 [1.1.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.2
 [1.1.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.1
 [1.1.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.0
