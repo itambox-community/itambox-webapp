@@ -64,10 +64,10 @@
     "users.0100_issue88_shard_62_users_relations"
   ],
   "current_leaf_ids": [
-    "assets.0008_asset_search_trigram_indexes",
+    "assets.0009_remove_library_management_kind",
     "compliance.0004_signature_provider_configs",
     "core.0005_import_preview",
-    "extras.0007_backfill_event_tenant",
+    "extras.0008_remove_library_management_kind",
     "inventory.0002_cross_app_relations",
     "licenses.0003_cross_app_relations_late",
     "organization.0002_cross_app_relations",
@@ -363,6 +363,7 @@
     "assets.0006_core_vocabulary_german_translations",
     "assets.0007_asset_type_identity_guard",
     "assets.0008_asset_search_trigram_indexes",
+    "assets.0009_remove_library_management_kind",
     "assets.0101_seed_canonical_missing_status",
     "assets.0102_asset_type_composition_schema",
     "assets.0103_asset_type_specification_conversion",
@@ -404,6 +405,7 @@
     "extras.0005_label_template_object_types",
     "extras.0006_event_outbox",
     "extras.0007_backfill_event_tenant",
+    "extras.0008_remove_library_management_kind",
     "extras.0101_issue88_drop_legacy_webhook_name_like",
     "extras.0102_alter_event_action",
     "extras.0103_remove_reporttemplate_advanced_mode_and_more",
@@ -468,10 +470,10 @@
     "users.0104_tenant_archive_leaf_markers"
   ],
   "post_transition_leaf_ids": [
-    "assets.0008_asset_search_trigram_indexes",
+    "assets.0009_remove_library_management_kind",
     "compliance.0004_signature_provider_configs",
     "core.0005_import_preview",
-    "extras.0007_backfill_event_tenant",
+    "extras.0008_remove_library_management_kind",
     "inventory.0002_cross_app_relations",
     "licenses.0003_cross_app_relations_late",
     "organization.0002_cross_app_relations",

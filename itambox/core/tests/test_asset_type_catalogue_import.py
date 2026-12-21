@@ -1,7 +1,7 @@
 """#770: asset type import runs through the specification commands.
 
-Rows are the community catalogue shape (YAML mapping ``specs``), validated by the
-generated catalogue schema, created via ``create_asset_type`` and skipped when the
+Rows use the Asset Type YAML import shape (YAML mapping ``specs``), validated by the
+generated schema, created via ``create_asset_type`` and skipped when the
 Type already exists. The actor holds only role grants (no superuser).
 """
 

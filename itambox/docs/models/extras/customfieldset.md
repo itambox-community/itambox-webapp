@@ -17,5 +17,5 @@ A **Custom Fieldset** is an ordered group of custom field definitions. For Asset
 
 * **Explicit Composition**: Asset Types select an ordered list of Fieldsets. Member target bindings determine applicability, not automatic selection.
 * **History Preservation**: Removing a Fieldset from a Type does not erase values that become historical.
-* **Managed definitions**: Core and library-managed fieldsets are read-only. Locally authored fieldset identity (`namespace` + `slug`) cannot be changed after creation.
+* **Managed definitions**: Core-managed fieldsets are read-only. Locally authored fieldset identity (`namespace` + `slug`) cannot be changed after creation.
 * **Ordering**: Fieldset order on the Type and member position within each Fieldset determine presentation. A Field included more than once appears at its first placement.

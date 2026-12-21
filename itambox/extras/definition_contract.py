@@ -21,7 +21,7 @@ SELECT_FIELD_TYPES = frozenset({"single-select", "multi-select"})
 NUMERIC_FIELD_TYPES = frozenset({"integer", "decimal"})
 LIFECYCLES = frozenset({"active", "deprecated"})
 ACTIVATIONS = frozenset({"composed", "global"})
-MANAGEMENT_KINDS = frozenset({"core", "library", "local"})
+MANAGEMENT_KINDS = frozenset({"core", "local"})
 VALIDATION_RULE_TYPES = {
     "rfc1123_hostname": "text",
     "runtime_requires_load": "decimal",

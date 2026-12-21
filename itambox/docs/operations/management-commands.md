@@ -144,13 +144,13 @@ python manage.py compile_locales de
 
 ### `export_catalogue_schema`
 
-Write the JSON Schema that describes a community catalogue asset type, generated from the core specification vocabulary. The community catalogue repository [type-library](https://github.com/itambox-community/type-library) keeps a copy of this file as `schema/generated_schema.json` and validates every model file against it.
+Write the JSON Schema that describes an Asset Type YAML import document, generated from the core specification vocabulary. Useful for editor validation or CI checks on internal YAML import files.
 
 | | |
 |---|---|
 | **Usage** | `python manage.py export_catalogue_schema [--output PATH]` |
 | **Production-safe** | Yes (reads the vocabulary only; writes a single file) |
-| **When to use** | Refreshing the schema copy in the catalogue repository after the vocabulary changed in a release. Never edit the copy by hand. |
+| **When to use** | Regenerating the committed schema after the core vocabulary changes, or exporting a copy to validate your own Asset Type YAML files. Never edit the generated file by hand. |
 
 **Examples**
 
@@ -158,7 +158,7 @@ Write the JSON Schema that describes a community catalogue asset type, generated
 # Regenerate the committed copy
 python manage.py export_catalogue_schema
 
-# Write to a file for the catalogue repository
+# Export to a custom path for local YAML validation
 python manage.py export_catalogue_schema --output /tmp/generated_schema.json
 ```
 

@@ -14724,10 +14724,6 @@ msgid "Integer"
 msgstr "Ganzzahl"
 
 #: itambox/assets/models/catalog.py
-msgid "Library"
-msgstr "Bibliothek"
-
-#: itambox/assets/models/catalog.py
 msgid "Local"
 msgstr "Lokal"
 

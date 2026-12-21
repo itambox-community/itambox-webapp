@@ -57,7 +57,7 @@ def user_may_mutate_row(user, obj):
 
 
 def is_managed_definition(obj):
-    return getattr(obj, "management_kind", None) in {"core", "library"}
+    return getattr(obj, "management_kind", None) == "core"
 
 
 @contextmanager

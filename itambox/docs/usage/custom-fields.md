@@ -147,7 +147,7 @@ determines where it appears; it has one value, not a duplicate per membership.
 When creating a Type, omitting the composition uses the selected Category's
 defaults. Selecting an explicit empty composition means no Fieldsets; it does
 not request defaults. The copied composition is independent of later changes to
-Category defaults. Core- and library-managed fieldsets are read-only; use them
+Category defaults. Core-managed fieldsets are read-only; use them
 as supplied rather than attempting to edit their identity or member definitions.
 
 Removing a Fieldset or changing an Asset's Type does not erase observed values
@@ -252,12 +252,11 @@ For a composition change, obtain the prospective preconditions from
 current definition describes the old composition, not the proposed one.
 The preview is read-only; the write still rechecks both submitted revisions.
 
-## Shared Asset Type definitions
+## Reusable Asset Type definitions
 
 The in-app Type Library (library import, release history, snapshots and forks)
-has been removed. Reusable Asset Type models are shared through the community
-catalogue instead: one short YAML file per model, imported through the regular
-bulk import ([epic #772](https://github.com/itambox-community/itambox-webapp/issues/772)).
+has been removed. Reusable Asset Type models can be imported as YAML through
+the regular bulk import (see the [Asset Type YAML authoring guide](../integration/asset-type-catalogue.md)).
 The specification model described on this page is unchanged: managed core
 fieldsets, quantity kinds and units, ordered specifications with history, and
 the core vocabulary.

@@ -213,13 +213,13 @@ class CustomFieldAPISerializerContractTests(TenantTestMixin, TestCase):
         field.refresh_from_db()
         self.assertEqual(field.management_kind, CustomField.MANAGEMENT_CORE)
 
-    def test_api_delete_rejects_library_definition(self):
+    def test_api_delete_rejects_core_definition(self):
         field = CustomField.objects.create(
             name="api_managed_delete",
             label="API Managed Delete",
             namespace="api-contract",
             activation=CustomField.ACTIVATION_GLOBAL,
-            management_kind=CustomField.MANAGEMENT_LIBRARY,
+            management_kind=CustomField.MANAGEMENT_CORE,
         )
         view = ITAMBoxModelViewSet()
         view.serializer_class = CustomFieldSerializer

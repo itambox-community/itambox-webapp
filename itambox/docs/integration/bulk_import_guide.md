@@ -188,14 +188,10 @@ one, the importer derives sections from supplied specification keys. The
 preview validates the record before confirmation. Any category slug that already
 exists in the deployment is accepted. `specs` keys, choices, and
 canonical units are listed in the [Asset Type YAML authoring
-guide](asset-type-catalogue.md); the upstream community contribution rules are
-in the [type-library contributor
-guide](https://github.com/itambox-community/type-library/blob/fd93a8be10a910f363f27ce6f327a32d790678ea/CONTRIBUTING.md).
+guide](asset-type-catalogue.md).
 
-This is the app's Asset Type import format, not the type-library catalogue
-file contract (which additionally has catalogue/path conventions). It is also
-separate from REST `specification_patch`/revision writes and from local custom
-fields or fieldsets.
+This format is separate from REST `specification_patch`/revision writes and
+from local custom fields or fieldsets.
 
 ### Manufacturer
 

@@ -11,7 +11,7 @@
   <dt class="col-sm-3">{% translate "Management" %}</dt>
   <dd class="col-sm-9">
     {{ object.get_management_kind_display }}
-    {% if object.management_kind == "core" or object.management_kind == "library" %}
+    {% if object.management_kind == "core" %}
       <p class="small text-muted mb-0">{% translate "Managed definitions are read-only." %}</p>
     {% endif %}
   </dd>

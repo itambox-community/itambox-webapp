@@ -64,7 +64,7 @@ SHARED_CATALOGUE_BULK_MODELS = frozenset(
 
 
 def is_managed_definition_model(model) -> bool:
-    """Whether ``model`` stores core/library-managed definition rows."""
+    """Whether ``model`` stores core-managed definition rows."""
     if model is None:
         return False
     try:

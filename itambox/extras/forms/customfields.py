@@ -115,8 +115,7 @@ class CustomFieldForm(TenantScopedFormMixin, forms.ModelForm):
             "Select every model this field applies to. Applicability is stored only in this relation."
         )
         self._managed_read_only = bool(
-            self.instance.pk
-            and self.instance.management_kind in {CustomField.MANAGEMENT_CORE, CustomField.MANAGEMENT_LIBRARY}
+            self.instance.pk and self.instance.management_kind == CustomField.MANAGEMENT_CORE
         )
         if self._managed_read_only:
             for field in self.fields.values():
@@ -253,8 +252,7 @@ class CustomFieldsetForm(TenantScopedFormMixin, forms.ModelForm):
                 membership.custom_field.name: membership.position for membership in memberships
             }
         self._managed_read_only = bool(
-            self.instance.pk
-            and self.instance.management_kind in {CustomFieldset.MANAGEMENT_CORE, CustomFieldset.MANAGEMENT_LIBRARY}
+            self.instance.pk and self.instance.management_kind == CustomFieldset.MANAGEMENT_CORE
         )
         if self._managed_read_only:
             for field in self.fields.values():

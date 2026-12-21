@@ -40,7 +40,7 @@ The built-in core vocabulary contains 54 active specification fields. The table 
 
 `Targets` distinguishes model-level `asset_type` values from device-level `asset` observations. A field whose target is only `asset` describes an individual device and cannot be supplied as a model specification.
 
-For the full generated JSON Schema, including numeric bounds, patterns, and accepted choices, run `python manage.py export_catalogue_schema --output <path>` in your deployment. The committed copy is `itambox/assets/services/specifications/generated_schema.json` in the source tree; it is not part of this documentation site. The community contribution rules (one file per model, required category, and filename/path conventions) are in the [type-library contributor guide](https://github.com/itambox-community/type-library/blob/fd93a8be10a910f363f27ce6f327a32d790678ea/CONTRIBUTING.md). That contributor guide is for submitting catalogue files; it is not the app import format or the REST API contract.
+For the full generated JSON Schema, including numeric bounds, patterns, and accepted choices, run `python manage.py export_catalogue_schema --output <path>` in your deployment. The committed copy is `itambox/assets/services/specifications/generated_schema.json` in the source tree; it is not part of this documentation site.
 
 ### All built-in specification fields
 
@@ -121,9 +121,8 @@ The import passes through the application's own model-level validation and compo
 
 ## Do not confuse these formats
 
-- **Community catalogue files:** the separate type-library repository follows its own repository conventions and additionally requires `category` for every entry. Its contributor guide, not this page, governs submissions there.
 - **App Asset Type import:** uses the supported keys above, allows an omitted category, performs a preview, and skips existing Manufacturer/Model pairs. Use `/import/assets/assettype/`.
-- **Specification API writes:** `specification_patch` and the composition-preview contract documented in [Custom Fields](../usage/custom-fields.md) are the JSON write path. They do not accept these YAML catalogue files.
+- **Specification API writes:** `specification_patch` and the composition-preview contract documented in [Custom Fields](../usage/custom-fields.md) are the JSON write path. They do not accept these YAML import files.
 - **Custom fields and fieldsets:** define and compose fields; they do not expand the core `specs` YAML allowlist. To author local fields and add them to a Type, follow the [Custom Fields guide](../usage/custom-fields.md).
 
 ## Common errors

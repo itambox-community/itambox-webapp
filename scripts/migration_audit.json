@@ -1,10 +1,10 @@
 {
   "graph": {
     "app_leaves": [
-      "assets.0008_asset_search_trigram_indexes",
+      "assets.0009_remove_library_management_kind",
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
-      "extras.0007_backfill_event_tenant",
+      "extras.0008_remove_library_management_kind",
       "inventory.0002_cross_app_relations",
       "licenses.0003_cross_app_relations_late",
       "organization.0002_cross_app_relations",
@@ -81,6 +81,10 @@
       [
         "assets.0007_asset_type_identity_guard",
         "assets.0008_asset_search_trigram_indexes"
+      ],
+      [
+        "assets.0008_asset_search_trigram_indexes",
+        "assets.0009_remove_library_management_kind"
       ],
       [
         "compliance.0001_baseline",
@@ -181,6 +185,10 @@
       [
         "extras.0006_event_outbox",
         "extras.0007_backfill_event_tenant"
+      ],
+      [
+        "extras.0007_backfill_event_tenant",
+        "extras.0008_remove_library_management_kind"
       ],
       [
         "inventory.0001_baseline",
@@ -352,10 +360,10 @@
       ]
     ],
     "leaves": [
-      "assets.0008_asset_search_trigram_indexes",
+      "assets.0009_remove_library_management_kind",
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
-      "extras.0007_backfill_event_tenant",
+      "extras.0008_remove_library_management_kind",
       "procurement.0002_cross_app_relations",
       "subscriptions.0002_cross_app_relations",
       "users.0002_unique_constraint_names"
@@ -369,6 +377,7 @@
       "assets.0006_core_vocabulary_german_translations",
       "assets.0007_asset_type_identity_guard",
       "assets.0008_asset_search_trigram_indexes",
+      "assets.0009_remove_library_management_kind",
       "compliance.0001_baseline",
       "compliance.0002_cross_app_relations",
       "compliance.0003_custody_receipt_evidence_seal",
@@ -385,6 +394,7 @@
       "extras.0005_label_template_object_types",
       "extras.0006_event_outbox",
       "extras.0007_backfill_event_tenant",
+      "extras.0008_remove_library_management_kind",
       "inventory.0001_baseline",
       "inventory.0002_cross_app_relations",
       "licenses.0001_baseline",
@@ -660,6 +670,37 @@
       "path": "itambox/assets/migrations/0008_asset_search_trigram_indexes.py",
       "replaces_count": 0,
       "reviewed_semantics": "Enables the PostgreSQL pg_trgm extension (trusted since PostgreSQL 13) and adds trigram GIN indexes on the upper-cased asset name, tag, serial number and notes that global search filters on; the reverse drops the indexes and keeps the extension.",
+      "run_before": []
+    },
+    {
+      "dependencies": [
+        "assets.0008_asset_search_trigram_indexes"
+      ],
+      "id": "assets.0009_remove_library_management_kind",
+      "operations": {
+        "BtreeGistExtension": {
+          "count": 0
+        },
+        "RunPython": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "RunSQL": {
+          "with_noop_reverse": 0,
+          "with_reverse": 1,
+          "without_reverse": 0
+        },
+        "SeparateDatabaseAndState": {
+          "count": 0
+        },
+        "TrigramExtension": {
+          "count": 0
+        }
+      },
+      "path": "itambox/assets/migrations/0009_remove_library_management_kind.py",
+      "replaces_count": 0,
+      "reviewed_semantics": "Updates the PostgreSQL Asset Type identity guard function so hard-delete protection applies only to core Asset Types after retiring the library management kind; fully reversible.",
       "run_before": []
     },
     {
@@ -1167,6 +1208,37 @@
       "path": "itambox/extras/migrations/0007_backfill_event_tenant.py",
       "replaces_count": 0,
       "reviewed_semantics": "Repairs the tenant of pending events that 0006 left with a NULL tenant_id: reconstructs the owning tenant from the referenced object (tenant_id, then tenant_lookup/changelog_tenant_lookup) and marks unassignable events dead with outbox.backfill_unassigned so they never run global rules; idempotent, reverse is a documented no-op.",
+      "run_before": []
+    },
+    {
+      "dependencies": [
+        "extras.0007_backfill_event_tenant"
+      ],
+      "id": "extras.0008_remove_library_management_kind",
+      "operations": {
+        "BtreeGistExtension": {
+          "count": 0
+        },
+        "RunPython": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "RunSQL": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "SeparateDatabaseAndState": {
+          "count": 0
+        },
+        "TrigramExtension": {
+          "count": 0
+        }
+      },
+      "path": "itambox/extras/migrations/0008_remove_library_management_kind.py",
+      "replaces_count": 0,
+      "reviewed_semantics": null,
       "run_before": []
     },
     {
@@ -2034,9 +2106,9 @@
   "schema_version": 5,
   "summary": {
     "apps": 11,
-    "migrations": 38,
+    "migrations": 40,
     "replaced_identities": 397,
     "replacing_migrations": 28,
-    "reviewed_custom_migrations": 12
+    "reviewed_custom_migrations": 13
   }
 }
