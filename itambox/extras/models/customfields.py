@@ -59,11 +59,9 @@ class _DefinitionIdentityMixin(models.Model):
 
 class _ManagedDefinitionMixin(_DefinitionIdentityMixin):
     MANAGEMENT_CORE = "core"
-    MANAGEMENT_LIBRARY = "library"
     MANAGEMENT_LOCAL = "local"
     MANAGEMENT_KIND_CHOICES = [
         (MANAGEMENT_CORE, _("Core")),
-        (MANAGEMENT_LIBRARY, _("Library")),
         (MANAGEMENT_LOCAL, _("Local")),
     ]
 

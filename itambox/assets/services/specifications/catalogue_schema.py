@@ -1,7 +1,7 @@
-"""Generate the catalogue JSON Schema from the core vocabulary.
+"""Generate the Asset Type YAML import JSON Schema from the core vocabulary.
 
-The webapp owns the vocabulary; the community catalogue repository validates its
-flat YAML files against a copy of the schema generated here.
+The webapp owns the core specification vocabulary and validates Asset Type YAML
+import payloads against the schema generated here.
 """
 
 import json

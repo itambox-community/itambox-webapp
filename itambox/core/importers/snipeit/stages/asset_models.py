@@ -111,7 +111,7 @@ class AssetModelImporter:
     def _update_existing(self, obj, defaults, fieldset):
         if getattr(obj, "deleted_at", None) is not None:
             raise ValueError("Cannot update a deleted Asset Type from Snipe-IT")
-        if getattr(obj, "management_kind", None) in {"core", "library"}:
+        if getattr(obj, "management_kind", None) == "core":
             raise ValueError("Cannot update a managed Asset Type from Snipe-IT")
         if not self.context.update:
             return obj, "skipped"

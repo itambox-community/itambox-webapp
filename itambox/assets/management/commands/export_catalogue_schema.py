@@ -6,7 +6,7 @@ from assets.services.specifications.catalogue_schema import SCHEMA_PATH, render_
 
 
 class Command(BaseCommand):
-    help = "Write the catalogue JSON Schema (generated_schema.json) derived from the core vocabulary."
+    help = "Write the Asset Type YAML import JSON Schema (generated_schema.json) derived from the core vocabulary."
 
     def add_arguments(self, parser):
         parser.add_argument("--output", default=str(SCHEMA_PATH), help="Target file (default: the committed copy).")

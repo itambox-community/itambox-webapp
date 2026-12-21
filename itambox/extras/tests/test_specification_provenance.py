@@ -66,7 +66,7 @@ class T07ProvenanceModelTests(TestCase):
             manufacturer=manufacturer,
             model="T07 Model",
             slug="t07-model",
-            management_kind=AssetType.MANAGEMENT_LIBRARY,
+            management_kind=AssetType.MANAGEMENT_CORE,
             connector_identity="sha256:" + "e" * 64,
         )
 
@@ -107,7 +107,7 @@ class T07ProvenanceModelTests(TestCase):
             manufacturer=manufacturer,
             model="T07 Queryset Model",
             slug="t07-queryset-model",
-            management_kind=AssetType.MANAGEMENT_LIBRARY,
+            management_kind=AssetType.MANAGEMENT_CORE,
             connector_identity="sha256:" + "4" * 64,
         )
 
@@ -153,13 +153,13 @@ class T07ProvenanceModelTests(TestCase):
 
         self.assertTrue(CustomField.objects.filter(pk=field.pk).exists())
 
-    def test_targeted_sql_cannot_hard_delete_library_managed_asset_type(self):
+    def test_targeted_sql_cannot_hard_delete_core_managed_asset_type(self):
         manufacturer = Manufacturer.objects.create(name="T07 Delete Manufacturer", slug="t07-delete-manufacturer")
         asset_type = AssetType.objects.create(
             manufacturer=manufacturer,
             model="T07 Protected Model",
             slug="t07-protected-model",
-            management_kind=AssetType.MANAGEMENT_LIBRARY,
+            management_kind=AssetType.MANAGEMENT_CORE,
             connector_identity="sha256:" + "7" * 64,
         )
 

@@ -488,7 +488,7 @@ _TRANSLATION_KINDS = {
 class DefinitionTranslationEditView(LoginRequiredMixin, _DefinitionPermissionMixin, UpdateView):
     """Create or edit the translation row of one definition for one locale.
 
-    Shipped (core and library) definitions are translatable on purpose. The base
+    Shipped (core) definitions are translatable on purpose. The base
     label is shown read-only as the source and is never written by this view.
     """
 

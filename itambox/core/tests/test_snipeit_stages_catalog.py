@@ -1170,7 +1170,7 @@ class TestSnipeITCatalogStages(TenantTestMixin):
         assert asset_type.custom_field_data == {"snipeit_id": "999", "operator_value": "keep"}
         assert deps.asset_models == {}
 
-    def test_asset_model_import_refuses_library_managed_source_match(self):
+    def test_asset_model_import_refuses_core_managed_attribute_match(self):
         from assets.models import AssetType, Manufacturer
 
         manufacturer = Manufacturer.objects.create(name="Managed Stage Maker")
@@ -1178,7 +1178,7 @@ class TestSnipeITCatalogStages(TenantTestMixin):
             manufacturer=manufacturer,
             model="Managed Stage Model",
             slug="managed-stage-model",
-            management_kind=AssetType.MANAGEMENT_LIBRARY,
+            management_kind=AssetType.MANAGEMENT_CORE,
             custom_field_data={"snipeit_id": "118"},
         )
         deps = AssetModelDependencies({118: manufacturer}, {}, {}, {})

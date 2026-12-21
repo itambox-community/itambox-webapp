@@ -445,10 +445,9 @@ class DefinitionValidatorUnitTests(SimpleTestCase):
         from types import SimpleNamespace
 
         validate_local_definition(SimpleNamespace(management_kind="local"))
-        for definition in (SimpleNamespace(management_kind="library"), SimpleNamespace(management_kind="core")):
-            with self.assertRaises(DefinitionCommandError) as context:
-                validate_local_definition(definition)
-            self.assertEqual([item.code for item in context.exception.issues], ["IMMUTABLE_DEFINITION"])
+        with self.assertRaises(DefinitionCommandError) as context:
+            validate_local_definition(SimpleNamespace(management_kind="core"))
+        self.assertEqual([item.code for item in context.exception.issues], ["IMMUTABLE_DEFINITION"])
 
         with self.assertRaises(TypeError):
             identity_for(object())

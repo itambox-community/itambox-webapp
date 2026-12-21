@@ -13,7 +13,7 @@ class AssetTypeCompositionFoundationTests(TestCase):
             manufacturer=manufacturer,
             model="Immutable DB type",
             slug="immutable-db-type",
-            management_kind=AssetType.MANAGEMENT_LIBRARY,
+            management_kind=AssetType.MANAGEMENT_CORE,
             connector_identity=connector_identity,
         )
 
@@ -64,14 +64,14 @@ class AssetTypeCompositionFoundationTests(TestCase):
         self.assertIsNone(asset_type.deleted_at)
         self.assertEqual(asset_type.fieldset_memberships.count(), 2)
 
-    def test_library_managed_type_hard_delete_is_rejected_and_preserves_memberships(self):
+    def test_core_managed_type_hard_delete_is_rejected_and_preserves_memberships(self):
         manufacturer = Manufacturer.objects.create(name="Protected Manufacturer", slug="protected-manufacturer")
         fieldset = CustomFieldset.objects.create(namespace="local", slug="protected", label="Protected")
         asset_type = AssetType.objects.create(
             manufacturer=manufacturer,
             model="Protected model",
             slug="protected-model",
-            management_kind=AssetType.MANAGEMENT_LIBRARY,
+            management_kind=AssetType.MANAGEMENT_CORE,
         )
         membership = AssetTypeFieldset.objects.create(asset_type=asset_type, fieldset=fieldset, position=1)
 

@@ -24,7 +24,7 @@ def custom_field(request):
     return CustomField.objects.create(
         name="action_test",
         label="Action Test",
-        namespace="action-test" if kind == "library" else kind,
+        namespace=kind,
         management_kind=kind,
         field_type="text",
         activation="composed",
@@ -32,7 +32,7 @@ def custom_field(request):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("custom_field", ["core", "library", "local"], indirect=True)
+@pytest.mark.parametrize("custom_field", ["core", "local"], indirect=True)
 def test_custom_field_row_actions_match_management(admin_client, custom_field):
     response = admin_client.get(reverse("extras:customfield_list"))
     assert response.status_code == 200
@@ -46,7 +46,7 @@ def test_custom_field_row_actions_match_management(admin_client, custom_field):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("custom_field", ["core", "library", "local"], indirect=True)
+@pytest.mark.parametrize("custom_field", ["core", "local"], indirect=True)
 def test_custom_field_detail_actions_match_management(admin_client, custom_field):
     response = admin_client.get(custom_field.get_absolute_url())
     assert response.status_code == 200
@@ -88,7 +88,7 @@ def test_embedded_definition_table_does_not_offer_bulk_edit(rf, django_user_mode
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("custom_field", ["core", "library"], indirect=True)
+@pytest.mark.parametrize("custom_field", ["core"], indirect=True)
 @pytest.mark.parametrize("action", ["update", "delete"])
 @pytest.mark.parametrize("method", ["get", "post"])
 @pytest.mark.parametrize("boosted", [False, True])
@@ -125,7 +125,7 @@ def test_local_definition_bulk_edit_remains_denied(admin_client, model, method):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("custom_field", ["core", "library"], indirect=True)
+@pytest.mark.parametrize("custom_field", ["core"], indirect=True)
 @pytest.mark.parametrize("confirmed", [False, True])
 def test_managed_custom_field_bulk_delete_remains_denied(admin_client, custom_field, confirmed):
     data = {"pk": [custom_field.pk]}

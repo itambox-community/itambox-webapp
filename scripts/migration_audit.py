@@ -55,6 +55,10 @@ REVIEWED_SEMANTICS = {
         "on the upper-cased asset name, tag, serial number and notes that global search filters on; the "
         "reverse drops the indexes and keeps the extension."
     ),
+    "assets.0009_remove_library_management_kind": (
+        "Updates the PostgreSQL Asset Type identity guard function so hard-delete protection applies only to "
+        "core Asset Types after retiring the library management kind; fully reversible."
+    ),
     "extras.0003_definition_guards": (
         "Installs the PostgreSQL guards for permanent reusable-definition identities, immutable definition "
         "and choice identities and global-field membership rejection; fully reversible."

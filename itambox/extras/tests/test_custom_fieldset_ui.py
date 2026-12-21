@@ -49,7 +49,7 @@ def test_list_name_orders_by_label(admin_client, order_by, expected):
 def fieldset(request):
     kind = request.param
     return CustomFieldset.objects.create(
-        namespace="issue516" if kind == "library" else kind,
+        namespace=kind,
         slug=f"{kind}-fieldset",
         label=f"{kind.title()} Fieldset",
         management_kind=kind,
@@ -57,7 +57,7 @@ def fieldset(request):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("fieldset", ["core", "library", "local"], indirect=True)
+@pytest.mark.parametrize("fieldset", ["core", "local"], indirect=True)
 def test_list_actions_follow_management_kind(admin_client, fieldset):
     response = admin_client.get(reverse("extras:customfieldset_list"))
 
@@ -72,7 +72,7 @@ def test_list_actions_follow_management_kind(admin_client, fieldset):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("fieldset", ["core", "library", "local"], indirect=True)
+@pytest.mark.parametrize("fieldset", ["core", "local"], indirect=True)
 def test_detail_actions_follow_management_kind(admin_client, fieldset):
     response = admin_client.get(fieldset.get_absolute_url())
     mutable = fieldset.management_kind == "local"
@@ -89,7 +89,7 @@ def test_detail_actions_follow_management_kind(admin_client, fieldset):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("fieldset", ["core", "library"], indirect=True)
+@pytest.mark.parametrize("fieldset", ["core"], indirect=True)
 @pytest.mark.parametrize("action", ["update", "delete"])
 @pytest.mark.parametrize("method", ["get", "post"])
 @pytest.mark.parametrize("boosted", [False, True])
