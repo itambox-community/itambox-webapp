@@ -233,6 +233,14 @@ class ReleaseAutomationContractTests(unittest.TestCase):
         for package in ("openssl", "libssl3", "tzdata"):
             self.assertIn(package, install_block)
 
+    def test_runtime_image_explicitly_installs_shadow_account_tools(self):
+        dockerfile = (REPOSITORY_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        runtime_stage = re.split(r"FROM python:3\.12-slim-bookworm@sha256:[0-9a-fA-F]{64}", dockerfile)[-1]
+        install_block = runtime_stage.split("RUN apt-get update", 1)[1].split("&& rm -rf /var/lib/apt/lists/*", 1)[0]
+
+        for package in ("passwd", "login"):
+            self.assertIn(package, install_block)
+
     def test_release_image_gates_block_every_unsuppressed_finding(self):
         workflow = (REPOSITORY_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 
