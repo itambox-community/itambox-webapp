@@ -20,6 +20,7 @@
     "itambox/compliance/tests/test_views.py",
     "itambox/compliance/tests/test_views_package.py",
     "itambox/core/tests/test_alert_views.py",
+    "itambox/core/tests/test_archive_handlers.py",
     "itambox/core/tests/test_filter_set_tenant_scoping.py",
     "itambox/core/tests/test_import_boundaries.py",
     "itambox/core/tests/test_kernel_leaves.py",

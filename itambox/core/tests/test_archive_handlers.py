@@ -117,11 +117,9 @@ class ArchiveCoverageCheckTests(TestCase):
         from core.mixins import SoftDeleteMixin
 
         class FakePluginModel(SoftDeleteMixin):
-            _meta = SimpleNamespace(
-                app_label="example_plugin",
-                label="example_plugin.FakePluginModel",
-                label_lower="example_plugin.fakepluginmodel",
-            )
+            class Meta:
+                abstract = True
+                app_label = "example_plugin"
 
         with (
             override_settings(PLUGINS_ACTIVE=["example_plugin"]),
