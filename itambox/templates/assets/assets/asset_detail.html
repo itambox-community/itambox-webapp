@@ -1,6 +1,7 @@
 {% extends "generic/object_detail.html" %}
 {% load i18n %}
 {% load static %}
+{% load plugins %}
 {% load render_table from django_tables2 %}
 {# --- Page Title --- #}
 {% block title %}{{ object.name }} ({{ object.asset_tag }}{% translate ") - ITAMbox" %}{% endblock %}
@@ -308,6 +309,10 @@
         </div>
       {% endif %}
       {# Asset has no `comments` or `description` field (only `notes`, above); dead cards removed. #}
+      {% if object %}
+        {% plugin_template_content object 'left_panel' object %}
+        {% plugin_template_content object 'full_width_panel' object %}
+      {% endif %}
     </div>
     {# --- Right Column: Sidebar (col-lg-4) --- #}
     <div class="col-12 col-lg-4">
@@ -363,6 +368,9 @@
             {% endfor %}
           </div>
         </div>
+      {% endif %}
+      {% if object %}
+        {% plugin_template_content object 'right_panel' object %}
       {% endif %}
     </div>
   </div>

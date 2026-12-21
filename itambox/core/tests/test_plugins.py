@@ -1763,3 +1763,24 @@ class SubstrateHygieneTests(SimpleTestCase):
                 raise AssertionError("get_queryset must not be called when serializer Meta.model is declared")
 
         self.assertIs(perm._queryset(SerializerMetaView()).model, Role)
+
+    def test_detail_templates_overriding_details_tab_render_plugin_panels(self):
+        from django.conf import settings
+
+        templates_root = Path(settings.BASE_DIR) / "templates"
+        overriding = [
+            path
+            for path in sorted(templates_root.rglob("*.html"))
+            if path.relative_to(templates_root).as_posix() != "generic/object_detail.html"
+            and "{% block details_tab %}" in path.read_text(encoding="utf-8")
+        ]
+        self.assertTrue(overriding, "Expected at least asset_detail.html to override details_tab")
+        for path in overriding:
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("plugins", source, f"{path} overrides details_tab without loading plugins")
+            for slot in ("left_panel", "right_panel", "full_width_panel"):
+                self.assertIn(
+                    f"plugin_template_content object '{slot}' object",
+                    source,
+                    f"{path} overrides details_tab without rendering {slot}",
+                )
