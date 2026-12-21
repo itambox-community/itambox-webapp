@@ -17,17 +17,21 @@ from django.test import override_settings
 from model_bakery import baker
 
 from core.features import STABLE, is_beta_module, module_maturity
-from itambox.apps import _plugin_activation_probe
 from itambox.capabilities import (
     ALWAYS_ON,
     EXPERIMENTAL,
     OPT_IN,
     SOURCE_ALWAYS,
-    SOURCE_OPERATOR_FLAG,
     ActivationState,
     registry,
 )
-from itambox.tests.capability_harness import deactivatable_keys, deactivated, half_registered, probe_failing
+from itambox.tests.capability_harness import (
+    deactivatable_keys,
+    deactivated,
+    half_registered,
+    probe_failing,
+    temporary_experimental_capability,
+)
 from procurement import apps as procurement_apps
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -48,7 +52,7 @@ DECLARED = {
     "organization.resource_grants": (STABLE, ALWAYS_ON, SOURCE_ALWAYS),
     "automation.webhooks": (STABLE, ALWAYS_ON, SOURCE_ALWAYS),
     "users.scim_provisioning": (STABLE, ALWAYS_ON, SOURCE_ALWAYS),
-    "platform.plugins": (EXPERIMENTAL, OPT_IN, SOURCE_OPERATOR_FLAG),
+    "platform.plugins": (STABLE, ALWAYS_ON, SOURCE_ALWAYS),
 }
 
 
@@ -266,19 +270,17 @@ class TestActivationDefaults:
         with pytest.warns(UserWarning, match="ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS"):
             warning_hook()
 
-    @override_settings(PLUGINS=["demo_plugin"])
-    def test_an_operator_flag_reports_a_configured_value_without_naming_it(self):
-        state = registry.state("platform.plugins")
-        assert (state.active, state.value_present) == (True, True)
-        assert "demo_plugin" not in repr(state)
-
-    @override_settings(
-        PLUGINS=("broken_plugin",),
-        PLUGINS_ACTIVE=(),
-        PLUGINS_DIAGNOSTICS=({"plugin": "broken_plugin"},),
-    )
-    def test_a_failed_plugin_does_not_keep_the_platform_capability_active(self):
-        assert _plugin_activation_probe() == ActivationState(active=False, value_present=True)
+    @override_settings(PLUGINS=[])
+    def test_plugins_capability_is_always_active_with_zero_configured_plugins(self):
+        capability = registry.get("platform.plugins")
+        assert (capability.maturity, capability.activation, capability.activation_source) == (
+            STABLE,
+            ALWAYS_ON,
+            SOURCE_ALWAYS,
+        )
+        assert capability.activation_probe is None
+        assert capability.limitations == ()
+        assert registry.state("platform.plugins") == ActivationState(active=True, value_present=True)
 
 
 @pytest.mark.django_db
@@ -346,34 +348,36 @@ class TestRegistrationIdempotence:
 class TestInactiveSafety:
     """U3/U6: an inactive or broken capability never becomes an exception."""
 
-    @pytest.mark.parametrize("key", deactivatable_keys())
-    def test_a_deactivated_capability_reports_inactive_and_stays_registered(self, key):
-        with deactivated(key):
-            assert registry.is_active(key) is False
-            assert registry.get(key).maturity == DECLARED[key][0]
-            assert key in registry
-        assert registry.is_active(key) == registry.state(key).active
+    def test_no_shipping_capability_is_deactivatable(self):
+        assert deactivatable_keys() == ()
 
-    @pytest.mark.parametrize("key", deactivatable_keys())
-    def test_a_failing_probe_fails_closed_without_leaking_its_message(self, key):
-        with probe_failing(key):
-            state = registry.state(key)
+    def test_a_deactivated_capability_reports_inactive_and_stays_registered(self):
+        with temporary_experimental_capability() as cap:
+            with deactivated(cap.key):
+                assert registry.is_active(cap.key) is False
+                assert registry.get(cap.key).maturity == EXPERIMENTAL
+                assert cap.key in registry
+            assert registry.is_active(cap.key) == registry.state(cap.key).active
+
+    def test_a_failing_probe_fails_closed_without_leaking_its_message(self):
+        with temporary_experimental_capability() as cap, probe_failing(cap.key):
+            state = registry.state(cap.key)
             assert state.active is False
             assert state.value_present is False
             assert state.probe_error == "RuntimeError"
             assert "hunter2" not in repr(state)
 
-    @pytest.mark.parametrize("key", deactivatable_keys())
-    def test_diagnostics_stay_complete_while_a_probe_is_failing(self, key, db):
-        with probe_failing(key):
+    def test_diagnostics_stay_complete_while_a_probe_is_failing(self, db):
+        with temporary_experimental_capability() as cap, probe_failing(cap.key):
             rows = {row["key"]: row for row in registry.diagnostics()}
-        assert set(rows) == set(DECLARED)
-        assert rows[key]["probe_error"] == "RuntimeError"
-        assert "hunter2" not in repr(rows[key])
-        # ``db``: one broken probe must not make the rest of the table look
-        # broken. Without database access every row-counting probe would error
-        # too and this isolation would go unproven.
-        assert [other for other, row in rows.items() if other != key and row["probe_error"]] == []
+            assert set(rows) == set(DECLARED) | {cap.key}
+            assert rows[cap.key]["probe_error"] == "RuntimeError"
+            assert "hunter2" not in repr(rows[cap.key])
+            assert [other for other, row in rows.items() if other != cap.key and row["probe_error"]] == []
+
+    def test_plugins_are_not_deactivatable(self):
+        assert "platform.plugins" not in deactivatable_keys()
+        assert registry.is_active("platform.plugins") is True
 
     def test_webhooks_are_not_deactivatable(self):
         assert "automation.webhooks" not in deactivatable_keys()

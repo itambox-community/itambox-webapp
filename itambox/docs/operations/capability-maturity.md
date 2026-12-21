@@ -38,8 +38,8 @@ provider calls the mounts.
 
 | Mode | How it is switched on | Example in this release |
 |---|---|---|
-| Enabled by default | Part of every deployment; no action needed. | Curated Reports, Report Designer, Alerts and Notifications, Alert Rules and Channels, Webhooks and Event Rules, Purchase Orders and Contracts, Asset Request Procurement Seam, SaaS Subscriptions, SCIM Provisioning, Role Grants, Tenant Resource Grants |
-| Opt-in through configuration | An operator sets an environment variable / setting; takes effect on restart. | Plugin System (`ITAMBOX_PLUGINS`), Asset Request auto-approval (`ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS`) |
+| Enabled by default | Part of every deployment; no action needed. | Curated Reports, Report Designer, Alerts and Notifications, Alert Rules and Channels, Webhooks and Event Rules, Purchase Orders and Contracts, Asset Request Procurement Seam, SaaS Subscriptions, SCIM Provisioning, Role Grants, Tenant Resource Grants, Plugin System |
+| Opt-in through configuration | An operator sets an environment variable / setting; takes effect on restart. | Asset Request auto-approval (`ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS`) |
 | Opt-in through an application object | An administrator creates or enables a record in the application. | — (no capability in this release relies on it) |
 
 A capability that is not switched on is reported as **inactive** — it keeps its
@@ -63,7 +63,7 @@ inactive.
 | Asset Request Procurement Seam | Stable | Always on | [Asset Requests](../usage/asset-requests-and-reservations.md) |
 | SaaS Subscriptions | Stable | Enabled by default | — |
 | SCIM Provisioning | Stable | Always on; provisioning requires an administrator-configured identity provider and a scoped, write-enabled token | [SCIM Provisioning](../integration/scim.md) |
-| Plugin System | Experimental | Opt-in: `ITAMBOX_PLUGINS` | [Plugin guide](../plugins/getting_started.md) |
+| Plugin System | Stable | Always on; zero configured plugins by default (operators install and enable plugins via `ITAMBOX_PLUGINS`) | [Plugin guide](../plugins/getting_started.md) |
 
 ## Verifying the declared state
 

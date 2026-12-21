@@ -32217,7 +32217,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: experimental
+      x-itambox-maturity: stable
   /api/procurement/contracts/:
     get:
       operationId: procurement_contracts_list

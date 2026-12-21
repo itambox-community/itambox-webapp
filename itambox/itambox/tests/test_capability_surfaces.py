@@ -22,7 +22,11 @@ from django.test import RequestFactory, override_settings
 from core.templatetags.utility_tags import asset_stamp
 from itambox.api.openapi import CapabilityAwareAutoSchema
 from itambox.capabilities import ALWAYS_ON, BETA, EXPERIMENTAL, SOURCE_ALWAYS, STABLE, registry
-from itambox.tests.capability_harness import deactivatable_keys, deactivated, probe_failing
+from itambox.tests.capability_harness import (
+    deactivated,
+    probe_failing,
+    temporary_experimental_capability,
+)
 from itambox.views.generic.capability_notices import NOTICE_FIELDS, capability_notice
 
 #: Stand-ins for a DRF viewset and its queryset: the schema class only ever
@@ -108,8 +112,9 @@ class TestSurfaceMarker:
         assert capability_notice(Asset) is None
 
     def test_an_experimental_marker_names_its_own_grade(self):
-        notice = _notice_for_key("platform.plugins")
-        assert notice["maturity"] == EXPERIMENTAL
+        with temporary_experimental_capability() as cap:
+            notice = _notice_for_key(cap.key)
+            assert notice["maturity"] == EXPERIMENTAL
 
     def test_a_notice_never_carries_the_probe_or_a_value(self):
         # The production field set is closed: the probe, its observed value,
@@ -120,24 +125,13 @@ class TestSurfaceMarker:
         assert set(notice) == set(NOTICE_FIELDS)
 
     def test_a_deactivated_capability_still_marks_its_surface(self):
-        """Inactive is not invisible: the grade is a property of the contract.
-
-        The subjects come from the harness: every capability that can be
-        observed inactive is proven, so the latest promotion cannot leave a
-        pinned example behind that no longer deactivates.
-        """
-        keys = deactivatable_keys()
-        assert keys
-        for key in keys:
-            with deactivated(key):
-                assert _notice_for_key(key)["maturity"] == registry.get(key).maturity
+        """Inactive is not invisible: the grade is a property of the contract."""
+        with temporary_experimental_capability() as cap, deactivated(cap.key):
+            assert _notice_for_key(cap.key)["maturity"] == EXPERIMENTAL
 
     def test_the_notice_survives_a_failing_probe(self):
-        keys = deactivatable_keys()
-        assert keys
-        for key in keys:
-            with probe_failing(key):
-                assert _notice_for_key(key)["key"] == key
+        with temporary_experimental_capability() as cap, probe_failing(cap.key):
+            assert _notice_for_key(cap.key)["key"] == cap.key
 
 
 class TestBannerTemplate:
@@ -177,20 +171,22 @@ class TestBannerTemplate:
         assert 'id="beta-module-banner-title"' in html
 
     def test_the_experimental_banner_is_announced_without_a_dismiss_control(self):
-        html = render_to_string(
-            "generic/includes/beta_banner.html",
-            {"capability_notice": _notice_for_key("platform.plugins")},
-        )
+        with temporary_experimental_capability() as cap:
+            html = render_to_string(
+                "generic/includes/beta_banner.html",
+                {"capability_notice": _notice_for_key(cap.key)},
+            )
         assert 'role="status"' in html
         assert 'aria-live="polite"' in html
         assert 'data-maturity="experimental"' in html
         assert "btn-close" not in html
 
     def test_the_maturity_badge_exposes_text_and_an_accessible_name(self):
-        html = render_to_string(
-            "generic/includes/capability_badge.html",
-            {"capability_notice": _notice_for_key("platform.plugins")},
-        )
+        with temporary_experimental_capability() as cap:
+            html = render_to_string(
+                "generic/includes/capability_badge.html",
+                {"capability_notice": _notice_for_key(cap.key)},
+            )
         assert "aria-label=" in html
         assert 'aria-hidden="true"' not in html
         assert "Experimental" in html
@@ -204,10 +200,11 @@ class TestBannerTemplate:
         assert "Beta" in html
 
     def test_the_badge_names_the_grade(self):
-        html = render_to_string(
-            "generic/includes/capability_badge.html",
-            {"capability_notice": _notice_for_key("platform.plugins")},
-        )
+        with temporary_experimental_capability() as cap:
+            html = render_to_string(
+                "generic/includes/capability_badge.html",
+                {"capability_notice": _notice_for_key(cap.key)},
+            )
         assert "Experimental" in html
 
     def test_the_badge_is_silent_without_a_notice(self):
@@ -469,10 +466,11 @@ class TestOperatorDiagnostics:
 
     def test_the_command_reports_mode_source_and_state(self):
         output = _run_command()
-        assert "opt-in" in output
-        # Derive the declared source kinds: a kind is asserted while a capability
-        # still declares it, so promoting the last capability of a kind does not
-        # pin this test to a vanished example.
+        # Derive the declared activation modes and source kinds: each is asserted
+        # while a capability still declares it, so promoting the last capability of
+        # a kind does not pin this test to a vanished example.
+        for mode in sorted({capability.activation for capability in registry.all()}):
+            assert mode in output
         for source in sorted({capability.activation_source for capability in registry.all()}):
             assert source in output
 
@@ -482,15 +480,10 @@ class TestOperatorDiagnostics:
         assert "demo_plugin_secret" not in output
 
     def test_a_failing_probe_is_reported_by_type_only(self):
-        # Every capability that can be observed inactive is proven; the command
-        # must surface the failure as its exception type, never its text.
-        keys = deactivatable_keys()
-        assert keys
-        for key in keys:
-            with probe_failing(key):
-                output = _run_command()
-            assert "RuntimeError" in output
-            assert "hunter2" not in output
+        with temporary_experimental_capability() as cap, probe_failing(cap.key):
+            output = _run_command()
+        assert "RuntimeError" in output
+        assert "hunter2" not in output
 
     def test_the_command_can_emit_json_rows(self):
         rows = _run_command("--format", "json")
@@ -682,16 +675,15 @@ def _notice_for_key(key):
 def _settling_beta_notice():
     """A Beta-grade notice for the banner contract.
 
-    No capability settles as Beta anymore, so no registry entry renders the
-    Beta banner: its Beta-specific contract (grade text, limitations, dismiss
-    control) is pinned with this explicit notice, while the registry-backed
-    rendering stays covered by the experimental entry.
+    No shipping capability settles as Beta or Experimental anymore, so the
+    Beta-specific banner contract (grade text, limitations, dismiss control)
+    is pinned with this explicit notice.
     """
     return {
-        **_notice_for_key("platform.plugins"),
         "key": "example.settling",
         "title": "Example Settling Capability",
         "maturity": BETA,
+        "activation": ALWAYS_ON,
         "docs_url": "operations/capability-maturity.md",
         "limitations": ("Interfaces may still change until the capability stabilises.",),
     }

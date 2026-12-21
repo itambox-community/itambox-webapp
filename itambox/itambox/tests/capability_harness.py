@@ -15,7 +15,17 @@ helper is the right place to pay for that.
 import contextlib
 import dataclasses
 
-from itambox.capabilities import ALWAYS_ON, STABLE, ActivationState, registry
+from itambox.capabilities import (
+    ALWAYS_ON,
+    CONTRACT_VERSION,
+    EXPERIMENTAL,
+    OPT_IN,
+    SOURCE_OPERATOR_FLAG,
+    STABLE,
+    ActivationState,
+    Capability,
+    registry,
+)
 
 
 def deactivatable_keys(source=None):
@@ -91,3 +101,35 @@ def probe_failing(key, exception=None, source=None):
         raise error
 
     return _swapped_probe(key, explode, source=source)
+
+
+@contextlib.contextmanager
+def temporary_experimental_capability(key="example.experimental_probe", source=None):
+    """Register a synthetic Experimental/opt-in capability for the duration of a test.
+
+    Once every shipping capability is Stable/always-on, tests that pin the
+    deactivation, failing-probe, and Experimental banner contracts need a
+    synthetic registry entry rather than a shipping feature.
+    """
+    source = registry if source is None else source
+    capability = Capability(
+        key=key,
+        title="Example Experimental Capability",
+        owning_area="area:plugins",
+        maturity=EXPERIMENTAL,
+        security_critical=False,
+        activation=OPT_IN,
+        activation_probe=lambda: ActivationState(active=True, value_present=True),
+        activation_source=SOURCE_OPERATOR_FLAG,
+        owns=("example.experimental_surface",),
+        docs_url="operations/capability-maturity.md",
+        limitations=("Experimental interfaces may change in any release.",),
+        contract_version=CONTRACT_VERSION,
+    )
+    source.register(capability)
+    try:
+        yield capability
+    finally:
+        source._by_key.pop(key, None)
+        for reference in capability.owns:
+            source._owners.pop(reference, None)

@@ -1,27 +1,30 @@
 # Getting Started with ITAMbox Plugins
 
 !!! warning "Trust model: plugins are trusted, unsandboxed application code"
-    Plugins are **Experimental**, opt-in, and run as **trusted, unsandboxed,
-    in-process Python/Django code** in the application process. Enabling a
-    plugin is equivalent to installing trusted application code: it can access
-    the application process, the database, stored secrets, and any network
-    reachable from the host. Only install plugins from sources you trust, and
-    pin both ITAMbox and the plugin revision together.
+    Plugins run as **trusted, unsandboxed, in-process Python/Django code** in
+    the application process. Enabling a plugin is equivalent to installing
+    trusted application code: it can access the application process, the
+    database, stored secrets, and any network reachable from the host. Only
+    install plugins from sources you trust, and pin both ITAMbox and the plugin
+    revision together.
 
     Compatibility must be checked **before** deployment: verify the plugin's
-    declared `itambox_range` against the
-    deployed ITAMbox revision, and test the combination in a non-production
-    environment first. Plugins are not covered by the Stable 1.0 compatibility
-    promise; Experimental interfaces may change in any release.
+    declared `itambox_range` against the deployed ITAMbox revision, run
+    `python manage.py plugins --check` in the target image, and test the
+    combination in a non-production environment first. The Stable plugin API
+    tier is covered by the 1.x compatibility promise; attributes explicitly
+    marked Experimental (`django_apps`, `middleware`, `signature_providers`) may
+    change in any release.
 
     Installation, upgrade, disablement, and removal are **operator
-    responsibilities**: activation happens through `ITAMBOX_PLUGINS` (see the
+    responsibilities**: zero plugins are configured by default, and activation
+    happens through `ITAMBOX_PLUGINS` (see the
     [plugin removal and recovery runbook](../operations/plugin-runbook.md)).
     Removal does **not** clean up automatically — a plugin's database tables,
     Django `ContentType` rows, changelog rows, and configuration entries remain
     after the package is removed from `ITAMBOX_PLUGINS`.
 
-ITAMbox has a bounded Experimental plugin system. Plugins are ordinary Django apps that the host loads at startup and composes through a small set of documented extension points; the API is kept deliberately small so that it can be versioned and kept compatible. Read the [API Reference](api_reference.md) before writing a plugin. Anything not listed there is private/unstable.
+ITAMbox has a bounded, Stable plugin system (with zero plugins configured by default). Plugins are ordinary Django apps that the host loads at startup and composes through a small set of documented extension points; the API is kept deliberately small so that it can be versioned and kept compatible. Read the [API Reference](api_reference.md) before writing a plugin. Anything not listed there is private/unstable.
 
 For how plugin database migrations relate to core migrations, and how to check pending plugin migrations, see [Plugin Migrations](migrations.md).
 

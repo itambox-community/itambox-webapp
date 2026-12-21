@@ -1,7 +1,7 @@
 # ITAMbox Plugin Extension Hooks
 
-!!! warning "Status: Experimental"
-    Only the resources declared on `PluginConfig` documented here are supported. Other hooks and internals are private/unstable and may change without notice.
+!!! note "Supported surface"
+    Only the resources declared on `PluginConfig` documented in the [API Reference](api_reference.md) are covered by the Stable 1.x compatibility promise. Other hooks and internals are private/unstable and may change without notice.
 
 This document details the developer hooks available to extend the web UI, menus, REST API, and GraphQL schema.
 

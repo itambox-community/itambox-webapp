@@ -1,6 +1,28 @@
 # Plugin Removal and Recovery Runbook
 
-Plugins are Experimental, trusted, in-process code. This runbook is for a deployment operator. ITAMbox 1.0 does not provide install, uninstall, upgrade, runtime enable/disable, package-management, or automatic orphan-data cleanup orchestration.
+The plugin system (`platform.plugins`) is Stable and always available with zero plugins configured by default. Plugins are trusted, in-process code. This runbook is for a deployment operator. ITAMbox does not provide runtime install, uninstall, upgrade, enable/disable, package-management, or automatic orphan-data cleanup orchestration.
+
+## Install a plugin into the runtime image
+
+The published ITAMbox runtime image intentionally omits `pip`. Install plugin wheels at image build time into `/app/.venv` in a derived `Dockerfile` (for example with `uv` mounted from its image), then run `collectstatic` with the plugin enabled so plugin static assets are collected into `/app/staticfiles`:
+
+```dockerfile
+# syntax=docker/dockerfile:1.7
+FROM ghcr.io/itambox-community/itambox-webapp:1.2.0
+USER root
+COPY --chown=appuser:appuser itambox_plugin_reference-0.2.0-py3-none-any.whl /tmp/
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.15,source=/uv,target=/tmp/uv \
+    /tmp/uv pip install --python /app/.venv/bin/python --no-deps /tmp/itambox_plugin_reference-0.2.0-py3-none-any.whl \
+    && rm -f /tmp/itambox_plugin_reference-0.2.0-py3-none-any.whl \
+    && chown -R appuser:appuser /app/.venv
+USER appuser
+RUN ITAMBOX_ENV=prod \
+    ITAMBOX_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" \
+    ITAMBOX_DB_PASSWORD=collectstatic-build-only \
+    ITAMBOX_PLUGINS=itambox_plugin_reference \
+    ITAMBOX_PLUGINS_CONFIG='{"itambox_plugin_reference":{"display_label":"build"}}' \
+    python manage.py collectstatic --noinput --clear
+```
 
 ## Recover from an aborted startup
 
