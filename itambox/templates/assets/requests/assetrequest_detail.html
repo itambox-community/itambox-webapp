@@ -1,5 +1,5 @@
 {% extends "generic/object_detail.html" %}
-{% load i18n utility_tags request_actions %}
+{% load i18n utility_tags request_actions plugins %}
 {% block title %}
   {% translate "Request Details - ITAMbox" %}
 {% endblock %}
@@ -360,6 +360,10 @@
           </div>
         </div>
       {% endif %}
+      {% if object %}
+        {% plugin_template_content object 'left_panel' object %}
+        {% plugin_template_content object 'full_width_panel' object %}
+      {% endif %}
     </div>
     <div class="col-lg-4 col-12">
       <div class="card shadow-sm border-0 mb-3">
@@ -373,6 +377,9 @@
           </p>
         </div>
       </div>
+      {% if object %}
+        {% plugin_template_content object 'right_panel' object %}
+      {% endif %}
     </div>
   </div>
 {% endblock details_tab %}
