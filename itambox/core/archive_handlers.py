@@ -43,6 +43,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.apps import apps
+from django.conf import settings
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import PermissionDenied, ValidationError
 
@@ -184,14 +185,36 @@ _RESTORE_HANDLERS: dict[str, RestoreHandler] = {}
 _ARCHIVE_TABLES: dict[str, tuple[ArchiveRelation, ...]] = {}
 
 
-def reverse_relation_keys(model) -> set[str]:
+def _plugin_app_labels() -> set[str]:
+    """App labels owned by active plugins (never hard-coded in core archive tables)."""
+    labels: set[str] = set()
+    for plugin_name in getattr(settings, "PLUGINS_ACTIVE", ()):
+        labels.add(plugin_name)
+        try:
+            app_config = apps.get_app_config(plugin_name)
+        except LookupError:
+            continue
+        labels.add(app_config.label)
+    return labels
+
+
+def reverse_relation_keys(model, *, include_plugins: bool = False) -> set[str]:
     """Every child relation of ``model`` an archive has to account for.
 
     A reverse relation is ``app_label.model.field`` of the referencing model; a
     ``GenericRelation`` declared on the model is its attribute name. Forward
     relations (including the model's own many-to-many fields) are not children.
+
+    Relations owned by active plugins are excluded by default so external plugin
+    models referencing core roots (such as ``organization.Tenant``) do not break
+    the core ``core.E003`` / ``core.E004`` system checks (#1226).
     """
-    keys = {f"{rel.related_model._meta.label_lower}.{rel.field.name}" for rel in model._meta.related_objects}
+    plugin_labels = set() if include_plugins else _plugin_app_labels()
+    keys = {
+        f"{rel.related_model._meta.label_lower}.{rel.field.name}"
+        for rel in model._meta.related_objects
+        if rel.related_model._meta.app_label not in plugin_labels
+    }
     keys.update(f.name for f in model._meta.private_fields if isinstance(f, GenericRelation))
     return keys
 
@@ -270,8 +293,11 @@ def archive_coverage_problems() -> list[str]:
     # inline import: app-registry: the model layer is only importable once apps are loaded.
     from core.mixins import SoftDeleteMixin
 
+    plugin_labels = _plugin_app_labels()
     problems = []
     for model in apps.get_models():
+        if model._meta.app_label in plugin_labels:
+            continue
         if not issubclass(model, SoftDeleteMixin):
             continue
         label = model._meta.label_lower
