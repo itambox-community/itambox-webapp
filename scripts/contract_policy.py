@@ -297,11 +297,7 @@ CAPABILITY_LIMITATIONS = {
     "automation.webhooks": (),
     "organization.role_grants": (),
     "organization.resource_grants": (),
-    "platform.plugins": (
-        "Only the bounded extension points documented for plugin API 1.0 are supported; "
-        "Experimental interfaces may change in any release.",
-        "Plugin code runs in-process with full database access and is not sandboxed.",
-    ),
+    "platform.plugins": (),
     "procurement.core": (),
     "procurement.requisition_seam": (),
     "reporting.curated": (),

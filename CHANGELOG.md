@@ -6,6 +6,15 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Changed
+
+- Promoted the plugin system capability (`platform.plugins`) from Experimental/opt-in to **Stable/always-on** with zero configured plugins as the default state (#868, #876). The Stable plugin API inventory (`scripts/plugin_api_manifest.json`) remained unchanged across the 1.0 → 1.1 release cycle, `PluginModel` stays Private (#878), and full qualification-stack evidence was recorded for `plugins --check` skip/abort forecasting (#874), install/upgrade/disable/re-enable (#873), and restore-first rollback (#877) using `itambox-plugin-reference`. Attributes explicitly marked Experimental (`django_apps`, `middleware`, `signature_providers`) remain outside the 1.x compatibility promise.
+
+### Fixed
+
+- Excluded active plugin-owned reverse relations and soft-deletable models from the core `core.E003` / `core.E004` archive system checks so plugin models referencing `organization.Tenant` do not block `manage.py migrate` (#1226, #1227).
+- Rendered `left_panel`, `full_width_panel`, and `right_panel` `{% plugin_template_content %}` hooks inside `asset_detail.html` and `assetrequest_detail.html` (#1230, #1231).
+
 ## [1.1.1] - 2026-12-15
 
 Patch release with fail-closed environment selection, the PostgreSQL driver migration to `psycopg` v3, and CI and dependency maintenance. Supported upgrade origin: `1.1.0`. No database migrations.

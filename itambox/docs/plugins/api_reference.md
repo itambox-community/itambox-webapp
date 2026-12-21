@@ -164,4 +164,4 @@ Everything not explicitly listed in this document is private/unstable, including
 - undocumented template context, navigation internals, API router internals, and middleware ordering beyond the declared `middleware` list;
 - package management, migration automation, orphan-data cleanup, sandboxing, capability restrictions, and signature verification.
 
-The Experimental label is intentional: this list is the compatibility boundary, not a promise that plugin behavior is Stable.
+Only the Stable rows in the table above are covered by the 1.x compatibility promise; Experimental attributes and all unlisted internals remain outside it.

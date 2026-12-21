@@ -205,7 +205,8 @@ class DerivationSurfaceTests(unittest.TestCase):
         by_key = {capability.key: capability for capability in capabilities}
         self.assertEqual(by_key["organization.role_grants"].security_critical, True)
         self.assertEqual(by_key["organization.resource_grants"].security_critical, True)
-        self.assertEqual(by_key["platform.plugins"].maturity, "experimental")
+        self.assertEqual(by_key["platform.plugins"].maturity, "stable")
+        self.assertEqual(by_key["platform.plugins"].activation, "always-on")
         self.assertEqual(by_key["users.scim_provisioning"].activation, "always-on")
 
     def test_the_capability_vocabulary_is_read_from_the_registry_module(self):

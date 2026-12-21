@@ -1,12 +1,11 @@
 # Plugin Migrations
 
-This page describes how database migrations for Experimental plugins relate to
+This page describes how database migrations for ITAMbox plugins relate to
 ITAMbox core migrations. Each rule names the code that implements it, so you can
 check the claim yourself. Rules marked **policy** are not enforced by an automated
 gate; they are conditions a plugin must meet and that reviewers check by hand.
 
-Plugins are Experimental and outside the Stable 1.0 compatibility promise. Read
-the [plugin getting started guide](getting_started.md) and the
+Read the [plugin getting started guide](getting_started.md) and the
 [API reference](api_reference.md) first.
 
 ## Ownership

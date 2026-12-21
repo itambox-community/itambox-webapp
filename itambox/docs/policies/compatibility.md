@@ -25,8 +25,12 @@ The promise applies to these surfaces and to nothing else:
 - the grade and activation mode of each capability.
 
 An internal Python name, a template, a table column, a form field, a CSS class,
-or a management-command flag carries no compatibility promise. The plugin
-interface is graded Experimental. Individual UI route names are not frozen.
+or a management-command flag carries no compatibility promise. The Stable tier of
+the plugin API (`scripts/plugin_api_manifest.json`, documented in the
+[plugin API reference](../plugins/api_reference.md)) is covered by the 1.x
+compatibility promise; plugin attributes explicitly marked Experimental
+(`django_apps`, `middleware`, `signature_providers`) remain outside it.
+Individual UI route names are not frozen.
 
 ## Capability grades
 

@@ -31,10 +31,10 @@
       "scope": "Role grants; security-critical authorization boundary"
     },
     "platform.plugins": {
-      "activation": "opt-in",
-      "contract_class": "experimental",
-      "exclusions": "Lifecycle hooks are still being defined, so a plugin that loads today may need changes; plugin code runs in-process with full database access and is not sandboxed",
-      "scope": "Plugin loading and plugin API"
+      "activation": "always-on",
+      "contract_class": "stable",
+      "exclusions": "none",
+      "scope": "Plugin loading and Stable plugin API"
     },
     "procurement.core": {
       "activation": "always-on",
