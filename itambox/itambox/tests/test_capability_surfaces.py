@@ -466,10 +466,11 @@ class TestOperatorDiagnostics:
 
     def test_the_command_reports_mode_source_and_state(self):
         output = _run_command()
-        assert "opt-in" in output
-        # Derive the declared source kinds: a kind is asserted while a capability
-        # still declares it, so promoting the last capability of a kind does not
-        # pin this test to a vanished example.
+        # Derive the declared activation modes and source kinds: each is asserted
+        # while a capability still declares it, so promoting the last capability of
+        # a kind does not pin this test to a vanished example.
+        for mode in sorted({capability.activation for capability in registry.all()}):
+            assert mode in output
         for source in sorted({capability.activation_source for capability in registry.all()}):
             assert source in output
 
