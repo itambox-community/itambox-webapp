@@ -6,14 +6,30 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
+Minor release promoting the plugin system (`platform.plugins`) to Stable/always-on, retiring the remaining `type-library` and `MANAGEMENT_LIBRARY` remnants, and shipping security, plugin, and toolchain fixes. Supported upgrade origin: `1.1.2`. Includes two reversible database migrations (`assets.0009_remove_library_management_kind`, `extras.0008_remove_library_management_kind`).
+
 ### Changed
 
 - Promoted the plugin system capability (`platform.plugins`) from Experimental/opt-in to **Stable/always-on** with zero configured plugins as the default state (#868, #876). The Stable plugin API inventory (`scripts/plugin_api_manifest.json`) remained unchanged across the 1.0 → 1.1 release cycle, `PluginModel` stays Private (#878), and full qualification-stack evidence was recorded for `plugins --check` skip/abort forecasting (#874), install/upgrade/disable/re-enable (#873), and restore-first rollback (#877) using `itambox-plugin-reference`. Attributes explicitly marked Experimental (`django_apps`, `middleware`, `signature_providers`) remain outside the 1.x compatibility promise.
+- Retired remaining references to the archived external `type-library` repository and removed the obsolete `MANAGEMENT_LIBRARY` (`"library"`) management kind left over from #768, along with its PostgreSQL hard-delete trigger branch and stale German locale entry (#1229). The core specification vocabulary and Asset Type YAML bulk importer remain unchanged.
+- Dependency and toolchain refresh: `uv` 0.14.0 (#1224), `github/codeql-action/upload-sarif` 4.39.7 (#1222), `@playwright/test` 1.66.1 (#1223), and `semver` 7.8.6 (#1211).
+
+### Security
+
+- Validated generic-FK targets on REST API serializers within the caller's active tenant scope (#1216).
+- Rejected invalid webhook URL ports cleanly as validation errors instead of raising unhandled errors (#1215, #1217).
+- Upgraded `passwd` and `login` shadow account tools in the runtime container image to current `bookworm-security` builds (#1221, #1225).
 
 ### Fixed
 
 - Excluded active plugin-owned reverse relations and soft-deletable models from the core `core.E003` / `core.E004` archive system checks so plugin models referencing `organization.Tenant` do not block `manage.py migrate` (#1226, #1227).
 - Rendered `left_panel`, `full_width_panel`, and `right_panel` `{% plugin_template_content %}` hooks inside `asset_detail.html` and `assetrequest_detail.html` (#1230, #1231).
+
+## [1.1.2] - 2026-12-20
+
+Security patch release upgrading `passwd` and `login` shadow account tools in the container runtime image (#1221). Supported upgrade origin: `1.1.1`. No database migrations.
 
 ## [1.1.1] - 2026-12-15
 
@@ -710,7 +726,9 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.0
+[1.1.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.2
 [1.1.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.1
 [1.1.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.0
 [1.0.6]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.0.6
