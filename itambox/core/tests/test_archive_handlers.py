@@ -1,9 +1,10 @@
 """Shared aggregate-archive plumbing and its behaviour-table system check (#619)."""
 
 import uuid
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from core import archive_handlers
 from core.archive_handlers import (
@@ -48,6 +49,49 @@ class ArchiveTableCheckTests(TestCase):
         self.assertTrue(any("declared twice" in p for p in problems))
         self.assertTrue(any("does not exist" in p for p in problems))
 
+    def test_plugin_owned_reverse_relation_is_excluded_from_archive_table_check(self):
+        plugin_rel = SimpleNamespace(
+            related_model=SimpleNamespace(
+                _meta=SimpleNamespace(
+                    app_label="example_plugin",
+                    label_lower="example_plugin.referenceentry",
+                )
+            ),
+            field=SimpleNamespace(name="tenant"),
+        )
+        fake_meta = SimpleNamespace(
+            related_objects=(*AssetHolder._meta.related_objects, plugin_rel),
+            private_fields=AssetHolder._meta.private_fields,
+        )
+        fake_model = SimpleNamespace(_meta=fake_meta)
+
+        with override_settings(PLUGINS_ACTIVE=["example_plugin"]):
+            self.assertNotIn("example_plugin.referenceentry.tenant", reverse_relation_keys(fake_model))
+            self.assertIn(
+                "example_plugin.referenceentry.tenant", reverse_relation_keys(fake_model, include_plugins=True)
+            )
+
+        # Without the app listed in PLUGINS_ACTIVE, an undeclared relation still fails core.E003.
+        with override_settings(PLUGINS_ACTIVE=[]):
+            self.assertIn("example_plugin.referenceentry.tenant", reverse_relation_keys(fake_model))
+
+    def test_plugin_app_labels_includes_registered_app_config_label(self):
+        fake_app_config = SimpleNamespace(label="custom_plugin_label")
+        with (
+            override_settings(PLUGINS_ACTIVE=["example_plugin", "missing_plugin"]),
+            patch.object(
+                archive_handlers.apps,
+                "get_app_config",
+                side_effect=lambda name: (
+                    fake_app_config if name == "example_plugin" else (_ for _ in ()).throw(LookupError(name))
+                ),
+            ),
+        ):
+            self.assertEqual(
+                archive_handlers._plugin_app_labels(),
+                {"example_plugin", "custom_plugin_label", "missing_plugin"},
+            )
+
 
 class ArchiveCoverageCheckTests(TestCase):
     """Every soft-deletable model with children is a registered root or a declared leaf (#619)."""
@@ -68,6 +112,20 @@ class ArchiveCoverageCheckTests(TestCase):
         with patch.object(archive_handlers, "ARCHIVE_LEAVES", leaves):
             problems = archive_coverage_problems()
         self.assertEqual(problems, [f"{LABEL}: is declared a leaf and a registered archive root."])
+
+    def test_plugin_owned_soft_deletable_model_is_excluded_from_archive_coverage_check(self):
+        from core.mixins import SoftDeleteMixin
+
+        class FakePluginModel(SoftDeleteMixin):
+            class Meta:
+                abstract = True
+                app_label = "example_plugin"
+
+        with (
+            override_settings(PLUGINS_ACTIVE=["example_plugin"]),
+            patch.object(archive_handlers.apps, "get_models", return_value=[FakePluginModel]),
+        ):
+            self.assertEqual(archive_coverage_problems(), [])
 
 
 class ArchivePrimitiveTests(SimpleTestCase):
