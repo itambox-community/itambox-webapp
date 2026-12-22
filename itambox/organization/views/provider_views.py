@@ -26,6 +26,7 @@ def _provider_tenants_with_perm(user, perm):
     """
     if not (user and user.is_authenticated):
         return []
+    # unscoped-objects: resolves provider tenants where user holds active membership, then checks perm per tenant
     candidates = (
         Tenant.objects.filter(
             is_provider=True,
@@ -57,6 +58,7 @@ class TechnicianQuickAddView(LoginRequiredMixin, View):
             "organization.add_membership",
         )
         if getattr(request.user, "is_superuser", False) and not candidates:
+            # unscoped-objects: superuser fallback selects from all live provider tenants
             candidates = list(
                 Tenant.objects.filter(
                     is_provider=True,

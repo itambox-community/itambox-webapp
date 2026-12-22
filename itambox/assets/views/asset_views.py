@@ -258,9 +258,9 @@ class AssetDetailView(ObjectDetailView):
             .prefetch_related(
                 Prefetch(
                     "asset__assignments",
-                    queryset=AssetAssignment.objects.filter(is_active=True).select_related(
-                        "assigned_user", "assigned_location", "assigned_asset"
-                    ),
+                    queryset=AssetAssignment.objects.for_scope(Scope.current())
+                    .filter(is_active=True)
+                    .select_related("assigned_user", "assigned_location", "assigned_asset"),
                     to_attr="prefetched_active_assignments",
                 )
             )

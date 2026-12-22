@@ -138,6 +138,7 @@ class ManagedRoleGrantForm(TenantScopedFormMixin, forms.Form):
         # every decision about this row is taken by validate_grant_plan.
         self.fields["role"].queryset = assignable_roles_qs(membership_tenant)
         self.fields["role"].membership_tenant = membership_tenant
+        # unscoped-objects: grant row picker lists all live tenant groups; validate_grant_plan enforces authorization
         self.fields["scope_group"].queryset = TenantGroup.objects.filter(deleted_at__isnull=True).order_by("name")
         self.fields["assigned_tenants"].queryset = managed_target_tenants_qs(membership_tenant)
 
@@ -309,6 +310,7 @@ class MembershipForm(TenantScopedFormMixin, forms.ModelForm):
 
         # Cross-tenant pickers must use the unscoped base manager so they're not
         # silently emptied by the active-tenant form-field scoping in core.apps.
+        # unscoped-objects: cross-tenant membership picker narrowed below by context or validated by membership policy
         self.fields["tenant"].queryset = Tenant.objects.filter(deleted_at__isnull=True).order_by("name")
 
         # Resolve the membership's tenant: locked on edit, prefilled from context on
@@ -330,6 +332,7 @@ class MembershipForm(TenantScopedFormMixin, forms.ModelForm):
             self.fields["tenant"].widget = forms.HiddenInput()
         elif self.is_bound:
             try:
+                # unscoped-objects: resolves POSTed target tenant pk to build dependent role/grant querysets
                 membership_tenant = Tenant.objects.filter(
                     pk=self.data.get("tenant"),
                     deleted_at__isnull=True,

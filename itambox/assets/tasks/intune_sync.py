@@ -254,6 +254,7 @@ def _run_sync(
             counts["skipped"] += 1
             continue
 
+        # unscoped-objects: Intune sync explicitly filters assets by sync tenant
         asset = (
             Asset.objects.filter(tenant=tenant, serial_number__iexact=serial)
             .select_related("asset_type__manufacturer")
@@ -305,6 +306,7 @@ def _stamp_discovery_facts(
 
     upn = (device.get("userPrincipalName") or "").strip()
     if upn:
+        # unscoped-objects: Intune sync explicitly filters holder by sync tenant
         holder = AssetHolder.objects.filter(tenant=tenant, upn__iexact=upn).first()
         facts["intune_primary_user"] = upn
         facts["intune_primary_user_matched"] = holder is not None
@@ -484,6 +486,7 @@ def _sync_device_software(
             )
 
         if manufacturer:
+            # unscoped-objects: Software catalogue lookup/upsert for Intune sync
             software, _ = Software.objects.get_or_create(
                 name=app_name,
                 manufacturer=manufacturer,
@@ -495,12 +498,14 @@ def _sync_device_software(
                 name="Unknown",
                 defaults={"slug": "unknown"},
             )
+            # unscoped-objects: Software catalogue lookup/upsert for Intune sync
             software, _ = Software.objects.get_or_create(
                 name=app_name,
                 manufacturer=unknown_mfr,
             )
 
         try:
+            # unscoped-objects: InstalledSoftware upsert anchored to already-scoped sync asset
             installed, created = InstalledSoftware.objects.update_or_create(
                 asset=asset,
                 software=software,

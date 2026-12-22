@@ -190,6 +190,7 @@ def _accessible_group_ids(user, accessible_ids=None):
     if accessible_ids is None:
         return set()
 
+    # unscoped-objects: resolves group_ids for user's already-computed accessible_ids
     own_group_ids = set(
         Tenant.objects.filter(
             pk__in=accessible_ids,
@@ -212,16 +213,20 @@ def workspace_choices(user):
     choices = [(WORKSPACE_AUTOMATIC, _("Automatic"))]
     accessible_ids = _accessible_tenant_ids(user)
     if accessible_ids is None:
+        # unscoped-objects: superuser workspace switcher lists all live tenants and groups
         tenants = Tenant.objects.filter(deleted_at__isnull=True).order_by("name")
+        # unscoped-objects: superuser workspace switcher lists all live tenant groups
         groups = TenantGroup.objects.filter(deleted_at__isnull=True).order_by("name")
     else:
         if not accessible_ids:
             return choices
+        # unscoped-objects: workspace switcher restricted to user's accessible_ids
         tenants = Tenant.objects.filter(
             pk__in=accessible_ids,
             deleted_at__isnull=True,
         ).order_by("name")
         group_ids = _accessible_group_ids(user, accessible_ids)
+        # unscoped-objects: workspace switcher restricted to user's accessible group_ids
         groups = TenantGroup.objects.filter(
             pk__in=group_ids,
             deleted_at__isnull=True,
@@ -247,6 +252,7 @@ def _resolve_tenant_workspace(object_id, accessible_ids):
 
     if accessible_ids is not None and object_id not in accessible_ids:
         return None
+    # unscoped-objects: object_id already verified in accessible_ids (or superuser when None)
     tenant = Tenant.objects.filter(
         pk=object_id,
         deleted_at__isnull=True,
@@ -259,6 +265,7 @@ def _resolve_group_workspace(object_id, accessible_ids):
     from organization.access import get_descendant_tenant_group_ids
     from organization.models import Tenant, TenantGroup
 
+    # unscoped-objects: resolves target group by pk and verifies accessible_ids intersection below
     group = TenantGroup.objects.filter(
         pk=object_id,
         deleted_at__isnull=True,
@@ -269,6 +276,7 @@ def _resolve_group_workspace(object_id, accessible_ids):
         return WorkspaceSelection(group=group)
 
     descendant_group_ids = get_descendant_tenant_group_ids(group.pk, live_only=True)
+    # unscoped-objects: resolves tenants in descendant_group_ids to intersect with accessible_ids
     group_tenant_ids = set(
         Tenant.objects.filter(
             group_id__in=descendant_group_ids,

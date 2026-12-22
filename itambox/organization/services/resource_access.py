@@ -78,6 +78,7 @@ def _resource_grant_container_ids(
         candidate_ids = {active_tenant.pk}
     elif active_group is not None:
         group_ids = get_descendant_tenant_group_ids(active_group.pk, live_only=True)
+        # unscoped-objects: resolves group subtree tenants, intersected with accessible_tenant_ids for non-superusers
         candidate_ids = set(
             Tenant.objects.filter(
                 group_id__in=group_ids,
@@ -95,6 +96,7 @@ def _resource_grant_container_ids(
     else:
         return set()
 
+    # unscoped-objects: filters candidate_ids to live tenants where user holds perm
     live_tenants = Tenant.objects.filter(pk__in=candidate_ids, deleted_at__isnull=True)
     if user.is_superuser:
         return set(live_tenants.values_list("pk", flat=True))
@@ -117,6 +119,7 @@ def visible_to_containers(
             return qs
         if not container_ids:
             return qs.none()
+        # unscoped-objects: resolves group_ids for already-authorized container_ids
         group_ids = set(
             Tenant.objects.filter(
                 pk__in=container_ids,
@@ -137,6 +140,7 @@ def visible_to_containers(
     if user.is_superuser:
         return qs
     candidate_ids = accessible_tenant_ids(user)
+    # unscoped-objects: filters accessible_tenant_ids(user) by per-tenant permission
     allowed = [
         tenant.pk
         for tenant in Tenant.objects.filter(

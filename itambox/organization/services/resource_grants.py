@@ -103,6 +103,7 @@ def revoke_resource_grant(
             raise TenantResourceGrant.DoesNotExist
         if grant.deleted_at is not None:
             return None
+        # unscoped-objects: verifies grant owner tenant is live by explicit grant.tenant_id
         if not Tenant.objects.filter(pk=grant.tenant_id, deleted_at__isnull=True).exists():
             raise PermissionDenied("The grant owner tenant is not active.")
         if getattr(active_tenant, "pk", None) != grant.tenant_id:

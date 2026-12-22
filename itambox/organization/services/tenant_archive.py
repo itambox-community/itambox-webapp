@@ -272,11 +272,13 @@ def restore_tenant(tenant: Tenant, *, actor=None, request=None) -> None:
         locked = _lock_tenant(tenant)
         if locked.deleted_at is None:
             return
+        # unscoped-objects: restore checks whether managing provider tenant is live by pk
         if locked.managed_by_id and not Tenant.objects.filter(pk=locked.managed_by_id).exists():
             raise ArchiveBlocked(
                 _("Cannot restore %(object)s: its managing tenant is archived or unavailable.")
                 % {"object": str(locked)}
             )
+        # unscoped-objects: restore checks global name/slug uniqueness across all live tenants
         if Tenant.objects.filter(name=locked.name).exists() or Tenant.objects.filter(slug=locked.slug).exists():
             raise ArchiveBlocked(
                 _("Cannot restore %(object)s: another tenant already uses its name or slug.") % {"object": str(locked)}

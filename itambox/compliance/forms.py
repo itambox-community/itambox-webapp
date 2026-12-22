@@ -150,7 +150,7 @@ class AssetMaintenanceForm(TenantScopedFormMixin, CrispyFormMixin, forms.ModelFo
 
     def _selectable_loaners(self):
         """Tenant-scoped stand-ins: never the unit that is under repair."""
-        queryset = Asset.objects.all()
+        queryset = Asset.objects.for_scope(Scope.current())
         if self.instance.pk and self.instance.asset_id:
             queryset = queryset.exclude(pk=self.instance.asset_id)
         return queryset

@@ -92,30 +92,35 @@ class AssetRequestForm(TenantScopedFormMixin, forms.ModelForm):
         self.fields["asset"].queryset = Asset.issuable().filter(
             Q(requestable=True) | Q(requestable__isnull=True, asset_type__requestable=True)
         )
-        self.fields["component"].queryset = Component.objects.all().order_by("name")
-        self.fields["accessory"].queryset = Accessory.objects.all().order_by("name")
-        self.fields["consumable"].queryset = Consumable.objects.all().order_by("name")
+        scope = Scope.current()
+        self.fields["component"].queryset = Component.objects.for_scope(scope).order_by("name")
+        self.fields["accessory"].queryset = Accessory.objects.for_scope(scope).order_by("name")
+        self.fields["consumable"].queryset = Consumable.objects.for_scope(scope).order_by("name")
 
         if tenant:
             self.fields["asset"].queryset = self.fields["asset"].queryset.filter(tenant=tenant)
             self.fields["component"].queryset = self.fields["component"].queryset.filter(tenant=tenant)
             self.fields["accessory"].queryset = self.fields["accessory"].queryset.filter(tenant=tenant)
             self.fields["consumable"].queryset = self.fields["consumable"].queryset.filter(tenant=tenant)
+            # unscoped-objects: explicitly scoped to active tenant
             self.fields["assigned_user"].queryset = AssetHolder.objects.filter(tenant=tenant).order_by(
                 "last_name", "first_name"
             )
+            # unscoped-objects: explicitly scoped to active tenant
             self.fields["assigned_location"].queryset = (
                 Location.objects.filter(tenant=tenant).select_related("site").order_by("site__name", "name")
             )
             self.fields["assigned_asset"].queryset = (
-                Asset.objects.for_scope(Scope.current()).filter(tenant=tenant).order_by("name")
+                Asset.objects.for_scope(scope).filter(tenant=tenant).order_by("name")
             )
         else:
-            self.fields["assigned_user"].queryset = AssetHolder.objects.all().order_by("last_name", "first_name")
-            self.fields["assigned_location"].queryset = (
-                Location.objects.all().select_related("site").order_by("site__name", "name")
+            self.fields["assigned_user"].queryset = AssetHolder.objects.for_scope(scope).order_by(
+                "last_name", "first_name"
             )
-            self.fields["assigned_asset"].queryset = Asset.objects.for_scope(Scope.current()).all().order_by("name")
+            self.fields["assigned_location"].queryset = (
+                Location.objects.for_scope(scope).select_related("site").order_by("site__name", "name")
+            )
+            self.fields["assigned_asset"].queryset = Asset.objects.for_scope(scope).order_by("name")
 
         # Set initial value for request_category and target_type if instance exists
         if self.instance and self.instance.pk:
@@ -285,7 +290,7 @@ class AssetRequestActionForm(TenantScopedFormMixin, forms.Form):
         tenant = get_current_tenant()
 
         # Populate allocated_location
-        loc_qs = Location.objects.filter(status=Location.STATUS_ACTIVE)
+        loc_qs = Location.objects.for_scope(Scope.current()).filter(status=Location.STATUS_ACTIVE)
         if tenant:
             loc_qs = loc_qs.filter(tenant=tenant)
         self.fields["allocated_location"].queryset = loc_qs.select_related("site").order_by("site__name", "name")
@@ -402,7 +407,7 @@ class AssetReceiveForm(TenantScopedFormMixin, forms.Form):
         self.fields["status"].queryset = StatusLabel.objects.all().order_by("name")
 
         # Populate Locations active for tenant
-        loc_qs = Location.objects.filter(status=Location.STATUS_ACTIVE)
+        loc_qs = Location.objects.for_scope(Scope.current()).filter(status=Location.STATUS_ACTIVE)
         if tenant:
             loc_qs = loc_qs.filter(tenant=tenant)
         self.fields["location"].queryset = loc_qs.select_related("site").order_by("site__name", "name")

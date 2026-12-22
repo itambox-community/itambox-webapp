@@ -88,9 +88,11 @@ class AssetCheckOutForm(TenantScopedFormMixin, forms.Form):
         if asset:
             self.fields["asset_target"].queryset = Asset.issuable().exclude(pk=asset.pk).order_by("name")
             if asset.tenant:
+                # unscoped-objects: explicitly scoped to the target asset's tenant
                 self.fields["asset_holder"].queryset = AssetHolder.objects.filter(tenant=asset.tenant).order_by(
                     "last_name", "first_name"
                 )
+                # unscoped-objects: explicitly scoped to the target asset's tenant
                 self.fields["location"].queryset = (
                     Location.objects.filter(tenant=asset.tenant).select_related("site").order_by("site__name", "name")
                 )
@@ -145,6 +147,7 @@ class AssetCheckInForm(TenantScopedFormMixin, forms.Form):
             if not initial_status:
                 initial_status = StatusLabel.objects.filter(type="deployable").first()
             if asset.tenant:
+                # unscoped-objects: explicitly scoped to the target asset's tenant
                 self.fields["location"].queryset = (
                     Location.objects.filter(tenant=asset.tenant).select_related("site").order_by("site__name", "name")
                 )

@@ -152,6 +152,7 @@ class TaskContext:
                 set_current_tenant(self.tenant)
                 if self.user:
                     membership_model = apps.get_model("organization", "Membership")
+                    # unscoped: TaskContext resolves active membership for the explicit (user, tenant) pair
                     membership = membership_model._base_manager.filter(
                         user_id=self.user.pk,
                         tenant_id=self.tenant.pk,
@@ -221,12 +222,14 @@ class TaskContext:
         # into a tenantless/global one.
         if self.tenant_id is not None:
             tenant_model = apps.get_model("organization", "Tenant")
+            # unscoped: TaskContext bootstraps target tenant by pk outside any wrapping request scope
             self.tenant = tenant_model._base_manager.get(
                 pk=self.tenant_id,
                 deleted_at__isnull=True,
             )
         if self.user_id is not None:
             user_model = apps.get_model("users", "User")
+            # unscoped: TaskContext bootstraps task principal by pk before verifying tenant access below
             self.user = user_model._base_manager.get(pk=self.user_id)
             if not self.user.is_active:
                 raise PermissionDenied("Inactive task principal")

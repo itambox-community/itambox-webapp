@@ -84,6 +84,7 @@ def capture_prior_soft_delete_state(sender, instance, **kwargs):
     if instance._state.adding or instance.pk is None:
         instance._presave_deleted_at = _NO_PRIOR
         return
+    # unscoped: pre_save signal captures prior deleted_at state by pk regardless of ambient scope
     instance._presave_deleted_at = (
         sender._base_manager.filter(pk=instance.pk).values_list("deleted_at", flat=True).first()
     )

@@ -66,6 +66,7 @@ def _dispose_item(pk, ctx, shared, proceeds_map) -> str:
 
     # An ACTIVE record is what makes an asset disposed; an archived asset
     # without a record is not (its stamp is the archival freeze) and stays eligible.
+    # unscoped: check active disposals across soft-deleted records for this already-scoped asset
     if AssetDisposal.all_objects.filter(asset=asset, cancelled_at__isnull=True).exists():
         return bulk_runner.OUTCOME_SKIPPED
 

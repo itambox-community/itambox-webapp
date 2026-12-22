@@ -90,6 +90,7 @@ class TenantDetailView(ObjectDetailView):
         # Managed tenants are a DIFFERENT tenant than whichever one is active for
         # this request — the scoped default manager (``tenant.managed_tenants``)
         # would silently return none of them, so count via the explicit-scope default manager.
+        # unscoped-objects: counts managed customer tenants belonging to this authorized provider tenant
         context["tenant_managed_count"] = (
             Tenant.objects.filter(managed_by_id=tenant.pk, deleted_at__isnull=True).count() if tenant.is_provider else 0
         )
@@ -307,6 +308,7 @@ class TenantManagedTenantsTabView(LoginRequiredMixin, View):
         # _base_manager: managed (customer) tenants are a DIFFERENT tenant than
         # the one active for this request — the scoped default manager would
         # silently return none of them (see "Architecture: tenant scoping").
+        # unscoped-objects: lists managed customer tenants belonging to this authorized provider tenant
         managed_tenants = (
             Tenant.objects.filter(managed_by_id=tenant.pk, deleted_at__isnull=True)
             .select_related("group")

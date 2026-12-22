@@ -89,12 +89,14 @@ class UserGroupFilterSet(TenantScopedFilterSetMixin, django_filters.FilterSet):
     q = django_filters.CharFilter(
         method="search", label=_("Search"), widget=forms.TextInput(attrs={"placeholder": _("Search...")})
     )
+    # unscoped: UserGroupFilterSet.__init__ narrows roles to accessible_tenant_ids for non-superusers
     roles = django_filters.ModelMultipleChoiceFilter(
         field_name="role_grants__role",
         queryset=Role._base_manager.all(),
         label=_("Roles"),
         widget=forms.SelectMultiple(attrs={"class": "form-select"}),
     )
+    # unscoped: UserGroupFilterSet.__init__ narrows grants_tenant to accessible_tenant_ids for non-superusers
     grants_tenant = django_filters.ModelChoiceFilter(
         method="filter_grants_tenant",
         queryset=Tenant._base_manager.filter(deleted_at__isnull=True),

@@ -245,6 +245,7 @@ def resolve_custody_handoff(request, *, receipt_id, session_id):
     if not request.user.has_perm("compliance.prepare_custodyreceipt", obj=receipt.asset):
         raise CustodyHandoffPermissionDenied
 
+    # unscoped-objects: constrained to already-authorized receipt.pk and operator/holder checks below
     signing_session = (
         CustodySigningSession.objects.select_related("operator", "intended_holder", "intended_holder__user")
         .filter(pk=session_id, receipt_id=receipt.pk)
@@ -396,6 +397,7 @@ def _cooldown_allows_handoff(request, receipt):
 
 def _book_handoff_delivery(request, receipt, signing_session):
     with transaction.atomic():
+        # unscoped-objects: locks already-authorized signing_session by pk before re-verifying operator/holder
         locked_session = (
             CustodySigningSession.objects.select_for_update(of=("self",))
             .select_related("intended_holder", "intended_holder__user", "operator")
@@ -418,6 +420,7 @@ def _book_handoff_delivery(request, receipt, signing_session):
         ):
             raise CustodyHandoffGone
 
+        # unscoped-objects: counts delivery attempts bound to locked_session.pk
         session_attempts = CustodyHandoffDelivery.objects.filter(
             signing_session_id=locked_session.pk,
             status__in=(
@@ -426,6 +429,7 @@ def _book_handoff_delivery(request, receipt, signing_session):
                 CustodyHandoffDelivery.STATUS_TERMINAL_FAILED,
             ),
         ).count()
+        # unscoped-objects: counts delivery attempts bound to locked_receipt.pk
         receipt_attempts = CustodyHandoffDelivery.objects.filter(
             signing_session__receipt_id=locked_receipt.pk,
             status__in=(

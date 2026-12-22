@@ -29,6 +29,7 @@ def _clear_user_perm_caches(*users_or_ids, using=None):
 
 
 def _membership_user_ids(membership_ids):
+    # unscoped: signal resolves affected user IDs across tenants for permission cache invalidation
     return set(
         Membership._base_manager.filter(
             pk__in={pk for pk in membership_ids if pk},
@@ -37,6 +38,7 @@ def _membership_user_ids(membership_ids):
 
 
 def _group_user_ids(group_ids):
+    # unscoped: signal resolves affected user IDs across tenants for permission cache invalidation
     return set(
         GroupMembership._base_manager.filter(
             user_group_id__in={pk for pk in group_ids if pk},
@@ -49,6 +51,7 @@ def _role_grant_user_ids(grant):
 
 
 def _role_grant_id_user_ids(grant_ids):
+    # unscoped: signal resolves affected user IDs across tenants for permission cache invalidation
     rows = RoleGrant._base_manager.filter(
         pk__in={pk for pk in grant_ids if pk},
     ).values_list("membership_id", "user_group_id")
@@ -68,6 +71,7 @@ def bind_asset_holder_on_membership(sender, instance, created, **kwargs):
     email = (instance.user.email or "").strip()
     if not email:
         return
+    # unscoped: post_save signal matches unclaimed holder explicitly scoped to instance.tenant_id
     holder = AssetHolder._base_manager.filter(
         tenant_id=instance.tenant_id,
         email__iexact=email,
@@ -91,6 +95,7 @@ def snapshot_membership_cache_principals(sender, instance, **kwargs):
     if not instance.pk:
         instance._authz_previous_user_ids = set()
         return
+    # unscoped: pre_save signal snapshots prior user_id by pk for cache invalidation
     instance._authz_previous_user_ids = set(
         sender._base_manager.filter(pk=instance.pk).values_list("user_id", flat=True)
     )
@@ -117,6 +122,7 @@ def snapshot_role_grant_cache_principals(sender, instance, **kwargs):
     if not instance.pk:
         instance._authz_previous_user_ids = set()
         return
+    # unscoped: pre_save signal snapshots prior RoleGrant row by pk for cache invalidation
     old = sender._base_manager.filter(pk=instance.pk).first()
     instance._authz_previous_user_ids = _role_grant_user_ids(old) if old else set()
 
@@ -144,6 +150,7 @@ def snapshot_role_grant_scope_cache_principals(sender, instance, **kwargs):
     if not instance.pk:
         instance._authz_previous_grant_ids = set()
         return
+    # unscoped: pre_save signal snapshots prior role_grant_id by pk for cache invalidation
     instance._authz_previous_grant_ids = set(
         sender._base_manager.filter(pk=instance.pk).values_list(
             "role_grant_id",
@@ -176,6 +183,7 @@ def snapshot_group_membership_cache_principals(sender, instance, **kwargs):
     if not instance.pk:
         instance._authz_previous_user_ids = set()
         return
+    # unscoped: pre_save signal snapshots prior membership_id by pk for cache invalidation
     old_membership_ids = sender._base_manager.filter(pk=instance.pk).values_list(
         "membership_id",
         flat=True,

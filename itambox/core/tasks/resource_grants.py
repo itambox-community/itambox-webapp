@@ -81,6 +81,7 @@ def _delivery_kwargs(tenant_id: int, run_id: int, generation: int) -> dict[str, 
 def _mark_enqueue_failed(tenant_id: int, run_id: int, generation: int) -> None:
     run_model = _model("TenantResourceGrantExpiryRun")
     try:
+        # unscoped: background task updates run state by explicit (pk, tenant_id, generation)
         run_model._base_manager.filter(
             pk=run_id,
             tenant_id=tenant_id,
@@ -164,6 +165,7 @@ def _repair_run(run, now: datetime.datetime) -> tuple[int, int] | None:
 
     next_generation = run.generation + 1
     run_model = _model("TenantResourceGrantExpiryRun")
+    # unscoped: coordinator repairs stale run by explicit (pk, tenant_id, state, generation)
     changed = run_model._base_manager.filter(
         pk=run.pk,
         tenant_id=run.tenant_id,
@@ -190,8 +192,10 @@ def coordinate_resource_grant_expiry() -> TaskResult:
     repaired = 0
     tenant_model = _model("Tenant")
     run_model = _model("TenantResourceGrantExpiryRun")
+    # unscoped: hourly coordinator enumerates all live tenants to schedule per-tenant expiry sweeps
     for tenant_id in tenant_model._base_manager.filter(deleted_at__isnull=True).values_list("pk", flat=True):
         with transaction.atomic():
+            # unscoped: coordinator creates/fetches per-tenant run row by explicit tenant_id and slot
             run, created = run_model._base_manager.get_or_create(
                 tenant_id=tenant_id,
                 schedule_slot=slot,
@@ -221,6 +225,7 @@ def coordinate_resource_grant_expiry() -> TaskResult:
 def _claim_run(tenant_id: int, run_id: int, generation: int, now: datetime.datetime) -> bool:
     lease = now + datetime.timedelta(seconds=LEASE_SECONDS)
     run_model = _model("TenantResourceGrantExpiryRun")
+    # unscoped: worker claims run row atomically by explicit (pk, tenant_id, generation)
     return bool(
         run_model._base_manager.filter(
             pk=run_id,
@@ -260,8 +265,10 @@ def _is_invalid_candidate(grant) -> bool:
 def _run_counts(run) -> dict[str, int]:
     evidence_model = _model("TenantResourceGrantExpiryRevocation")
     grant_model = _model("TenantResourceGrant")
+    # unscoped: run summary counts evidence and due grants for explicit run.pk and run.tenant_id
     evidence = evidence_model._base_manager.integrity_valid().filter(run_id=run.pk)
     revoked_count = evidence.count()
+    # unscoped: run summary counts remaining due grants explicitly filtered by run.tenant_id
     due = grant_model._base_manager.filter(
         tenant_id=run.tenant_id,
         deleted_at__isnull=True,
@@ -287,6 +294,7 @@ def _complete_run(
     counts: dict[str, int],
 ) -> bool:
     run_model = _model("TenantResourceGrantExpiryRun")
+    # unscoped: worker completes claimed run row by explicit (pk, state, generation)
     changed = run_model._base_manager.filter(
         pk=run_id,
         state=STATE_RUNNING,
@@ -309,6 +317,7 @@ def _complete_run(
 
 def _retry_or_exhaust(run_id: int, generation: int, error: BaseException, counts: dict[str, int]) -> str | None:
     run_model = _model("TenantResourceGrantExpiryRun")
+    # unscoped: worker loads claimed run row by explicit (pk, generation) for retry transition
     run = run_model._base_manager.filter(pk=run_id, generation=generation).first()
     if run is None or run.state != STATE_RUNNING:
         return None
@@ -326,6 +335,7 @@ def _retry_or_exhaust(run_id: int, generation: int, error: BaseException, counts
     now = timezone.now()
     next_retry = now + datetime.timedelta(seconds=RETRY_DELAYS[run.attempt_count - 1])
     with transaction.atomic():
+        # unscoped: worker transitions claimed run row to queued retry by explicit (pk, generation)
         changed = run_model._base_manager.filter(
             pk=run_id,
             state=STATE_RUNNING,
@@ -356,6 +366,7 @@ def _retry_or_exhaust(run_id: int, generation: int, error: BaseException, counts
 
 
 def _scope_failure(tenant_id: int, run_id: int, generation: int, code: str) -> TaskResult:
+    # unscoped: worker marks unresolvable-scope run terminal by explicit (pk, generation)
     _model("TenantResourceGrantExpiryRun")._base_manager.filter(
         pk=run_id,
         generation=generation,
@@ -390,6 +401,7 @@ def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) 
     grant_model = _model("TenantResourceGrant")
     revoke_resource_grant = _revoke_resource_grant()
     invalid_resource_grant_error = _invalid_resource_grant_error()
+    # unscoped: worker bootstraps run row by pk before verifying run.tenant_id == tenant_id
     run = run_model._base_manager.select_related("tenant").filter(pk=run_id).first()
     if run is None:
         logger.error(
@@ -405,6 +417,7 @@ def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) 
         return TaskResult(TaskStatus.TERMINAL, CODE_TENANT_UNRESOLVABLE)
     if run.tenant_id != tenant_id:
         return _scope_failure(tenant_id, run_id, generation, CODE_TENANT_UNRESOLVABLE)
+    # unscoped: worker verifies target tenant is live by explicit tenant_id before entering TaskContext
     tenant = tenant_model._base_manager.filter(pk=tenant_id, deleted_at__isnull=True).first()
     if tenant is None:
         return _scope_failure(tenant_id, run_id, generation, CODE_TENANT_UNRESOLVABLE)
@@ -425,7 +438,9 @@ def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) 
                 operation=EXPIRY_OPERATION,
                 reason=EXPIRY_REASON,
             )
+            # unscoped: worker reloads claimed run row by pk inside TaskContext
             run = run_model._base_manager.get(pk=run_id)
+            # unscoped: worker queries due grants explicitly filtered by tenant_id inside TaskContext
             candidates = list(
                 grant_model._base_manager.filter(
                     tenant_id=tenant_id,
@@ -494,6 +509,7 @@ def sweep_expired_resource_grants(tenant_id: int, run_id: int, generation: int) 
     except Exception as exc:
         status = classify_task_error(exc)
         try:
+            # unscoped: error handler reloads claimed run row by pk to compute counts
             counts = _run_counts(
                 run_model._base_manager.get(pk=run_id),
             )

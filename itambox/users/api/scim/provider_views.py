@@ -93,6 +93,7 @@ class SCIMProviderMixin:
         # A provider is a Tenant with is_provider=True; the /api/providers/<slug>/
         # mount is kept but resolves against the tenant tree. _base_manager: no tenant
         # context exists yet, so the tenant-scoped default manager would return nothing.
+        # unscoped-objects: SCIM bootstrap resolves provider tenant by URL slug before set_current_tenant()
         self.tenant = Tenant.objects.filter(
             is_provider=True,
             deleted_at__isnull=True,

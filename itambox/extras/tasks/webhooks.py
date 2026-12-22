@@ -409,6 +409,7 @@ def _claim_delivery(assertions: WebhookDeliveryAssertions, *, attempt: int):
     should send, and otherwise the terminal/no-op result to return unchanged.
     """
     with transaction.atomic():
+        # unscoped: worker locks delivery row by pk before proving identity assertions
         delivery = (
             WebhookDelivery._base_manager.select_for_update(of=("self",)).filter(pk=assertions.delivery_pk).first()
         )
@@ -435,6 +436,7 @@ def _claim_delivery(assertions: WebhookDeliveryAssertions, *, attempt: int):
 
         event = None
         if delivery.event_id is not None:
+            # unscoped: worker loads delivery's own Event row by pk after proving delivery identity
             event = Event._base_manager.select_related("model").filter(pk=delivery.event_id).first()
         plan = _execution_plan(delivery, event)
         if _invalid_target(plan):
@@ -504,6 +506,7 @@ def _finish_delivery(
 ) -> DeliveryResult:
     immediate_retry_kwargs: dict[str, object] | None = None
     with transaction.atomic():
+        # unscoped: worker locks claimed delivery row by pk to persist outcome under claim_token guard
         delivery = WebhookDelivery._base_manager.select_for_update().get(pk=delivery_pk)
         if delivery.claim_token != claim_token:
             return DeliveryResult("webhook.deliver", DeliveryDisposition.NOOP)
@@ -1043,6 +1046,7 @@ def _load_delivery_for_actor(delivery_pk: int, actor_id: int | None):
     actor = _actor_for_id(actor_id)
     if actor is None:
         raise PermissionDenied("Delivery not found.")
+    # unscoped-objects: visible_to(actor) enforces actor visibility across tenants
     delivery = (
         WebhookDelivery.objects.visible_to(actor).select_related("endpoint", "event").filter(pk=delivery_pk).first()
     )
@@ -1078,6 +1082,7 @@ def _enqueue_recovered_delivery(delivery_pk: int, assertions: WebhookDeliveryAss
             delivery_pk,
             type(exc).__name__,
         )
+        # unscoped: recovery enqueue failure clears dispatch lease on the specific delivery_pk
         WebhookDelivery._base_manager.filter(pk=delivery_pk).update(dispatch_stale_at=timezone.now())
 
 
@@ -1105,6 +1110,7 @@ def recover_pending_webhook_deliveries() -> dict[str, int]:
     dispatch_due = Q(dispatch_stale_at__isnull=True) | Q(dispatch_stale_at__lte=now)
 
     with transaction.atomic():
+        # unscoped: platform recovery coordinator leases due deliveries across all tenants
         candidates = list(
             WebhookDelivery._base_manager.select_for_update(skip_locked=True)
             .filter(status_due, claim_due, dispatch_due)
@@ -1178,6 +1184,7 @@ def redeliver_webhook_delivery(delivery_pk: int, *, actor_id: int | None = None)
         raise ValidationError(_SAFE_IN_PROGRESS_MESSAGE)
 
     with transaction.atomic():
+        # unscoped: lock already-authorized delivery row by pk before cloning for redelivery
         source = (
             WebhookDelivery._base_manager.select_for_update(of=("self",))
             .select_related("endpoint", "event")
@@ -1191,6 +1198,7 @@ def redeliver_webhook_delivery(delivery_pk: int, *, actor_id: int | None = None)
             raise ValidationError(_SAFE_IN_PROGRESS_MESSAGE)
 
         _validate_redelivery_source(source)
+        # unscoped: create redelivery row with explicit source.tenant_id
         new_delivery = WebhookDelivery._base_manager.create(
             tenant_id=source.tenant_id,
             endpoint_id=source.endpoint_id,
@@ -1220,6 +1228,7 @@ def send_webhook_test(endpoint_pk: int, *, actor_id: int | None = None):
     """Create and enqueue a test delivery for an endpoint."""
     actor = _actor_for_id(actor_id)
     if actor is not None and _is_platform_actor(actor):
+        # unscoped: platform actor may send a test delivery for any live endpoint by pk
         endpoint = WebhookEndpoint._base_manager.filter(pk=endpoint_pk, deleted_at__isnull=True).first()
     else:
         endpoint = WebhookEndpoint.objects.for_scope(Scope.current()).filter(pk=endpoint_pk).first()
@@ -1227,6 +1236,7 @@ def send_webhook_test(endpoint_pk: int, *, actor_id: int | None = None):
         raise PermissionDenied("Webhook endpoint not found.")
 
     with transaction.atomic():
+        # unscoped: create test delivery row with explicit endpoint.tenant_id
         delivery = WebhookDelivery._base_manager.create(
             tenant_id=endpoint.tenant_id,
             endpoint=endpoint,

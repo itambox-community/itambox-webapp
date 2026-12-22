@@ -305,6 +305,7 @@ def manually_complete_request(
 
 
 def _manually_complete_group(locked, actor, reason):
+    # unscoped-objects: locks child requests explicitly filtered by locked.pk and locked.tenant_id
     children = list(
         AssetRequest.objects.select_for_update()
         .filter(
@@ -506,6 +507,7 @@ def request_fulfillment_labels(requests: Iterable[AssetRequest]) -> dict[int, st
         return {}
     parent_ids = [request.pk for request in request_list if request.is_group]
     tenant_ids = {request.tenant_id for request in request_list}
+    # unscoped-objects: batches child lookup explicitly constrained to parent_ids and tenant_ids of caller's requests
     children = list(
         AssetRequest.objects.filter(
             parent_id__in=parent_ids,

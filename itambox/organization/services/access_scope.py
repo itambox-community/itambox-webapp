@@ -274,6 +274,7 @@ def _reload_actor(actor_id: int):
 
 
 def _live_tenant_ids() -> set[int]:
+    # unscoped-objects: scope resolution evaluates visibility itself and reads live tenant topology
     return set(Tenant.objects.filter(deleted_at__isnull=True).values_list("pk", flat=True))
 
 
@@ -432,6 +433,7 @@ def _fresh_live_descendant_tenant_group_ids(group_id: int | None) -> set[int]:
     """Read the live group tree without the request-local descendant cache."""
     if group_id is None:
         return set()
+    # unscoped-objects: scope resolution walks live tenant-group topology without ambient scope
     rows = list(TenantGroup.objects.filter(deleted_at__isnull=True).values("pk", "parent_id").order_by("pk"))
     live_ids = {row["pk"] for row in rows}
     if group_id not in live_ids:
@@ -465,6 +467,7 @@ def _select_requested_tenants(
     group_ids = _positive_ids(group_ids, "tenant group id")
     if not group_ids:
         return None
+    # unscoped-objects: scope resolution verifies live group_ids in topology
     live_group_ids = set(
         TenantGroup.objects.filter(
             pk__in=group_ids,
@@ -473,6 +476,7 @@ def _select_requested_tenants(
     )
     if live_group_ids != group_ids:
         raise ValueError("tenant-group provider returned inconsistent topology")
+    # unscoped-objects: scope resolution collects live tenants belonging to requested group_ids
     selected_ids = set(
         Tenant.objects.filter(
             group_id__in=group_ids,
@@ -589,6 +593,7 @@ def _authorization_evidence(
     relevant_tenant_ids.update(row["tenant_id"] for row in user_group_rows)
     relevant_tenant_ids.update(row["tenant_id"] for row in scope_rows if row["tenant_id"] is not None)
     relevant_tenant_ids.update(row["role__tenant_id"] for row in grant_rows if row["role__tenant_id"] is not None)
+    # unscoped-objects: authorization evidence snapshots topology for actor's relevant_tenant_ids
     tenant_rows = list(
         Tenant.objects.filter(
             pk__in=relevant_tenant_ids,
@@ -639,6 +644,7 @@ def _authorization_evidence(
 def _load_group_topology(group_ids: set[int]) -> list[dict[str, object]]:
     if not group_ids:
         return []
+    # unscoped-objects: authorization evidence snapshots live tenant-group topology
     rows = list(TenantGroup.objects.filter(deleted_at__isnull=True).values("pk", "parent_id").order_by("pk"))
     by_id = {row["pk"]: row for row in rows}
     expanded_ids = set(group_ids)

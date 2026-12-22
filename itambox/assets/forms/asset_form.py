@@ -362,6 +362,7 @@ class AssetForm(TenantScopedFormMixin, CrispyFormMixin, forms.ModelForm):
         if isinstance(raw_tenant, Tenant):
             return raw_tenant
         try:
+            # unscoped-objects: resolves form-selected tenant pk; TenantScopedFormMixin validates the tenant choice field
             return Tenant.objects.get(pk=raw_tenant)
         except (Tenant.DoesNotExist, ValueError, TypeError):
             return None

@@ -47,6 +47,7 @@ def evaluate_alert_rules_task() -> int:
     notifications (unless the rule is muted).
     """
     with TaskContext(tenant_id=None, user_id=None):
+        # unscoped-objects: scheduled cross-tenant alert runner enumerates all active rules before per-rule TaskContext
         active_rules = AlertRule.objects.filter(is_active=True).select_related("tenant")
         logger.info("Evaluating %d active alert rules...", active_rules.count())
 
@@ -83,6 +84,7 @@ def run_alert_rule_now(rule_id: int) -> int:
     Returns the number of fresh alerts triggered.
     """
     with TaskContext(tenant_id=None, user_id=None):
+        # unscoped-objects: Run-now task loads target AlertRule by pk before entering rule.tenant_id TaskContext
         rule = AlertRule.objects.filter(pk=rule_id, is_active=True).select_related("tenant").first()
         if not rule:
             logger.warning("run_alert_rule_now: rule %s not found or inactive.", rule_id)
@@ -138,6 +140,7 @@ def _schedule_alert_dispatch(rule, match, alert_log, expected_prior_notified_at=
             return
         try:
             with TaskContext(tenant_id=tenant_id):
+                # unscoped: dispatch callback reloads the already-evaluated AlertRule by pk inside its TaskContext
                 rule_for_dispatch = AlertRule._base_manager.get(pk=rule_id)
                 persisted_alert = AlertLog.unscoped.get(pk=alert_id)
                 # Claim the run before sending: pending marker + attempt counter
@@ -225,6 +228,7 @@ def _evaluate_rule(rule, today, existing_logs):
     _auto_resolve_cleared(rule, matched_keys)
 
     # Record evaluation time without tripping the change log (system bookkeeping).
+    # unscoped-objects: updates last_fired_at on the evaluated AlertRule by pk
     AlertRule.objects.filter(pk=rule.pk).update(last_fired_at=now)
 
     return fresh_count
@@ -590,13 +594,16 @@ def _match_low_stock(rule):
 
 
 def _match_low_stock_accessories(rule):
+    # unscoped-objects: alert evaluator subquery filtered by rule.tenant below when rule is tenant-scoped
     acc_stocks_sub = AccessoryStock.objects.filter(accessory=OuterRef("pk"))
     if rule.tenant:
         acc_stocks_sub = acc_stocks_sub.filter(location__tenant=rule.tenant)
+    # unscoped-objects: alert evaluator subquery correlated to OuterRef accessory pk
     acc_assigns_sub = AccessoryAssignment.objects.filter(
         accessory=OuterRef("pk"),
         from_location__isnull=True,
     )
+    # unscoped-objects: alert evaluator scans global or rule.tenant-filtered accessories
     acc_qs = Accessory.objects.filter(deleted_at__isnull=True).annotate(
         annotated_total_stock=Coalesce(
             Subquery(acc_stocks_sub.values("accessory").annotate(t=Sum("qty")).values("t")), 0
@@ -629,13 +636,16 @@ def _match_low_stock_accessories(rule):
 
 
 def _match_low_stock_consumables(rule):
+    # unscoped-objects: alert evaluator subquery filtered by rule.tenant below when rule is tenant-scoped
     con_stocks_sub = ConsumableStock.objects.filter(consumable=OuterRef("pk"))
     if rule.tenant:
         con_stocks_sub = con_stocks_sub.filter(location__tenant=rule.tenant)
+    # unscoped-objects: alert evaluator subquery correlated to OuterRef consumable pk
     con_assigns_sub = ConsumableAssignment.objects.filter(
         consumable=OuterRef("pk"),
         from_location__isnull=True,
     )
+    # unscoped-objects: alert evaluator scans global or rule.tenant-filtered consumables
     con_qs = Consumable.objects.filter(deleted_at__isnull=True).annotate(
         annotated_total_stock=Coalesce(
             Subquery(con_stocks_sub.values("consumable").annotate(t=Sum("qty")).values("t")), 0
@@ -668,9 +678,11 @@ def _match_low_stock_consumables(rule):
 
 
 def _match_low_stock_components(rule):
+    # unscoped-objects: alert evaluator subquery filtered by rule.tenant below when rule is tenant-scoped
     comp_stocks_sub = ComponentStock.objects.filter(component=OuterRef("pk"))
     if rule.tenant:
         comp_stocks_sub = comp_stocks_sub.filter(location__tenant=rule.tenant)
+    # unscoped-objects: alert evaluator subquery correlated to OuterRef component pk and rule.tenant
     comp_allocs_sub = ComponentAllocation.objects.filter(
         component=OuterRef("pk"),
         deleted_at__isnull=True,
@@ -678,6 +690,7 @@ def _match_low_stock_components(rule):
     )
     if rule.tenant:
         comp_allocs_sub = comp_allocs_sub.filter(assigned_asset__tenant=rule.tenant)
+    # unscoped-objects: alert evaluator scans global or rule.tenant-filtered components
     comp_qs = Component.objects.filter(deleted_at__isnull=True).annotate(
         annotated_total_stock=Coalesce(
             Subquery(comp_stocks_sub.values("component").annotate(t=Sum("qty")).values("t")), 0
@@ -711,6 +724,7 @@ def _match_low_stock_components(rule):
 
 def _match_upcoming_eol(rule, today):
     deadline = today + timezone.timedelta(days=rule.threshold_value)
+    # unscoped-objects: alert evaluator scans global or rule.tenant-filtered assets
     assets = Asset.objects.filter(
         deleted_at__isnull=True,
         purchase_date__isnull=False,
@@ -808,6 +822,7 @@ def _match_renewal_due(rule, today):
 
 def _match_warranty_expiry(rule, today):
     deadline = today + timezone.timedelta(days=rule.threshold_value)
+    # unscoped-objects: alert evaluator scans global or rule.tenant-filtered warranties
     qs = Warranty.objects.filter(
         deleted_at__isnull=True,
         asset__deleted_at__isnull=True,
@@ -856,6 +871,7 @@ def _match_audit_overdue(rule, today):
     # than the global rule threshold (they wouldn't match last_audited__lt=cutoff).
     category_overdue_q = Q(_audit_due_on__lt=today)
 
+    # unscoped-objects: alert evaluator scans global or rule.tenant-filtered assets
     qs = (
         Asset.objects.filter(
             deleted_at__isnull=True,

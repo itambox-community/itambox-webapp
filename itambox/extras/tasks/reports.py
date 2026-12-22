@@ -104,6 +104,7 @@ def _claim_fire(sched, fire_at):
             ScheduledReportFire.objects.create(schedule_id=sched.pk, intended_fire_at=fire_at)
     except IntegrityError:
         return False
+    # unscoped: advances monotonic last_accepted_fire_at marker on claimed schedule by pk
     ScheduledReport._base_manager.filter(pk=sched.pk).filter(
         Q(last_accepted_fire_at__isnull=True) | Q(last_accepted_fire_at__lt=fire_at)
     ).update(last_accepted_fire_at=fire_at)
@@ -397,6 +398,7 @@ def _resolve_report_scope(sched):
         # Tenant.all_objects/objects apply ambient-tenant scoping; only the
         # plain base manager returns the full persisted scope. Keep the
         # soft-delete filter the scoped managers previously enforced.
+        # unscoped: resolves full persisted report scope tenants by explicit scope_ids
         filter_tenants = list(Tenant._base_manager.filter(pk__in=scope_ids, deleted_at__isnull=True).order_by("pk"))
         if not filter_tenants:
             # Every explicitly scoped tenant is soft-deleted. Fail closed instead
@@ -440,6 +442,7 @@ def _stored_scope_tenants_are_live(authorization):
 
     Tenant = apps.get_model("organization", "Tenant")
     stored_ids = set(authorization.scope_tenant_ids)
+    # unscoped: checks liveness of explicitly stored scope_tenant_ids outside request scope
     live_ids = set(Tenant._base_manager.filter(pk__in=stored_ids, deleted_at__isnull=True).values_list("pk", flat=True))
     return live_ids == stored_ids
 
@@ -450,6 +453,7 @@ def _approved_scope_tenants_removed(sched):
     Shared by generation and ``Retry delivery``: both must fail closed instead
     of silently substituting owner-tenant data for an approved broad scope.
     """
+    # unscoped: loads durable scope authorization record for explicit scheduled_report
     authorization = ScheduledReportScopeAuthorization._base_manager.filter(scheduled_report=sched).first()
     return bool(
         authorization
@@ -666,6 +670,7 @@ def _persist_summary_state(sched, run_started_at):
     finishing late still writes its own archive and ledger, but never
     overwrites the summary state of a run that started after it.
     """
+    # unscoped: fenced summary write updates schedule by explicit (pk, last_run)
     written = ScheduledReport._base_manager.filter(pk=sched.pk, last_run=run_started_at).update(
         last_status=sched.last_status,
         last_run_archive=sched.last_run_archive,
@@ -773,6 +778,7 @@ def _run_scheduled_report_in_context(
         # fence. Keep the write narrow so stale in-memory values cannot leak
         # back over a newer run's summary state.
         run_started_at = timezone.now()
+        # unscoped: advances monotonic last_run fence on the claimed schedule by pk
         marker_moved = (
             ScheduledReport._base_manager.filter(pk=sched.pk)
             .filter(Q(last_run__isnull=True) | Q(last_run__lt=run_started_at))
@@ -800,6 +806,7 @@ class _ScheduledScopeAuthorization:
 def _run_now_invoker_denial(sched: ScheduledReport, invoked_by_user_id: int) -> TaskResult | None:
     """Deny when the recorded Run-now principal is missing, inactive, or unresolvable."""
     try:
+        # unscoped: verifies recorded Run-now principal by pk before entering TaskContext
         invoked_by_user = get_user_model()._base_manager.filter(pk=invoked_by_user_id).first()
         invoker_is_active = invoked_by_user is not None and invoked_by_user.is_active
     # broad except: boundary-isolation: Run now principal lookup errors must deny schedule execution
@@ -877,6 +884,7 @@ def generate_scheduled_report_task(
     execute unconditionally.
     """
     try:
+        # unscoped-objects: scheduled task bootstraps ScheduledReport by pk before authorizing and entering TaskContext
         sched = ScheduledReport.objects.get(pk=scheduled_report_id)
     except ScheduledReport.DoesNotExist:
         logger.error(
@@ -1002,6 +1010,7 @@ def _archived_cross_tenant_scope_is_authorized(sched, snapshot):
     from django.apps import apps
 
     Tenant = apps.get_model("organization", "Tenant")
+    # unscoped: loads required archived scope tenants by explicit pk list to re-verify principal authorization
     required_tenants = list(Tenant._base_manager.filter(pk__in=required_tenant_ids, deleted_at__isnull=True))
     if len(required_tenants) != len(required_tenant_ids):
         return False
@@ -1057,6 +1066,7 @@ def _claim_retry(archive):
     token = uuid.uuid4().hex
     now = timezone.now()
     expires_at = now + RETRY_CLAIM_LEASE
+    # unscoped: acquires exclusive retry claim lease on explicit archive.pk
     claimed = (
         ReportGenerationArchive._base_manager.filter(pk=archive.pk)
         .filter(Q(retry_claim_expires_at__isnull=True) | Q(retry_claim_expires_at__lt=now))
@@ -1076,6 +1086,7 @@ def _renew_retry_claim(archive, token):
     attempt; the caller must then stop the remaining fan-out instead of
     sending more targets a parallel attempt may also be delivering.
     """
+    # unscoped: extends retry claim lease on explicit (archive.pk, token)
     renewed = ReportGenerationArchive._base_manager.filter(pk=archive.pk, retry_claim_token=token).update(
         retry_claim_expires_at=timezone.now() + RETRY_CLAIM_LEASE
     )
@@ -1089,6 +1100,7 @@ def _release_retry_claim(archive, token, *, delivery_targets, delivery_status):
     newer attempt took over); the caller then leaves the newer state in place
     instead of clobbering it with a stale ledger.
     """
+    # unscoped: releases retry claim lease on explicit (archive.pk, token)
     return bool(
         ReportGenerationArchive._base_manager.filter(pk=archive.pk, retry_claim_token=token).update(
             delivery_targets=delivery_targets,
@@ -1164,10 +1176,12 @@ def _retry_channel_target(sched, archive, target_key, target=None):
         channel_id = int(target_key.split(":", 1)[1])
     except (IndexError, ValueError):
         return False, "channel.missing"
+    # unscoped: loads channel by pk and immediately verifies attachment to sched.pk below
     channel = NotificationChannel._base_manager.filter(pk=channel_id, deleted_at__isnull=True).first()
     if channel is None:
         return False, "channel.missing"
     through = ScheduledReport.channels.through
+    # unscoped: verifies channel is still attached to explicit sched.pk on M2M through table
     if not through._base_manager.filter(scheduledreport_id=sched.pk, notificationchannel_id=channel.pk).exists():
         return False, "channel.detached"
     if not channel.enabled:
@@ -1224,6 +1238,7 @@ def _complete_retry_claim(sched, archive, token, ledger):
     # The schedule-level status moves only while this archive is still the
     # newest run's binding; a newer completed run owns the summary.
     if sched.last_status != new_status:
+        # unscoped: fenced summary update writes last_status only while archive is still last_run_archive
         written = ScheduledReport._base_manager.filter(pk=sched.pk, last_run_archive=archive).update(
             last_status=new_status
         )
@@ -1295,10 +1310,12 @@ def retry_failed_deliveries(sched):
     if sched.pk is not None:
         # Read the binding fresh: the caller's instance may predate the last
         # run, and the recovery must bind to the CURRENT run's archive.
+        # unscoped: reads current last_run_archive_id binding for explicit sched.pk
         archive_id = (
             ScheduledReport._base_manager.filter(pk=sched.pk).values_list("last_run_archive_id", flat=True).first()
         )
         if archive_id is not None:
+            # unscoped: loads archive explicitly bound to (archive_id, sched.pk)
             archive = ReportGenerationArchive._base_manager.filter(pk=archive_id, scheduled_report_id=sched.pk).first()
     if archive is None or archive.file is None:
         return _RetryOutcome("retry.no_archive")

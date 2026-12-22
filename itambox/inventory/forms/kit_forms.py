@@ -130,6 +130,7 @@ def _asset_choice_label(asset):
 
 def tenant_group_tenant_ids(group):
     """Live tenants of a tenant group's subtree."""
+    # unscoped-objects: resolves live tenants in explicit descendant tenant group subtree
     return set(
         Tenant.objects.filter(
             group_id__in=get_descendant_tenant_group_ids(group.pk, live_only=True),
@@ -156,6 +157,7 @@ def kit_target_tenant_queryset(request, kit):
         tenant_ids &= {kit.tenant_id}
     if not tenant_ids:
         return Tenant.objects.none()
+    # unscoped-objects: explicitly restricted to accessible_tenant_ids intersected with group/kit scope
     return Tenant.objects.filter(pk__in=tenant_ids, deleted_at__isnull=True).order_by("name")
 
 

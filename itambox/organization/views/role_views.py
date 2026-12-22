@@ -80,6 +80,7 @@ class RoleDetailView(ObjectDetailView):
         if tenant is not None:
             self.queryset = _annotate_member_count(_roles_visible_in(tenant))
         else:
+            # unscoped-objects: super().get_queryset() applies ObjectDetailView tenant scoping downstream
             self.queryset = _annotate_member_count(Role.objects.all())
         return super().get_queryset()
 
@@ -204,6 +205,7 @@ class RoleEditView(ObjectEditView):
             tenant_id = self.request.GET.get("tenant")
             if tenant_id:
                 try:
+                    # unscoped-objects: resolves ?tenant= param by pk and immediately checks add_role permission below
                     tenant = Tenant.objects.filter(
                         pk=tenant_id,
                         deleted_at__isnull=True,

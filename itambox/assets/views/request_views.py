@@ -178,6 +178,7 @@ class RequestDetailView(ObjectDetailView):
             )
             visible_lines = PurchaseOrderLine.objects.for_scope(scope)
             links_by_request = {child.pk: [] for child in children}
+            # unscoped-objects: constrained to already-scoped children and visible_lines
             for link in FulfillmentLink.objects.filter(
                 asset_request__in=children, purchase_order_line__in=visible_lines
             ).select_related("purchase_order_line__purchase_order"):

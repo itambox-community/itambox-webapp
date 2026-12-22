@@ -130,12 +130,14 @@ def _tenants_by_slug(tenant_model, slugs):
     """
     if not slugs:
         return {}
+    # unscoped: anonymous login page resolves configured tenant slugs before tenant context exists
     tenants = tenant_model._base_manager.filter(slug__in=slugs, deleted_at__isnull=True)
     return {tenant.slug: tenant for tenant in tenants}
 
 
 def _sole_live_tenant(tenant_model):
     """Return the sole live tenant, or ``None`` when global SAML is ambiguous."""
+    # unscoped: anonymous login checks whether exactly one live tenant exists for default SAML
     tenants = list(tenant_model._base_manager.filter(deleted_at__isnull=True).order_by("pk")[:2])
     return tenants[0] if len(tenants) == 1 else None
 

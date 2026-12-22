@@ -519,6 +519,7 @@ class AssetSerializer(CanonicalSpecificationSerializerMixin, BaseModelSerializer
     def get_fields(self) -> dict[str, serializers.Field[object, object, object, object]]:
         fields = super().get_fields()
 
+        # unscoped-objects: BaseModelSerializer._scope_related_querysets narrows this field at request time
         fields["cost_center_id"] = serializers.PrimaryKeyRelatedField(
             source="cost_center",
             queryset=CostCenter.objects,

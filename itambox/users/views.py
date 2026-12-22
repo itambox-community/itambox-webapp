@@ -519,6 +519,7 @@ def _user_scope_tenant_ids(user):
     active_group = get_current_tenant_group()
     if active_group is not None:
         group_ids = get_descendant_tenant_group_ids(active_group.pk, live_only=True)
+        # unscoped-objects: intersects accessible_ids with live descendant group subtree
         return set(
             Tenant.objects.filter(
                 pk__in=accessible_ids,
@@ -601,6 +602,7 @@ class UserObjectScopeMixin:
         shared_ids = _shared_membership_tenant_ids(target, self.get_scope_tenant_ids())
         if not shared_ids:
             return False
+        # unscoped-objects: checks per-tenant permission across shared_ids between actor and target user
         return any(
             self.request.user.has_perms(perms, obj=tenant)
             for tenant in Tenant.objects.filter(pk__in=shared_ids, deleted_at__isnull=True)
@@ -761,6 +763,7 @@ def _group_admin_tenant_ids(user, perms):
     ids = accessible_tenant_ids(user)
     if not ids:
         return []
+    # unscoped-objects: filters accessible_tenant_ids(user) by group-admin permissions
     return [
         tenant.pk
         for tenant in Tenant.objects.filter(pk__in=ids, deleted_at__isnull=True)

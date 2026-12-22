@@ -169,8 +169,11 @@ class AlertLogListView(ObjectListView):
 
         current_tenant = get_current_tenant()
 
-        active_qs = AlertLog.objects.filter(tenant__isnull=False, status=AlertLog.STATUS_ACTIVE)
-        acknowledged_qs = AlertLog.objects.filter(tenant__isnull=False, status=AlertLog.STATUS_ACKNOWLEDGED)
+        scope = Scope.current()
+        active_qs = AlertLog.objects.for_scope(scope).filter(tenant__isnull=False, status=AlertLog.STATUS_ACTIVE)
+        acknowledged_qs = AlertLog.objects.for_scope(scope).filter(
+            tenant__isnull=False, status=AlertLog.STATUS_ACKNOWLEDGED
+        )
 
         if current_tenant:
             active_qs = active_qs.filter(tenant=current_tenant)

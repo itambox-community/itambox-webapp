@@ -221,7 +221,8 @@ class UnscopedObjectsRuleTests(unittest.TestCase):
                 b = Asset.objects.select_related("tenant").for_scope(Scope.current()).get(pk=pk)
                 c = License.objects.filter(active=True).filter_by_tenant()
                 d = AuditRecord.objects.filter_by_tenant().first()
-                return a, b, c, d
+                e = scoped_queryset(info, Asset.objects, required_permission="assets.view_asset")
+                return a, b, c, d, e
             """
         result = self.scan_with_models(body, "itambox/assets/services/lookup.py")
         self.assertEqual(result.findings, {})
@@ -281,6 +282,72 @@ class UnscopedObjectsRuleTests(unittest.TestCase):
             "itambox/assets/models/helpers.py",
         )
         self.assertEqual(result.findings, {})
+
+    def test_declarative_class_body_queryset_on_governed_subclass_passes(self):
+        body = """
+            class BaseOrgFilterSet(BaseFilterSet):
+                pass
+
+            class BaseFilterSet(TenantScopedFilterSetMixin, FilterSet):
+                pass
+
+            class AssetFilterSet(BaseOrgFilterSet):
+                asset = ModelChoiceFilter(queryset=Asset.objects.all())
+
+            class AssetSerializer(BaseModelSerializer):
+                asset = PrimaryKeyRelatedField(queryset=Asset.objects)
+            """
+        result = self.scan_with_models(body, "itambox/assets/filters.py")
+        self.assertEqual(result.findings, {})
+
+    def test_declarative_class_body_queryset_on_ungoverned_class_fails(self):
+        body = """
+            class PlainSerializer(serializers.ModelSerializer):
+                asset = PrimaryKeyRelatedField(queryset=Asset.objects)
+
+            class PlainView(View):
+                queryset = Asset.objects.all()
+            """
+        result = self.scan_with_models(body, "itambox/assets/views.py")
+        self.assertEqual(
+            sorted(result.findings),
+            [
+                ("unscoped-objects", "itambox/assets/views.py", "ClassDef:PlainSerializer", "Asset.objects"),
+                ("unscoped-objects", "itambox/assets/views.py", "ClassDef:PlainView", "Asset.objects"),
+            ],
+        )
+
+    def test_method_body_inside_governed_subclass_still_fails(self):
+        body = """
+            class AssetListView(ObjectListView):
+                queryset = Asset.objects.all()
+
+                def get_queryset(self):
+                    return Asset.objects.filter(active=True)
+            """
+        result = self.scan_with_models(body, "itambox/assets/views.py")
+        self.assertEqual(
+            sorted(result.findings),
+            [
+                (
+                    "unscoped-objects",
+                    "itambox/assets/views.py",
+                    "ClassDef:AssetListView/FunctionDef:get_queryset",
+                    "Asset.objects",
+                )
+            ],
+        )
+
+    def test_class_body_base_manager_on_governed_subclass_still_fails(self):
+        body = """
+            class AssetFilterSet(TenantScopedFilterSetMixin, FilterSet):
+                asset = ModelChoiceFilter(queryset=Asset._base_manager.all())
+            """
+        result = self.scan_with_models(body, "itambox/assets/filters.py")
+        self.assertEqual(
+            sorted(result.findings),
+            [("unscoped", "itambox/assets/filters.py", "ClassDef:AssetFilterSet", "Asset._base_manager")],
+        )
 
 
 class ProviderSlotRuleTests(ScanCase):
@@ -496,6 +563,15 @@ class BaselineTests(unittest.TestCase):
             check_escape_hatches,
             "SCOPED_QUERYSET_METHODS",
             check_escape_hatches.SCOPED_QUERYSET_METHODS - {"for_scope"},
+        ):
+            self.assertNotEqual(original, compute_policy_fingerprint(["itambox"]))
+
+    def test_fingerprint_tracks_declarative_scoping_base_classes(self):
+        original = compute_policy_fingerprint(["itambox"])
+        with mock.patch.object(
+            check_escape_hatches,
+            "DECLARATIVE_SCOPING_BASE_CLASSES",
+            check_escape_hatches.DECLARATIVE_SCOPING_BASE_CLASSES - {"BaseModelSerializer"},
         ):
             self.assertNotEqual(original, compute_policy_fingerprint(["itambox"]))
 

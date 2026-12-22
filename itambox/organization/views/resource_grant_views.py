@@ -186,6 +186,7 @@ def _run_owner_ids(request):
     if tenant is not None:
         candidate_ids = {tenant.pk}
     elif group is not None:
+        # unscoped-objects: resolves group subtree tenants, intersected with accessible_tenant_ids for non-superusers
         candidate_ids = set(
             Tenant.objects.filter(
                 group_id__in=get_descendant_tenant_group_ids(group.pk, live_only=True),
@@ -198,6 +199,7 @@ def _run_owner_ids(request):
         candidate_ids = set(accessible_tenant_ids(request.user))
     else:
         return set()
+    # unscoped-objects: filters candidate_ids to live tenants where user holds view_tenantresourcegrant
     live = Tenant.objects.filter(pk__in=candidate_ids, deleted_at__isnull=True)
     if request.user.is_superuser:
         return set(live.values_list("pk", flat=True))
@@ -221,9 +223,11 @@ class TenantResourceGrantExpiryRunListView(ObjectListView):
     def get_queryset(self):
         owner_ids = _run_owner_ids(self.request)
         if owner_ids is None:
+            # unscoped-objects: superuser global scope lists all expiry runs
             return TenantResourceGrantExpiryRun.objects.select_related("tenant")
         if not owner_ids:
             return TenantResourceGrantExpiryRun.objects.none()
+        # unscoped-objects: explicitly restricted to authorized owner_ids from _run_owner_ids()
         return TenantResourceGrantExpiryRun.objects.filter(tenant_id__in=owner_ids).select_related("tenant")
 
     def get_context_data(self, **kwargs):
@@ -244,9 +248,11 @@ class TenantResourceGrantExpiryRunDetailView(ObjectDetailView):
     def get_queryset(self):
         owner_ids = _run_owner_ids(self.request)
         if owner_ids is None:
+            # unscoped-objects: superuser global scope lists all expiry runs
             return TenantResourceGrantExpiryRun.objects.select_related("tenant")
         if not owner_ids:
             return TenantResourceGrantExpiryRun.objects.none()
+        # unscoped-objects: explicitly restricted to authorized owner_ids from _run_owner_ids()
         return TenantResourceGrantExpiryRun.objects.filter(tenant_id__in=owner_ids).select_related("tenant")
 
     def has_permission(self):

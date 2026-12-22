@@ -128,7 +128,7 @@ class ComponentStockForm(TenantScopedFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Tenant-owned FK choices are scoped by TenantScopedFormMixin; only the
         # select_related optimisation stays here.
-        self.fields["location"].queryset = Location.objects.all().select_related("site")
+        self.fields["location"].queryset = self.fields["location"].queryset.select_related("site")
         self.helper = FormHelper(self)
         self.helper.form_method = "post"
         self.helper.form_tag = True
@@ -225,11 +225,14 @@ class ComponentAllocationForm(TenantScopedFormMixin, CrispyFormMixin, forms.Mode
 
         # Tenant-owned FK choices are scoped by TenantScopedFormMixin; only the
         # ordering / select_related shaping stays here.
-        self.fields["assigned_holder"].queryset = AssetHolder.objects.all().order_by("last_name", "first_name")
-        self.fields["assigned_location"].queryset = (
-            Location.objects.all().select_related("site").order_by("site__name", "name")
+        scope = Scope.current()
+        self.fields["assigned_holder"].queryset = AssetHolder.objects.for_scope(scope).order_by(
+            "last_name", "first_name"
         )
-        self.fields["assigned_asset"].queryset = Asset.objects.for_scope(Scope.current()).all().order_by("asset_tag")
+        self.fields["assigned_location"].queryset = (
+            Location.objects.for_scope(scope).select_related("site").order_by("site__name", "name")
+        )
+        self.fields["assigned_asset"].queryset = Asset.objects.for_scope(scope).order_by("asset_tag")
         if is_update:
             # unscoped: an existing allocation must still render its source location after the location was
             # soft-deleted
@@ -348,6 +351,7 @@ class ComponentCheckoutForm(BaseCheckoutForm):
         qty = cleaned_data.get("qty")
         source_location = cleaned_data.get("from_location")
         if self.component and qty and source_location:
+            # unscoped-objects: stock check anchored to already-scoped self.component and validated source_location
             stock_qty = (
                 ComponentStock.objects.filter(
                     component=self.component,
@@ -392,6 +396,6 @@ class ComponentStockModalForm(TenantScopedFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["location"].queryset = Location.objects.all().select_related("site")
+        self.fields["location"].queryset = self.fields["location"].queryset.select_related("site")
         self.helper = FormHelper()
         self.helper.form_tag = False

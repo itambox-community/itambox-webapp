@@ -4,6 +4,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from core.forms import FilterForm, TenantScopedFormMixin
+from core.managers import Scope
 from extras.customfields import CustomFieldModelFormMixin
 
 from ..filters import CostCenterFilterSet
@@ -45,7 +46,7 @@ class CostCenterForm(TenantScopedFormMixin, CustomFieldModelFormMixin, forms.Mod
         super().__init__(*args, **kwargs)
         # Rescope the tenant-owned self-referential `parent` FK per request
         # (import-frozen unscoped — would expose another tenant's cost centers).
-        self.fields["parent"].queryset = CostCenter.objects.all()
+        self.fields["parent"].queryset = CostCenter.objects.for_scope(Scope.current())
         self.fields["parent"].label_from_instance = lambda cost_center: (
             f"{cost_center.code}: {cost_center.name}" if cost_center.code else cost_center.name
         )
