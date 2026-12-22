@@ -100,6 +100,7 @@ def _notify_pending_renewal_warning(subscription, today):
         return
 
     _notify_renewal_warning(subscription, days_remaining)
+    # unscoped-objects: updates reminder progress on the already-locked subscription by pk
     Subscription.objects.filter(pk=subscription.pk).update(
         renewal_reminder_cycle_date=subscription.renewal_date,
         renewal_reminder_days=threshold,
@@ -130,9 +131,11 @@ def check_subscription_expiries_and_reminders():
 
     # 1. Handle auto-expiries
     expired_count = 0
+    # unscoped-objects: daily cross-tenant task enumerates due subscriptions before per-tenant TaskContext
     expired_subs = Subscription.objects.filter(status=SubscriptionStatusChoices.ACTIVE, renewal_date__lt=today)
     for candidate in expired_subs:
         with transaction.atomic():
+            # unscoped-objects: locks candidate subscription by pk before entering its tenant TaskContext
             sub = (
                 Subscription.objects.select_for_update()
                 .filter(
@@ -154,6 +157,7 @@ def check_subscription_expiries_and_reminders():
 
     # 2. Handle renewal reminders (30, 14, 7 days warning)
     reminder_cutoff = today + timezone.timedelta(days=max(RENEWAL_REMINDER_THRESHOLDS))
+    # unscoped-objects: daily cross-tenant task enumerates upcoming renewals before per-tenant TaskContext
     subs_to_remind = Subscription.objects.filter(
         status=SubscriptionStatusChoices.ACTIVE,
         renewal_date__gt=today,
@@ -161,6 +165,7 @@ def check_subscription_expiries_and_reminders():
     )
     for candidate in subs_to_remind:
         with transaction.atomic():
+            # unscoped-objects: locks candidate subscription by pk before entering its tenant TaskContext
             sub = (
                 Subscription.objects.select_for_update()
                 .filter(

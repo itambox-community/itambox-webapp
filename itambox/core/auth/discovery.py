@@ -73,6 +73,7 @@ def _live_mapped_tenant_slug(domain, slug):
     except LookupError:
         logger.warning("Login discovery domain %s maps to unavailable tenant slug %s.", domain, slug)
         return None
+    # unscoped: anonymous login discovery verifies mapped tenant slug before tenant context exists
     is_live = tenant_model._base_manager.filter(slug=slug, deleted_at__isnull=True).exists()
     if is_live:
         return slug

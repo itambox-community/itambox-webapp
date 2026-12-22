@@ -264,6 +264,7 @@ def _submission_batch_error(target_tenant, object_pks, *, issuable=False):
     # through the same rejection path. ``isdigit`` alone would admit non-ASCII
     # digits ("²") that raise on int conversion.
     candidates = {pk for pk in submitted if pk.isascii() and pk.isdigit()}
+    # unscoped-objects: immediately filtered by explicit target_tenant on the next line
     queryset = Asset.issuable() if issuable else Asset.objects.all()
     known = {str(pk) for pk in queryset.filter(pk__in=candidates, tenant=target_tenant).values_list("pk", flat=True)}
     rejected = len(submitted - known)

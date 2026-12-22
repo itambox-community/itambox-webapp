@@ -217,6 +217,7 @@ def resolve_label_objects(model, object_pks, scope_tenant_ids, user, *, include_
     in_scope = Q(tenant_id__in=scope_tenant_ids)
     if include_shared:
         in_scope |= Q(tenant__isnull=True)
+    # unscoped: explicit in_scope Q filter restricts rows to scope_tenant_ids (plus shared if allowed)
     rows = model._base_manager.filter(in_scope, pk__in=requested)
     if any(field.name == "deleted_at" for field in model._meta.fields):
         rows = rows.filter(deleted_at__isnull=True)

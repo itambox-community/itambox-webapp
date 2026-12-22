@@ -38,6 +38,7 @@ def calculate_depreciation() -> int:
             now = timezone.now()
             assets_to_update = []
 
+            # unscoped-objects: scheduled cross-tenant system task recalculates book value for all assets
             assets = Asset.objects.select_related(
                 "asset_type__depreciation",
                 "depreciation_override",
@@ -55,6 +56,7 @@ def calculate_depreciation() -> int:
                     assets_to_update.append(asset)
 
             if assets_to_update:
+                # unscoped-objects: scheduled cross-tenant system task bulk-updates computed book values
                 Asset.objects.bulk_update(
                     assets_to_update,
                     ["current_book_value", "depreciation_updated_at"],

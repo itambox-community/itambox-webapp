@@ -18,12 +18,13 @@ def notify_new_request_task(request_id):
     # attributed correctly, and — critically — recipients are limited to that
     # tenant's staff. Previously this ran with no TaskContext and notified every
     # platform-wide is_staff user, leaking one tenant's requests to all others.
+    # unscoped: bootstrap lookup by pk to resolve request.tenant_id before entering TaskContext
     request = AssetRequest.all_objects.filter(pk=request_id).first()
     if request is None:
         return
 
     with TaskContext(tenant_id=request.tenant_id, user_id=None):
-        instance = AssetRequest.objects.filter(pk=request_id).first()
+        instance = AssetRequest.objects.filter_by_tenant().filter(pk=request_id).first()
         if instance is None or instance.parent is not None:
             return
 

@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from assets.models import Asset, AssetDisposal, StatusLabel
 from core.forms.base import TenantScopedFormMixin
 from core.forms.choices import apply_empty_choice_first
-from core.managers import get_current_tenant
+from core.managers import Scope, get_current_tenant
 from core.tenant_scope import accessible_tenant_ids
 from organization.models import AssetHolder, Location, Tenant
 
@@ -26,6 +26,7 @@ def bulk_tenant_queryset(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return Tenant.objects.none()
+    # unscoped-objects: explicitly restricted to accessible_tenant_ids(user)
     return Tenant.objects.filter(
         pk__in=accessible_tenant_ids(user),
         deleted_at__isnull=True,
@@ -77,6 +78,7 @@ class BulkTenantSelectionMixin:
 
         all_accessible = bool(getattr(request, "active_all_accessible", False))
         current_tenant = getattr(request, "active_tenant", None) or get_current_tenant()
+        # unscoped-objects: restricted to bulk_tenant_queryset(request) or single active current_tenant.pk
         self.fields["tenant"].queryset = (
             bulk_tenant_queryset(request)
             if all_accessible
@@ -96,7 +98,7 @@ class BulkTenantSelectionMixin:
 
 def _tenant_locations():
     """Active-tenant location queryset (falls back to the scoped manager)."""
-    qs = Location.objects.select_related("site").order_by("site__name", "name")
+    qs = Location.objects.for_scope(Scope.current()).select_related("site").order_by("site__name", "name")
     tenant = get_current_tenant()
     if tenant:
         qs = qs.filter(tenant=tenant)
@@ -227,7 +229,7 @@ class AssetBulkDisposeForm(TenantScopedFormMixin, BulkTenantSelectionMixin, form
 
 
 def _tenant_holders():
-    qs = AssetHolder.objects.all().order_by("last_name", "first_name")
+    qs = AssetHolder.objects.for_scope(Scope.current()).order_by("last_name", "first_name")
     tenant = get_current_tenant()
     if tenant:
         qs = qs.filter(tenant=tenant)

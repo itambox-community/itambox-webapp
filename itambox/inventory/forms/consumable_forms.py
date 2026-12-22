@@ -116,6 +116,7 @@ class ConsumableForm(TenantScopedFormMixin, CustomFieldModelFormMixin, SlugModel
         manufacturer = cleaned_data.get("manufacturer")
         name = cleaned_data.get("name")
         if manufacturer and name and "tenant" in cleaned_data:
+            # unscoped-objects: uniqueness check explicitly scoped to cleaned_data["tenant"]
             duplicates = Consumable.objects.filter(manufacturer=manufacturer, name=name, tenant=cleaned_data["tenant"])
             if self.instance.pk:
                 duplicates = duplicates.exclude(pk=self.instance.pk)
@@ -140,7 +141,7 @@ class ConsumableStockForm(TenantScopedFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Tenant-owned FK choices are scoped by TenantScopedFormMixin; only the
         # select_related optimisation stays here.
-        self.fields["location"].queryset = Location.objects.all().select_related("site")
+        self.fields["location"].queryset = self.fields["location"].queryset.select_related("site")
         self.helper = FormHelper(self)
         self.helper.form_method = "post"
         self.helper.form_tag = True
@@ -188,6 +189,7 @@ class ConsumableCheckoutForm(BaseCheckoutForm):
         qty = cleaned_data.get("qty")
         source_location = cleaned_data.get("from_location")
         if self.consumable and qty and source_location:
+            # unscoped-objects: stock check anchored to already-scoped self.consumable and validated source_location
             stock_qty = (
                 ConsumableStock.objects.filter(
                     consumable=self.consumable,
@@ -232,6 +234,6 @@ class ConsumableStockModalForm(TenantScopedFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["location"].queryset = Location.objects.all().select_related("site")
+        self.fields["location"].queryset = self.fields["location"].queryset.select_related("site")
         self.helper = FormHelper()
         self.helper.form_tag = False

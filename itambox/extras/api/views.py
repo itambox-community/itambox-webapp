@@ -115,6 +115,7 @@ def _delivery_queryset_for_user(user):
         # unscoped: platform-authorized delivery listing; non-platform callers take the scoped branch
         return WebhookDelivery._base_manager.all()
 
+    # unscoped-objects: narrowed immediately below via visible_to(user)
     queryset = WebhookDelivery.objects.all()
     visible_to = getattr(queryset, "visible_to", None)
     if callable(visible_to):

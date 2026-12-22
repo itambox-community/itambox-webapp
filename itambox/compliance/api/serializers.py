@@ -281,7 +281,7 @@ class AuditSessionSerializer(BaseModelSerializer):
 
 
 class AssetAuditSerializer(serializers.ModelSerializer):
-    session = serializers.PrimaryKeyRelatedField(queryset=AuditSession.objects, required=False, allow_null=True)
+    session = serializers.PrimaryKeyRelatedField(queryset=AuditSession.objects.none(), required=False, allow_null=True)
     asset = NestedAssetSerializer(read_only=True)
     # unscoped: asset PK field validates scan targets; tenant authorization is enforced by the audit service on write
     asset_id = serializers.PrimaryKeyRelatedField(queryset=Asset._base_manager.all(), source="asset")

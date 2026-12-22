@@ -112,6 +112,7 @@ class MembershipListView(ObjectListView):
         scoped_ids = self._context_tenant_ids(user, active_group)
         if user.is_superuser:
             return qs.filter(tenant_id__in=scoped_ids)
+        # unscoped-objects: filters scoped_ids by per-tenant view_membership permission
         allowed = [
             t.pk
             for t in Tenant.objects.filter(
@@ -136,6 +137,7 @@ class MembershipListView(ObjectListView):
         """
         if active_group is not None:
             group_ids = get_descendant_tenant_group_ids(active_group.pk)
+            # unscoped-objects: resolves group subtree tenants, intersected with accessible_tenant_ids for non-superusers
             base = Tenant.objects.filter(
                 group_id__in=group_ids,
                 deleted_at__isnull=True,
@@ -144,6 +146,7 @@ class MembershipListView(ObjectListView):
                 base = base.filter(pk__in=accessible_tenant_ids(user))
             return set(base.values_list("pk", flat=True))
         if user.is_superuser:
+            # unscoped-objects: superuser global view spans all live tenants
             return set(Tenant.objects.filter(deleted_at__isnull=True).values_list("pk", flat=True))
         if getattr(self.request, "active_all_accessible", False):
             return accessible_tenant_ids(user)
@@ -368,6 +371,7 @@ class MembershipCreateView(_MembershipFormViewMixin, ObjectEditView):
         tenant = None
         if explicit:
             try:
+                # unscoped-objects: resolves ?tenant= param by pk and immediately checks add_membership permission below
                 tenant = Tenant.objects.filter(
                     pk=tenant_param,
                     deleted_at__isnull=True,

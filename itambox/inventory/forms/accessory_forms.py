@@ -118,7 +118,7 @@ class AccessoryStockForm(TenantScopedFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Tenant-owned FK choices are scoped by TenantScopedFormMixin; only the
         # select_related optimisation stays here.
-        self.fields["location"].queryset = Location.objects.all().select_related("site")
+        self.fields["location"].queryset = self.fields["location"].queryset.select_related("site")
         self.helper = FormHelper(self)
         self.helper.form_method = "post"
         self.helper.form_tag = True
@@ -166,6 +166,7 @@ class AccessoryCheckoutForm(BaseCheckoutForm):
         qty = cleaned_data.get("qty")
         source_location = cleaned_data.get("from_location")
         if self.accessory and qty and source_location:
+            # unscoped-objects: stock check anchored to already-scoped self.accessory and validated source_location
             stock_qty = (
                 AccessoryStock.objects.filter(
                     accessory=self.accessory,
@@ -210,6 +211,6 @@ class AccessoryStockModalForm(TenantScopedFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["location"].queryset = Location.objects.all().select_related("site")
+        self.fields["location"].queryset = self.fields["location"].queryset.select_related("site")
         self.helper = FormHelper()
         self.helper.form_tag = False

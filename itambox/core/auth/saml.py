@@ -67,6 +67,7 @@ def _live_tenant(slug):
     unscoped and must not retain a model class across app-registry lifecycles.
     """
     tenant_model = tenant_scope.tenant_model()
+    # unscoped: anonymous SAML endpoint resolves target tenant by slug before tenant context exists
     return tenant_model._base_manager.filter(slug=slug, deleted_at__isnull=True).first()
 
 
@@ -87,6 +88,7 @@ def _configured_saml_tenant(slug):
 
 def _is_sole_live_tenant(slug):
     tenant_model = tenant_scope.tenant_model()
+    # unscoped: anonymous SAML checks whether exactly one live tenant exists for default config
     live_slugs = list(
         tenant_model._base_manager.filter(deleted_at__isnull=True).order_by("pk").values_list("slug", flat=True)[:2]
     )
@@ -239,6 +241,7 @@ def _has_active_membership(user, tenant):
     if tenant is None:
         return False
     membership_model = apps.get_model("organization", "Membership")
+    # unscoped: SAML login checks active membership for explicit (user, tenant) before session binding
     return membership_model._base_manager.filter(user=user, tenant=tenant, is_active=True).exists()
 
 

@@ -74,7 +74,24 @@ UNSCOPED_ATTRIBUTES = frozenset({"_base_manager", "all_objects"})
 EXPLICIT_SCOPE_MANAGER_NAMES = frozenset({"ExplicitScopeManager", "ExplicitScopeSoftDeleteManager"})
 EXPLICIT_SCOPE_QUERYSET_NAMES = frozenset({"TenantScopingQuerySet", "TenantScopingSoftDeleteQuerySet"})
 SCOPED_QUERYSET_METHODS = frozenset({"for_scope", "filter_by_tenant"})
+SCOPED_WRAPPER_CALLS = frozenset({"scoped_queryset"})
 UNSCOPED_OBJECTS_SAFE_METHODS = frozenset({"create", "bulk_create", "none"})
+# Framework base classes/mixins that narrow declarative class-body querysets
+# (``queryset = ...`` and field ``queryset=`` attributes) at request time.
+# Class-body ``unscoped-objects`` references on proven subclasses of these bases
+# are exempt; function/method bodies inside them remain governed.
+DECLARATIVE_SCOPING_BASE_CLASSES = frozenset(
+    {
+        "BaseModelSerializer",
+        "BaseViewSet",
+        "BulkViewMixin",
+        "ObjectListView",
+        "SecuredObjectActionMixin",
+        "TenantScopedFilterSetMixin",
+        "TenantScopedFormMixin",
+        "TenantScopingViewMixin",
+    }
+)
 # Words in a path component (split on ``_`` and ``.``) that put a module in the
 # presentation, service, task, schema, signal, filter or auth layer the
 # unscoped rule governs.
@@ -184,6 +201,8 @@ def is_model_path(relative_path):
 
 
 def _dotted_leaf(node):
+    if isinstance(node, ast.Subscript):
+        node = node.value
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
@@ -289,6 +308,43 @@ def discover_explicit_scope_models(root, targets):
     return _propagate_model_subclasses(direct_bases, models, non_explicit)
 
 
+def _record_direct_class_bases(tree, direct_bases):
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            bases = [name for base in node.bases if (name := _dotted_leaf(base))]
+            direct_bases.setdefault(node.name, []).extend(bases)
+
+
+def _propagate_scoping_classes(direct_bases):
+    scoping_classes = set(DECLARATIVE_SCOPING_BASE_CLASSES)
+    changed = True
+    while changed:
+        changed = False
+        for cls, bases in direct_bases.items():
+            if cls not in scoping_classes and any(base in scoping_classes for base in bases):
+                scoping_classes.add(cls)
+                changed = True
+    return frozenset(scoping_classes)
+
+
+def discover_declarative_scoping_classes(root, targets):
+    """Discover subclasses of framework bases that scope class-body querysets at request time."""
+    direct_bases = {}
+    for path, relative_path in iter_source_files(root, targets):
+        if is_test_path(relative_path):
+            continue
+        try:
+            source = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise PolicyError(f"cannot read {relative_path}: {exc}") from exc
+        try:
+            tree = ast.parse(source, filename=relative_path)
+        except SyntaxError as exc:
+            raise PolicyError(f"cannot parse {relative_path}: {exc}") from exc
+        _record_direct_class_bases(tree, direct_bases)
+    return _propagate_scoping_classes(direct_bases)
+
+
 def _chained_attributes(node, parents):
     """Collect chained attribute names following ``node`` (e.g. ``M.objects.a().b()`` -> ``['a', 'b']``)."""
     attrs = []
@@ -308,11 +364,19 @@ def _chained_attributes(node, parents):
 class _HatchCollector(ast.NodeVisitor):
     """Collect every rule hit with its enclosing scope path and statement."""
 
-    def __init__(self, check_unscoped, check_provider_slot, check_source_text, explicit_scope_models=frozenset()):
+    def __init__(
+        self,
+        check_unscoped,
+        check_provider_slot,
+        check_source_text,
+        explicit_scope_models=frozenset(),
+        declarative_scoping_classes=frozenset(),
+    ):
         self.check_unscoped = check_unscoped
         self.check_provider_slot = check_provider_slot
         self.check_source_text = check_source_text
         self.explicit_scope_models = explicit_scope_models
+        self.declarative_scoping_classes = declarative_scoping_classes
         self.parents = {}
         self.scope = []
         self.statements = []
@@ -341,10 +405,28 @@ class _HatchCollector(ast.NodeVisitor):
         context = "/".join(_scope_label(item) for item in self.scope)
         self.hits.append((rule, node, context, self.statements[-1] if self.statements else None))
 
+    def _in_declarative_scoping_class(self):
+        return (
+            bool(self.scope)
+            and isinstance(self.scope[-1], ast.ClassDef)
+            and not any(isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) for item in self.scope)
+            and self.scope[-1].name in self.declarative_scoping_classes
+        )
+
+    def _passed_to_scoped_wrapper(self, node):
+        parent = self.parents.get(node)
+        if isinstance(parent, ast.keyword):
+            parent = self.parents.get(parent)
+        return isinstance(parent, ast.Call) and _dotted_leaf(parent.func) in SCOPED_WRAPPER_CALLS
+
     def _is_unscoped_objects_read(self, node):
         if node.attr != "objects" or not self.explicit_scope_models:
             return False
         if _dotted_leaf(node.value) not in self.explicit_scope_models:
+            return False
+        if self._in_declarative_scoping_class():
+            return False
+        if self._passed_to_scoped_wrapper(node):
             return False
         chained = _chained_attributes(node, self.parents)
         if any(attr in SCOPED_QUERYSET_METHODS for attr in chained):
@@ -436,6 +518,7 @@ def _rules_for(relative_path):
 def collect_findings(root, targets):
     """Scan sources for unannotated and annotated escape-hatch occurrences."""
     explicit_scope_models = discover_explicit_scope_models(root, targets)
+    declarative_scoping_classes = discover_declarative_scoping_classes(root, targets)
     findings = collections.Counter()
     annotated = collections.Counter()
     malformed = []
@@ -451,7 +534,11 @@ def collect_findings(root, targets):
             tree = ast.parse(source, filename=relative_path)
         except SyntaxError as exc:
             raise PolicyError(f"cannot parse {relative_path}: {exc}") from exc
-        collector = _HatchCollector(*flags, explicit_scope_models=explicit_scope_models)
+        collector = _HatchCollector(
+            *flags,
+            explicit_scope_models=explicit_scope_models,
+            declarative_scoping_classes=declarative_scoping_classes,
+        )
         collector.collect(tree)
         lines = source.splitlines()
         for rule, node, context, statement in collector.hits:
@@ -478,7 +565,9 @@ def compute_policy_fingerprint(targets):
         "explicit_scope_manager_names": sorted(EXPLICIT_SCOPE_MANAGER_NAMES),
         "explicit_scope_queryset_names": sorted(EXPLICIT_SCOPE_QUERYSET_NAMES),
         "scoped_queryset_methods": sorted(SCOPED_QUERYSET_METHODS),
+        "scoped_wrapper_calls": sorted(SCOPED_WRAPPER_CALLS),
         "unscoped_objects_safe_methods": sorted(UNSCOPED_OBJECTS_SAFE_METHODS),
+        "declarative_scoping_base_classes": sorted(DECLARATIVE_SCOPING_BASE_CLASSES),
         "provider_slot_name": PROVIDER_SLOT_NAME,
         "source_text_attributes": {key: sorted(value) for key, value in sorted(SOURCE_TEXT_ATTRIBUTES.items())},
         "source_text_names": sorted(SOURCE_TEXT_NAMES),

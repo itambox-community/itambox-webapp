@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.forms import TenantScopedFormMixin
+from core.managers import Scope
 from organization.access import (
     accessible_tenant_ids,
     get_ancestor_tenant_group_ids,
@@ -41,6 +42,7 @@ class TenantResourceGrantForm(TenantScopedFormMixin, forms.ModelForm):
             # never the owner itself. _base_manager: the candidates are by
             # definition OTHER tenants, which the scoped manager (and the
             # ModelChoiceField monkey-patch) would hide.
+            # unscoped-objects: candidate grantees are other tenants managed by owner_tenant
             candidate_ids = set(
                 Tenant.objects.filter(
                     managed_by=owner_tenant,
@@ -54,6 +56,7 @@ class TenantResourceGrantForm(TenantScopedFormMixin, forms.ModelForm):
                     owner_tenant.group_id,
                     live_only=True,
                 )
+                # unscoped-objects: candidate grantees include sibling/ancestor-group tenants in owner's group tree
                 candidate_ids |= set(
                     Tenant.objects.filter(
                         group_id__in=root_ids,
@@ -61,13 +64,12 @@ class TenantResourceGrantForm(TenantScopedFormMixin, forms.ModelForm):
                     ).values_list("pk", flat=True)
                 )
             candidate_ids.discard(owner_tenant.pk)
+            # unscoped-objects: restricted to explicitly computed candidate_ids above
             self.fields["grantee_tenant"].queryset = Tenant.objects.filter(
                 pk__in=candidate_ids,
                 deleted_at__isnull=True,
             ).order_by("name")
-        # Tenant groups stay on the scoped default manager: the monkey-patch
-        # narrows the choices to groups the acting user can see.
-        self.fields["grantee_tenant_group"].queryset = TenantGroup.objects.all().order_by("name")
+        self.fields["grantee_tenant_group"].queryset = TenantGroup.objects.for_scope(Scope.current()).order_by("name")
 
         self.helper = FormHelper()
         self.helper.form_tag = False

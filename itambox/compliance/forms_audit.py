@@ -22,6 +22,7 @@ class AssetAuditForm(TenantScopedFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         asset = kwargs.pop("asset", None)
         super().__init__(*args, **kwargs)
+        # unscoped-objects: narrowed immediately below by apply_tenant_scoped_choices(self)
         self.fields["location"] = forms.ModelChoiceField(
             queryset=Location.objects.all(),
             required=True,
@@ -70,6 +71,7 @@ class AuditSessionForm(TenantScopedFormMixin, forms.ModelForm):
             member_tenant_ids = Membership.objects.filter(user=request.user, is_active=True).values_list(
                 "tenant_id", flat=True
             )
+            # unscoped-objects: restricted to user's active memberships and narrowed by apply_tenant_scoped_choices(self)
             self.fields["tenant"] = forms.ModelChoiceField(
                 queryset=Tenant.objects.filter(pk__in=member_tenant_ids),
                 required=False,
@@ -78,6 +80,7 @@ class AuditSessionForm(TenantScopedFormMixin, forms.ModelForm):
                 widget=forms.Select(attrs={"class": "form-select", "data-tom-select": ""}),
             )
         else:
+            # unscoped-objects: narrowed immediately below by apply_tenant_scoped_choices(self)
             self.fields["tenant"] = forms.ModelChoiceField(
                 queryset=Tenant.objects.all(),
                 required=False,
@@ -86,6 +89,7 @@ class AuditSessionForm(TenantScopedFormMixin, forms.ModelForm):
                 widget=forms.Select(attrs={"class": "form-select", "data-tom-select": ""}),
             )
 
+        # unscoped-objects: narrowed immediately below by apply_tenant_scoped_choices(self)
         self.fields["location"] = forms.ModelChoiceField(
             queryset=Location.objects.all(),
             required=False,

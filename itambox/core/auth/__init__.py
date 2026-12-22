@@ -141,6 +141,7 @@ class MembershipBackend:
                     return tenants
             Tenant = apps.get_model("organization", "Tenant")
             ids, valid_until = accessible_tenant_ids_with_expiry(user_obj)
+            # unscoped: auth backend resolves live tenants for already-computed accessible_tenant_ids
             tenants = list(
                 Tenant._base_manager.filter(
                     pk__in=ids,
@@ -161,6 +162,7 @@ class MembershipBackend:
         # live_only: prune soft-deleted subgroups exactly like filter_by_tenant's
         # walk, so the gate never counts a tenant the scoped querysets will hide.
         ids, valid_until = accessible_tenant_ids_with_expiry(user_obj)
+        # unscoped: auth backend resolves live tenants within the active group for accessible_tenant_ids
         tenants = list(
             Tenant._base_manager.filter(
                 pk__in=ids,
@@ -201,6 +203,7 @@ class MembershipBackend:
         # happen — reach rides on a membership — but fail towards a valid context).
         reachable = managed_accessible_tenant_ids(user_obj)
         if reachable:
+            # unscoped: auth backend resolves deterministic ambient tenant from managed_accessible_tenant_ids
             tenant = Tenant._base_manager.filter(pk__in=reachable).order_by("name").first()
             if tenant is not None:
                 return tenant

@@ -170,7 +170,7 @@ class SubscriptionForm(TenantScopedFormMixin, CrispyFormMixin, CustomFieldModelF
         super().__init__(*args, **kwargs)
         # Rescope the tenant-owned `cost_center` FK per request (import-frozen
         # unscoped — would expose/permit another tenant's cost center).
-        self.fields["cost_center"].queryset = CostCenter.objects.all()
+        self.fields["cost_center"].queryset = CostCenter.objects.for_scope(Scope.current())
         self.fields["cost_center"].label_from_instance = lambda cost_center: (
             f"{cost_center.code}: {cost_center.name}" if cost_center.code else cost_center.name
         )
@@ -503,10 +503,12 @@ class SubscriptionCheckoutForm(TenantScopedFormMixin, forms.Form):
 
         # If tenant is restricted, filter candidates
         if subscription and subscription.tenant:
+            # unscoped-objects: explicitly scoped to subscription.tenant
             self.fields["assigned_holder"].queryset = AssetHolder.objects.filter(tenant=subscription.tenant).order_by(
                 "last_name", "first_name"
             )
             self.fields["asset"].queryset = Asset.issuable().filter(tenant=subscription.tenant).order_by("name")
+            # unscoped-objects: explicitly scoped to subscription.tenant
             self.fields["location"].queryset = Location.objects.filter(tenant=subscription.tenant).order_by("name")
 
         self.helper = FormHelper()

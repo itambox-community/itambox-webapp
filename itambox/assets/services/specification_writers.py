@@ -125,6 +125,7 @@ def merge_generic_asset_data(
         raise ValidationError("A positive Asset ID is required.")
 
     with transaction.atomic():
+        # unscoped-objects: locks asset by pk; _authorization_for_asset enforces actor tenant authorization below
         asset = Asset.objects.select_for_update().filter(pk=asset_id, deleted_at__isnull=True).first()
         if asset is None:
             raise ValidationError("The Asset no longer exists.")
@@ -159,6 +160,7 @@ def authorize_generic_owner_scope(
         if not allow_global or not user.has_perm(permission):
             raise PermissionDenied("Generic owner data requires an authorized tenant or global owner.")
         return
+    # unscoped-objects: loads target tenant by explicit tenant_id to run authorize_tenant_operation
     tenant = Tenant.objects.filter(pk=tenant_id, deleted_at__isnull=True).first()
     if tenant is None or not authorize_tenant_operation(user, tenant, permission):
         raise PermissionDenied("The actor is not authorized for this generic owner.")
@@ -220,6 +222,7 @@ def apply_asset_specification_patch(
     asset_type_id: int | None = None,
 ) -> object:
     """Apply mapped writer values through the canonical revision/auth command."""
+    # unscoped-objects: loads asset by pk; _authorization_for_asset enforces actor tenant authorization below
     asset = Asset.objects.filter(pk=asset_id, deleted_at__isnull=True).first()
     if asset is None:
         raise ValidationError("The Asset no longer exists.")

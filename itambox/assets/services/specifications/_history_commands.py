@@ -551,6 +551,7 @@ def _preview_asset_locked(
     expected_definition_revision: str,
 ) -> HistoryCleanupPreviewResult:
     owner_ref = OwnerRefDTO("asset", asset_id)
+    # unscoped-objects: locks asset by pk; _asset_actor_or_rejection enforces actor authorization immediately below
     owner = Asset.objects.using(_DEFAULT_DB).select_for_update().filter(pk=asset_id, deleted_at__isnull=True).first()
     if owner is None:
         return unavailable()
@@ -605,6 +606,7 @@ def _cleanup_asset_locked(
     expected_definition_revision: str,
 ) -> OwnerMutationResult:
     owner_ref = OwnerRefDTO("asset", asset_id)
+    # unscoped-objects: locks asset by pk; _asset_actor_or_rejection enforces actor authorization immediately below
     owner = Asset.objects.using(_DEFAULT_DB).select_for_update().filter(pk=asset_id, deleted_at__isnull=True).first()
     if owner is None:
         return unavailable()

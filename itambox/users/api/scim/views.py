@@ -137,6 +137,7 @@ class SCIMTenantMixin:
             raise exceptions.ValidationError("tenant_slug is required")
 
         try:
+            # unscoped-objects: SCIM bootstrap resolves tenant by URL slug before set_current_tenant()
             self.tenant = Tenant.objects.get(slug=tenant_slug, is_provider=False, deleted_at__isnull=True)
         except Tenant.DoesNotExist:
             raise exceptions.NotFound("Tenant not found.") from None
@@ -335,6 +336,7 @@ class SCIMUserListView(SCIMTenantMixin, APIView):
         # A local holder with the same UPN is the durable identity anchor left by
         # SCIM deprovisioning. A bare username match must not claim a global or
         # foreign user; the API has no such implicit link.
+        # unscoped-objects: explicitly scoped to SCIM endpoint's self.tenant
         holder_exists = (
             AssetHolder.objects.filter(tenant=self.tenant, upn=username)
             .filter(Q(user__isnull=True) | Q(user=user))
@@ -502,6 +504,7 @@ class SCIMUserDetailView(SCIMTenantMixin, APIView):
                 membership.delete()
             # Revoke the login association but retain the holder as the durable
             # owner of every outstanding assignment and offboarding obligation.
+            # unscoped-objects: explicitly scoped to SCIM endpoint's self.tenant
             for holder in AssetHolder.objects.select_for_update().filter(user=user, tenant=self.tenant).order_by("pk"):
                 holder.user = None
                 update_fields = ["user", "updated_at"]

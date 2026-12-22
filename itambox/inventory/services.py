@@ -133,6 +133,7 @@ def checkout_inventory_item(
         item = type(item).objects.select_for_update().with_counts().get(pk=item.pk)
         source_stock = None
         if source_location is not None:
+            # unscoped-objects: reloads source pool location by pk (may belong to a granting owner tenant)
             source_location = Location.objects.get(
                 pk=source_location.pk,
                 deleted_at__isnull=True,
@@ -200,6 +201,7 @@ def checkout_inventory_item(
 def validate_checkout_targets(holder, location, asset):
     active_tenant = get_current_tenant()
     active_tenant_id = getattr(active_tenant, "pk", None)
+    # unscoped-objects: verifies active_tenant_id is live by pk
     if (
         active_tenant_id is None
         or not Tenant.objects.filter(
@@ -521,6 +523,7 @@ def _checkin_assignment(assignment_model, stock_model, item_field, assignment_pk
 def _authorized_return_assignment(assignment_model, assignment_pk, user, perm, *, lock=False):
     active_tenant = get_current_tenant()
     active_tenant_id = getattr(active_tenant, "pk", None)
+    # unscoped-objects: verifies active_tenant_id is live by pk before scoping return assignment
     live_active = (
         active_tenant_id is not None
         and Tenant.objects.filter(
@@ -701,6 +704,7 @@ def _license_pools(license_ids, tenant):
     """
     if not license_ids:
         return {}
+    # unscoped-objects: explicitly scoped to kit's target tenant
     rows = (
         License.objects.filter(pk__in=license_ids, tenant=tenant, deleted_at__isnull=True)
         .with_counts()

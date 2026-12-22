@@ -138,6 +138,7 @@ class TenantForm(TenantScopedFormMixin, forms.ModelForm):
         if is_superuser:
             # Unscoped base manager: the managing-tenant picker must list every
             # live root provider regardless of the active-tenant context.
+            # unscoped-objects: superuser picker lists every live root provider regardless of active tenant
             managed_by_qs = Tenant.objects.filter(
                 is_provider=True,
                 managed_by__isnull=True,
@@ -151,6 +152,7 @@ class TenantForm(TenantScopedFormMixin, forms.ModelForm):
             # must use the exact object-level add_tenant decision for each live,
             # root provider. Filtering by mere visibility/access would leak
             # providers that the actor cannot use for onboarding.
+            # unscoped-objects: enumerates live root providers to filter by object-level add_tenant permission below
             candidate_providers = Tenant.objects.filter(
                 is_provider=True,
                 managed_by__isnull=True,
@@ -163,6 +165,7 @@ class TenantForm(TenantScopedFormMixin, forms.ModelForm):
                 and getattr(requesting_user, "is_authenticated", False)
                 and requesting_user.has_perm("organization.add_tenant", obj=provider)
             }
+            # unscoped-objects: restricted to eligible_provider_ids authorized via add_tenant above
             self.fields["managed_by"].queryset = Tenant.objects.filter(
                 pk__in=eligible_provider_ids,
                 is_provider=True,

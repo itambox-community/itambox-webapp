@@ -324,6 +324,7 @@ def _update_asset_locked(
     expected_definition_revision: DefinitionRevision,
     patch: SpecificationPatchDTO,
 ) -> OwnerMutationResult:
+    # unscoped-objects: locks asset by pk; _reauthorize_asset_update enforces actor authorization immediately below
     owner = Asset.objects.using(_DEFAULT_DB).select_for_update().filter(pk=owner_id, deleted_at__isnull=True).first()
     if owner is None:
         return unavailable()

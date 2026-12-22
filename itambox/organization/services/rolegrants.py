@@ -206,6 +206,7 @@ def managed_target_tenants_qs(tenant: Optional[Tenant]) -> QuerySet[Tenant]:
     An unknown tenant falls back to every live tenant for rendering only —
     INV-4 is enforced against the submitted tenant during plan validation.
     """
+    # unscoped-objects: rendering choices for managed reach; narrowed to managed_by=tenant when known and validated by INV-4
     qs = Tenant.objects.filter(deleted_at__isnull=True)
     if tenant is not None:
         qs = qs.filter(managed_by=tenant)

@@ -157,6 +157,7 @@ def _validate_explicit_managed_scope(
     # every concrete target tenant; otherwise an own-tenant Admin grant could be
     # combined with an unrelated read-only/empty coverage grant to manufacture
     # Admin access in that customer.
+    # unscoped-objects: loads requested target tenants to verify grantor holds permissions in each
     targets = list(
         Tenant.objects.filter(
             pk__in=requested_tenant_ids,
@@ -274,6 +275,7 @@ def _has_live_tenant_group_scope(scope: RoleGrantScope, role: Role) -> bool:
     target_group = scope.tenant_group
     if target_group is None or target_group.deleted_at is not None:
         return False
+    # unscoped-objects: checks whether role's provider still manages a live tenant in target_group subtree
     return bool(
         Tenant.objects.filter(
             managed_by_id=role.tenant_id,

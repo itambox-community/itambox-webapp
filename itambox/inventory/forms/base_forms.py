@@ -50,9 +50,11 @@ class BaseCheckoutForm(TenantScopedFormMixin, forms.Form):
             # target (and expose in the dropdown) another tenant's holders,
             # locations or assets. Subclasses contribute their own Location
             # source field (source_location / from_location), scoped below.
+            # unscoped-objects: explicitly scoped to scope_tenant
             self.fields["assigned_holder"].queryset = AssetHolder.objects.filter(tenant=scope_tenant).order_by(
                 "last_name", "first_name"
             )
+            # unscoped-objects: explicitly scoped to scope_tenant
             self.fields["assigned_location"].queryset = (
                 Location.objects.filter(tenant=scope_tenant).select_related("site").order_by("site__name", "name")
             )

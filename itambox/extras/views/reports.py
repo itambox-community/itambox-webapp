@@ -727,6 +727,7 @@ class ReportTemplatePreviewView(CapabilityRequiredMixin, PermissionRequiredMixin
         selected_tenant_id = request.POST.get("tenant")
         active_tenant = None
         if selected_tenant_id and request.user.is_superuser:
+            # unscoped-objects: superuser preview explicitly selects target tenant by pk
             active_tenant = Tenant.objects.filter(pk=selected_tenant_id).first()
         else:
             active_tenant = get_current_tenant()
@@ -735,6 +736,7 @@ class ReportTemplatePreviewView(CapabilityRequiredMixin, PermissionRequiredMixin
         selected_filter_tenant_ids = request.POST.getlist("filter_tenants")
         filter_tenants = []
         if selected_filter_tenant_ids and request.user.is_superuser:
+            # unscoped-objects: superuser preview explicitly selects multi-tenant filter list by pk
             filter_tenants = list(Tenant.objects.filter(pk__in=selected_filter_tenant_ids))
 
         # Create dynamic in-memory ReportTemplate object

@@ -123,6 +123,7 @@ class KitBulkImportForm(BulkImportForm):
         if not name:
             raise ValidationError(_('"name" is required.'))
         existing = Kit.objects.for_scope(Scope.current()).filter(name=name, tenant=tenant).first()
+        # unscoped-objects: checks global name collision across shared/foreign kits to avoid IntegrityError
         if existing is None and Kit.objects.filter(name=name).exists():
             raise ValidationError(
                 _("A kit named '%(name)s' is shared or not available and is never modified.") % {"name": name}

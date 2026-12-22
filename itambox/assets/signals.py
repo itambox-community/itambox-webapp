@@ -20,6 +20,7 @@ def ensure_canonical_missing_status(sender, using, **kwargs):
     """Restore required reference data after migrate and test-database flushes."""
     if sender.label != "assets":
         return
+    # unscoped: post_migrate seeds global reference status before any tenant context exists
     StatusLabel._base_manager.using(using).get_or_create(
         slug="missing",
         defaults={"name": "Missing", "type": StatusLabel.TYPE_UNDEPLOYABLE, "color": "dc3545"},
@@ -109,6 +110,7 @@ def auto_fulfill_asset_requests(sender, instance, created, **kwargs):
             if not isinstance(assignee, AssetHolder):
                 return
 
+            # unscoped-objects: post_save signal explicitly filters open requests to asset.tenant
             units = (
                 AssetRequest.objects.filter(
                     status__in=[RequestStatusChoices.PENDING, RequestStatusChoices.APPROVED],
@@ -129,6 +131,7 @@ def auto_fulfill_asset_requests(sender, instance, created, **kwargs):
             _mark_request_fulfilled(unit, instance, asset=asset)
 
             if unit.parent_id:
+                # unscoped: lock parent request row within asset.tenant_id during signal fulfillment
                 parent = AssetRequest._base_manager.select_for_update().get(
                     pk=unit.parent_id,
                     tenant_id=asset.tenant_id,

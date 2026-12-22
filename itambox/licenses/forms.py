@@ -267,6 +267,7 @@ class LicenseCheckOutForm(TenantScopedFormMixin, forms.Form):
 
         # If tenant is restricted, filter candidates
         if license_obj and license_obj.tenant:
+            # unscoped-objects: explicitly scoped to license_obj.tenant
             self.fields["assigned_holder"].queryset = AssetHolder.objects.filter(tenant=license_obj.tenant).order_by(
                 "last_name", "first_name"
             )

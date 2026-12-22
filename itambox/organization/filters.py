@@ -185,7 +185,9 @@ def _tenant_filter_managed_by_queryset(request):
     """
     user = getattr(request, "user", None)
     if not (user and getattr(user, "is_authenticated", False)):
+        # unscoped: empty queryset for unauthenticated requests
         return Tenant._base_manager.none()
+    # unscoped: provider-tenant candidates narrowed below to superuser or user's accessible/managed tenants
     managers = Tenant._base_manager.filter(is_provider=True, deleted_at__isnull=True)
     if user.is_superuser:
         return managers
@@ -193,6 +195,7 @@ def _tenant_filter_managed_by_queryset(request):
     # risks an import cycle during app loading.
     from organization.access import accessible_tenant_ids
 
+    # unscoped: resolves managing provider IDs solely from accessible_tenant_ids(user)
     manager_ids = set(
         Tenant._base_manager.filter(
             pk__in=accessible_tenant_ids(user),
@@ -321,6 +324,7 @@ def _user_queryset(request):
 
 class RoleFilterSet(BaseOrgFilterSet):
     tag = None  # Role has no tags field
+    # unscoped: BaseFilterSet narrows tenant filter choices to the active request scope at __init__
     tenant = django_filters.ModelChoiceFilter(
         queryset=Tenant._base_manager.filter(deleted_at__isnull=True),
         widget=forms.Select(attrs={"class": "form-select"}),
@@ -345,12 +349,14 @@ class RoleFilterSet(BaseOrgFilterSet):
 
 class MembershipFilterSet(BaseOrgFilterSet):
     tag = None
+    # unscoped: BaseFilterSet narrows tenant filter choices to the active request scope at __init__
     tenant = django_filters.ModelChoiceFilter(
         queryset=Tenant._base_manager.filter(deleted_at__isnull=True),
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     # Filter through the grant relation; distinct prevents a membership with
     # several matching scopes from appearing more than once.
+    # unscoped: BaseFilterSet narrows role filter choices to the active request scope at __init__
     role = django_filters.ModelMultipleChoiceFilter(
         field_name="role_grants__role",
         method="filter_role",

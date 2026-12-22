@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from assets.models import AssetMaintenance
+from core.managers import Scope
 
 
 class StatusModelChoiceField(forms.ModelChoiceField):
@@ -26,7 +27,9 @@ def selectable_repair_maintenances(current_id=None):
     field. The already-linked row is the only one read unscoped - it has to be
     resolvable although the recycle bin hides it.
     """
-    queryset = AssetMaintenance.objects.filter(maintenance_type=AssetMaintenance.MAINTENANCE_TYPE_REPAIR)
+    queryset = AssetMaintenance.objects.for_scope(Scope.current()).filter(
+        maintenance_type=AssetMaintenance.MAINTENANCE_TYPE_REPAIR
+    )
     if current_id:
         # unscoped: an already-linked maintenance stays selectable even soft-deleted
         queryset = queryset | AssetMaintenance.all_objects.filter(pk=current_id)

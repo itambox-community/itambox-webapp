@@ -602,6 +602,7 @@ class SiteBulkImportForm(_ReferenceDataBulkImportForm):
             if attname not in mapped:
                 return None
             lookup[attname] = mapped[attname]
+        # unscoped-objects: explicitly scoped to active import tenant_id
         matches = list(Site.objects.filter(tenant_id=tenant.pk, **lookup)[:2])
         if len(matches) > 1:
             raise ValidationError(_("More than one existing object matches the update key."))
@@ -642,6 +643,7 @@ class ContactBulkImportForm(_ReferenceDataBulkImportForm):
             if attname not in mapped:
                 return None
             lookup[attname] = mapped[attname]
+        # unscoped-objects: explicitly scoped to active import tenant_id
         matches = list(Contact.objects.filter(tenant_id=tenant.pk, **lookup)[:2])
         if len(matches) > 1:
             raise ValidationError(
@@ -782,6 +784,7 @@ class WarrantyBulkImportForm(BulkImportForm):
         if key in self._batch_keys:
             return True
         asset_id, warranty_type, start_date, end_date = key
+        # unscoped-objects: duplicate check anchored to already-scoped asset_id
         return Warranty.objects.filter(
             asset_id=asset_id, warranty_type=warranty_type, start_date=start_date, end_date=end_date
         ).exists()

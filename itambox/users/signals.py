@@ -20,6 +20,7 @@ def user_pre_save(sender: object, instance: object, **kwargs: object) -> None:
     if not get_current_request_id():
         return
     if instance.pk:
+        # unscoped: pre_save audit snapshot reloads persisted User row by pk
         orig = User._base_manager.filter(pk=instance.pk).first()
         if orig:
             base_excluded = ["password", "last_login", "updated_at"]

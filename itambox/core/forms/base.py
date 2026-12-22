@@ -69,6 +69,7 @@ def tenant_rows_exist() -> bool:
     """
     Tenant = apps.get_model("organization", "Tenant")
     try:
+        # unscoped-objects: global existence check for whether any Tenant row exists in the deployment
         return Tenant.objects.exists()
     except (ProgrammingError, OperationalError):
         return False

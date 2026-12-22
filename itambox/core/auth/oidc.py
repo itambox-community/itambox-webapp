@@ -188,6 +188,7 @@ def _get_usable_oidc_tenant(tenant_slug, session):
     """Resolve a live, configured tenant without falling back to global OIDC."""
     tenant_model = tenant_scope.tenant_model()
     try:
+        # unscoped: anonymous OIDC login resolves target tenant by slug before tenant context exists
         tenant = tenant_model._base_manager.get(slug=tenant_slug, deleted_at__isnull=True)
     except tenant_model.DoesNotExist:
         session.pop("oidc_tenant_slug", None)
@@ -351,6 +352,7 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
 
     def _select_identity_binding(self, identity, *, for_update=False):
         IdentityModel = _oidc_identity_model()
+        # unscoped: OIDC login looks up global (issuer, subject) identity binding before session binding
         queryset = IdentityModel._base_manager.select_related("user")
         if for_update:
             queryset = queryset.select_for_update(of=("self",))
@@ -381,6 +383,7 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
     def _former_oidc_candidates(self, claims):
         email = claims.get("email")
         if isinstance(email, str) and email:
+            # unscoped: OIDC login checks legacy user candidates by email across the platform
             users = self.UserModel._base_manager.filter(email__iexact=email)
             if users.exists():
                 return users
@@ -388,6 +391,7 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
         username = email or claims.get("sub") or "oidc_user"
         if not isinstance(username, str) or not username:
             username = "oidc_user"
+        # unscoped: OIDC login checks legacy user candidates by username across the platform
         return self.UserModel._base_manager.filter(username=username)
 
     def _username_candidates(self, claims):
@@ -427,6 +431,7 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
                 binding = self._select_identity_binding(identity, for_update=True)
                 if binding is not None:
                     return binding.pk, binding.user_id
+                # unscoped: OIDC username allocation checks global username uniqueness after IntegrityError
                 if self.UserModel._base_manager.filter(username=username).exists():
                     continue
                 _raise_identity_error(
@@ -444,6 +449,7 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
                     _set_oidc_transaction_timeouts(cursor)
 
                 IdentityModel = _oidc_identity_model()
+                # unscoped: OIDC phase B locks the identity binding row by pk before session binding
                 binding = IdentityModel._base_manager.select_for_update(of=("self",)).filter(pk=binding_id).first()
                 if binding is None or binding.user_id != expected_user_id:
                     _raise_identity_error(
@@ -456,6 +462,7 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
                 # The binding lock is the only adapter-owned row lock in Phase B.
                 # The organization port owns the normative Tenant -> User -> aggregate
                 # lock order; loading User here must remain non-locking.
+                # unscoped: OIDC phase B loads the bound user by pk without locking
                 user = self.UserModel._base_manager.get(pk=binding.user_id)
                 if not getattr(user, "can_login", True):
                     return user
@@ -466,10 +473,12 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
                     return user
 
                 tenant_model = tenant_scope.tenant_model()
+                # unscoped: OIDC phase B reloads customer and managing provider tenants by pk for provisioning
                 customer_tenant = tenant_model._base_manager.get(pk=current_tenant.pk)
                 groups = self._normalized_groups(claims)
                 provider_tenant = None
                 if customer_tenant.managed_by_id and groups:
+                    # unscoped: OIDC phase B loads managing provider tenant by pk for provider-staff provisioning
                     provider_tenant = tenant_model._base_manager.get(pk=customer_tenant.managed_by_id)
 
                 command = identity_provisioning.ExternalIdentityProvisioningCommand(
@@ -494,6 +503,7 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
                         exception_type=type(exc).__name__,
                     )
 
+                # unscoped: OIDC phase B reloads bound user by pk to re-check can_login after provisioning
                 current_user = self.UserModel._base_manager.get(pk=binding.user_id)
                 if not getattr(current_user, "can_login", True):
                     _raise_identity_error(

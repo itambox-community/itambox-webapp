@@ -4,6 +4,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from core.forms import FilterForm, TenantScopedFormMixin
+from core.managers import Scope
 from extras.models import Tag
 
 from ..filters import SiteFilterSet
@@ -77,7 +78,7 @@ class SiteForm(TenantScopedFormMixin, forms.ModelForm):
         self.helper.form_method = "post"
         self.helper.form_tag = True
 
-        self.fields["tenant"].queryset = Tenant.objects.all()
+        self.fields["tenant"].queryset = Tenant.objects.for_scope(Scope.current())
 
         self.helper.layout = Layout(
             "name",
