@@ -216,6 +216,10 @@ class TestProdSettingsPosture:
         assert prod.RATELIMIT_USE_X_FORWARDED_FOR is False
         assert prod.RATELIMIT_NUM_PROXIES == 1
 
+    def test_allowed_hosts_strips_whitespace_and_ignores_empty_entries(self):
+        prod = _load_prod({"ITAMBOX_ALLOWED_HOSTS": " itam.example.com , 127.0.0.1 , , localhost "})
+        assert prod.ALLOWED_HOSTS == ["itam.example.com", "127.0.0.1", "localhost"]
+
     def test_forwarded_for_trust_can_be_enabled_explicitly(self):
         prod = _load_prod(
             {

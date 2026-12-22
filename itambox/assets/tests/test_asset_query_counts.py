@@ -457,3 +457,42 @@ class AssetViewSetQueryCountAndCheckoutParityTests(_LinkedAssetFixture):
         self.assertEqual(response.status_code, 200)
         mocked_checkout.assert_called_once()
         self.assertIsNotNone(mocked_checkout.call_args.kwargs.get("request"))
+
+    def test_prefetched_asset_properties_execute_zero_extra_queries(self):
+        from decimal import Decimal
+
+        from django.db.models import Prefetch, Q, Sum
+        from django.db.models.functions import Coalesce
+
+        from assets.models import AssetAssignment
+
+        self._add_assets(3)
+        assets = list(
+            Asset.objects.filter(tenant=self.tenant)
+            .select_related("asset_role")
+            .annotate(
+                annotated_maintenance_cost=Coalesce(
+                    Sum("maintenances__cost", filter=Q(maintenances__deleted_at__isnull=True)),
+                    Decimal("0.00"),
+                )
+            )
+            .prefetch_related(
+                "warranties",
+                "component_allocations",
+                Prefetch(
+                    "assignments",
+                    queryset=AssetAssignment.objects.filter(is_active=True, deleted_at__isnull=True),
+                    to_attr="prefetched_active_assignments",
+                ),
+            )
+        )
+        self.assertEqual(len(assets), 3)
+
+        with CaptureQueriesContext(connection) as ctx:
+            for asset in assets:
+                _ = asset.current_warranty_end
+                _ = asset.total_cost_of_ownership
+                _ = asset.is_modular
+                _ = asset.has_active_assignment
+
+        self.assertEqual(len(ctx.captured_queries), 0, f"Unexpected N+1 queries: {ctx.captured_queries}")

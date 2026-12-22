@@ -189,3 +189,24 @@ class RateLimitAtomicAdmissionTestCase(SimpleTestCase):
         with override_settings(RATELIMIT_LIMIT=3):
             statuses = [self._run(caches["default"])[0].status_code for _ in range(5)]
         self.assertEqual(statuses, [200, 200, 200, 429, 429])
+
+    def test_admin_login_and_mfa_post_are_rate_limited(self):
+        downstream = mock.Mock(return_value=HttpResponse("ok"))
+
+        # /admin/login/ is rate-limited on every request
+        admin_cache = mock.Mock()
+        admin_cache.add.return_value = False
+        admin_cache.incr.return_value = 2
+        with mock.patch("itambox.ratelimit._get_cache", return_value=admin_cache):
+            response = RateLimitMiddleware(downstream)(RequestFactory().post("/admin/login/"))
+        self.assertEqual(response.status_code, 429)
+
+        # /accounts/mfa/ GET is allowed without consuming the POST brute-force budget
+        mfa_cache = mock.Mock()
+        mfa_cache.add.return_value = False
+        mfa_cache.incr.return_value = 2
+        with mock.patch("itambox.ratelimit._get_cache", return_value=mfa_cache):
+            get_resp = RateLimitMiddleware(downstream)(RequestFactory().get("/accounts/mfa/verify/"))
+            post_resp = RateLimitMiddleware(downstream)(RequestFactory().post("/accounts/mfa/verify/"))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertEqual(post_resp.status_code, 429)

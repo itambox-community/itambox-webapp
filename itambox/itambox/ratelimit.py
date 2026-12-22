@@ -63,17 +63,17 @@ class RateLimitMiddleware:
 
     def __call__(self, request):
         # Sensitive endpoints to rate limit by client IP
-        rate_limited_paths = [
+        rate_limited_paths = (
             "/accounts/login/",
             "/accounts/password_reset/",
-        ]
+            "/admin/login/",
+        )
+        post_only_rate_limited_paths = ("/accounts/mfa/",)
 
         path = request.path
-        is_limited = False
-        for p in rate_limited_paths:
-            if path.startswith(p):
-                is_limited = True
-                break
+        is_limited = any(path.startswith(p) for p in rate_limited_paths) or (
+            request.method == "POST" and any(path.startswith(p) for p in post_only_rate_limited_paths)
+        )
 
         if is_limited:
             ip = self.get_client_ip(request)

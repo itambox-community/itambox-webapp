@@ -1,18 +1,14 @@
-import datetime
 import logging
 import os
-from decimal import Decimal
-from uuid import UUID
 
 from django.apps import apps
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Model
-from django.db.models.fields.files import FieldFile
 from django.urls import NoReverseMatch, reverse
 from django.utils.module_loading import import_string
 from django.utils.text import slugify
 
+from core.serialization import serialize_object  # noqa: F401 -- re-exported for existing callers
 from itambox.constants import DEFAULT_PAGINATE_COUNT, PAGINATE_COUNT_CHOICES
 
 logger = logging.getLogger(__name__)
@@ -78,62 +74,6 @@ class ChoiceSet:
 
     def __iter__(self):
         yield from [(c[0], c[1]) for c in self.CHOICES]
-
-
-def serialize_object(obj: Model, extra_fields=None, exclude_fields=None) -> dict:
-    if not obj:
-        return None
-
-    if extra_fields is None:
-        extra_fields = set()
-    if exclude_fields is None:
-        exclude_fields = set()
-
-    data = {}
-    m2m_fields = {f.name for f in obj._meta.many_to_many}
-
-    for field in obj._meta.get_fields():
-        field_name = field.name
-
-        if field_name in exclude_fields:
-            continue
-
-        if not field.concrete or field.name == obj._meta.pk.name:
-            if field.name not in extra_fields:
-                continue
-
-        try:
-            field_value = getattr(obj, field_name)
-        except AttributeError:
-            continue
-
-        if field_name in m2m_fields:
-            if hasattr(field_value, "all"):
-                try:
-                    data[field_name] = sorted(list(field_value.values_list("pk", flat=True)))
-                # broad except: boundary-isolation: an unreadable M2M relation is recorded as empty
-                # rather than aborting the audited save
-                except Exception:
-                    data[field_name] = []
-            else:
-                data[field_name] = []
-        elif field.is_relation:
-            if field_value is not None:
-                data[field_name] = field_value.pk
-            else:
-                data[field_name] = None
-        else:
-            if isinstance(field_value, (datetime.date, datetime.datetime, datetime.time)):
-                data[field_name] = field_value.isoformat()
-            elif isinstance(field_value, (Decimal, UUID)):
-                data[field_name] = str(field_value)
-            else:
-                if isinstance(field_value, FieldFile):
-                    data[field_name] = field_value.name if field_value else None
-                else:
-                    data[field_name] = field_value
-
-    return data
 
 
 def get_content_type_by_natural_key(natural_key):

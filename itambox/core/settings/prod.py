@@ -113,7 +113,9 @@ if API_TOKEN_PEPPERS_STATE == ConfigState.UNSET.value:
 if FIELD_ENCRYPTION_KEYS_STATE == ConfigState.MALFORMED.value:
     raise ImproperlyConfigured(f"ITAMBOX_FIELD_ENCRYPTION_KEYS is malformed: {FIELD_ENCRYPTION_KEYS_ERROR}.")
 
-ALLOWED_HOSTS = os.environ.get("ITAMBOX_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS = [
+    host.strip() for host in os.environ.get("ITAMBOX_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()
+]
 
 # Origins trusted for unsafe (POST/PUT/...) cross-origin requests. Behind an
 # HTTPS proxy on a custom domain Django needs the scheme-qualified host here,

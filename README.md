@@ -48,7 +48,7 @@ ITAMbox is not an RMM, MDM, ticketing system, or ERP. It works alongside those t
 - **Multi-tenancy built for MSPs:** Strict tenant isolation enforced in the authorization layer, tenant groups, delegated administration, and time-bound cross-tenant resource grants.
 - **Compliance & auditability:** Custody receipts and e-sign handoffs, barcode/QR audit campaigns, full change history, retention controls, and soft-delete recovery.
 - **Customizable data model:** Custom fields, fieldsets, tags, label printing, saved filters, dashboards, configurable tables, and a built-in Report Designer (HTML, CSV, PDF, XLSX).
-- **APIs, identity & automation:** Tenant-scoped REST/OpenAPI and read-only GraphQL APIs, LDAP/SAML/OIDC/TOTP, SCIM provisioning, Intune discovery, bulk CSV import/export, webhooks, event rules, alerts, scheduled reports, and an experimental plugin API.
+- **APIs, identity & automation:** Tenant-scoped REST/OpenAPI and read-only GraphQL APIs, LDAP/SAML/OIDC/TOTP, SCIM provisioning, Intune discovery, bulk CSV import/export, webhooks, event rules, alerts, scheduled reports, and a Stable plugin API.
 
 ## Try the live demo
 

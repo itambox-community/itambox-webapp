@@ -1,16 +1,17 @@
 {% load static %}
-const CACHE_NAME = 'itambox-pwa-cache-v{{ settings.VERSION }}';
+{% load utility_tags %}
+const CACHE_NAME = 'itambox-pwa-cache-v{{ settings.VERSION }}-{% asset_version 'dist/itambox.js' %}';
 const OFFLINE_URL = '/offline/';
 
 // Core assets to pre-cache on service worker installation
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
-  '{% static 'dist/itambox.css' %}?v={{ settings.VERSION }}',
-  '{% static 'dist/itambox.js' %}?v={{ settings.VERSION }}',
-  '/static/dist/vendor/bootstrap.bundle.min.js',
-  '/static/dist/vendor/htmx.min.js',
-  '/static/pwa/icon-192.png',
-  '/static/pwa/icon-512.png'
+  '{% static 'dist/itambox.css' %}?v={{ settings.VERSION }}-{% asset_version 'dist/itambox.css' %}',
+  '{% static 'dist/itambox.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/itambox.js' %}',
+  '{% static 'dist/vendor/bootstrap.bundle.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/bootstrap.bundle.min.js' %}',
+  '{% static 'dist/vendor/htmx.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/htmx.min.js' %}',
+  '{% static 'pwa/icon-192.png' %}',
+  '{% static 'pwa/icon-512.png' %}'
 ];
 
 self.addEventListener('install', (event) => {

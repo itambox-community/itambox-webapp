@@ -57,11 +57,11 @@ inactive.
 | Alerts and Notifications | Stable | Enabled by default | [Alerts & Notifications](../usage/alerts-and-notifications.md) |
 | Alert Rules and Channels | Stable | Enabled by default; delivery requires an active rule and attached, enabled channels | [Alerts & Notifications](../usage/alerts-and-notifications.md) |
 | Webhooks and Event Rules | Stable | Enabled by default; delivery requires an enabled event rule and endpoint | [Webhooks & Automation](../usage/webhooks-and-automation.md) |
-| Role Grants | Stable | Enabled by default (security-critical) | — |
+| Role Grants | Stable | Enabled by default (security-critical) | [Tenant Role](../models/organization/tenantrole.md) |
 | Tenant Resource Grants | Stable | Enabled by default (security-critical) | [Resource Grant Expiry](resource-grant-expiry.md) |
 | Purchase Orders and Contracts | Stable | Enabled by default | [Contracts & Purchase Orders](../usage/contracts-and-purchase-orders.md) |
 | Asset Request Procurement Seam | Stable | Always on | [Asset Requests](../usage/asset-requests-and-reservations.md) |
-| SaaS Subscriptions | Stable | Enabled by default | — |
+| SaaS Subscriptions | Stable | Enabled by default | [Subscription](../models/subscriptions/subscription.md) |
 | SCIM Provisioning | Stable | Always on; provisioning requires an administrator-configured identity provider and a scoped, write-enabled token | [SCIM Provisioning](../integration/scim.md) |
 | Plugin System | Stable | Always on; zero configured plugins by default (operators install and enable plugins via `ITAMBOX_PLUGINS`) | [Plugin guide](../plugins/getting_started.md) |
 
