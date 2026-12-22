@@ -17,13 +17,14 @@ def encrypted_field_specs():
     # inline imports: app-registry: these model modules must not load before the app registry is ready
     from compliance.models import SignatureProviderConfig
     from core.models import EmailSettings
-    from extras.models import WebhookEndpoint
+    from extras.models import WebhookDelivery, WebhookEndpoint
     from licenses.models import License
 
     return [
         (License, "product_key"),
         (EmailSettings, "smtp_password"),
         (WebhookEndpoint, "secret"),
+        (WebhookDelivery, "target_secret"),
         (SignatureProviderConfig, "secrets_encrypted"),
     ]
 

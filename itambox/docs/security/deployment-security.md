@@ -27,11 +27,8 @@ encrypted fields and invalidated tokens.
 
 Rotation is supported by the keyring design: the **first** key encrypts, **all**
 listed keys decrypt. The rotation command covers `License.product_key`,
-`EmailSettings.smtp_password`, and `WebhookEndpoint.secret`; it does **not**
-rotate `WebhookDelivery.target_secret`, an encrypted snapshot retained for
-delivery retries. Keep the old key available for those rows and for backups
-until they are no longer needed. The command does not currently provide a way
-to re-encrypt those snapshots.
+`EmailSettings.smtp_password`, `WebhookEndpoint.secret`,
+`WebhookDelivery.target_secret`, and `SignatureProviderConfig.secrets_encrypted`.
 
 1. Take and verify a full database backup. Put the **new** key first and retain
    the old key after it: `ITAMBOX_FIELD_ENCRYPTION_KEYS=<NEW>,<OLD>`. Do not use
@@ -41,15 +38,14 @@ to re-encrypt those snapshots.
    then run `python manage.py rotate_encryption_keys` to re-encrypt the fields
    listed above with the new primary key.
 3. Verify the rotated values can be decrypted while both keys are configured.
-   **Do not remove the old key merely because the command completed.** Retained
-   `WebhookDelivery.target_secret` snapshots are not in the command's rotation
-   inventory and still require their original key. Keep that key until those
-   snapshots are no longer retained (and all backups requiring it have expired),
-   or until a future supported process explicitly re-encrypts them.
+   Once rotation and verification succeed, you can remove the old key from the
+   live `ITAMBOX_FIELD_ENCRYPTION_KEYS` keyring; retain it in your offline
+   secrets backup only for as long as older database backups encrypted under
+   that key may still need to be restored.
 
-Keep both keys configured through verification. Removing an old key too early
-can make retained delivery snapshots or restored backups unreadable. Command
-details: [Management Commands](../operations/management-commands.md).
+Keep both keys configured through verification. Removing an old key before
+verification or discarding it from offline backups can make restored historical
+backups unreadable. Command details: [Management Commands](../operations/management-commands.md).
 
 ## API-token pepper rotation
 

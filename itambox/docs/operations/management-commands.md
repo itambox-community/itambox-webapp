@@ -411,13 +411,13 @@ are never closed by the command.
 
 ### `rotate_encryption_keys`
 
-Re-encrypt the fields inventoried below with the current primary Fernet key. Used when rotating `ITAMBOX_FIELD_ENCRYPTION_KEYS`. This command does **not** rotate `WebhookDelivery.target_secret`.
+Re-encrypt every encrypted field inventoried below with the current primary Fernet key. Used when rotating `ITAMBOX_FIELD_ENCRYPTION_KEYS`.
 
 | | |
 |---|---|
 | **Usage** | `python manage.py rotate_encryption_keys [--dry-run]` |
 | **Production-safe** | **With caution.** Mutates encrypted data in-place. Back up the database first. |
-| **When to use** | After configuring a new primary key first and retaining the old key as a decryption key. Do not remove the old key after this command: it does not rotate retained `WebhookDelivery.target_secret` snapshots or backups. |
+| **When to use** | After configuring a new primary key first and retaining the old key as a decryption key. Verify decryption before dropping the old key from the live keyring, and keep the old key in offline backups while older dumps may still be restored. |
 
 **Encrypted fields covered**
 
@@ -426,8 +426,10 @@ Re-encrypt the fields inventoried below with the current primary Fernet key. Use
 | `licenses.License` | `product_key` | Software license keys |
 | `core.EmailSettings` | `smtp_password` | Outbound SMTP credentials |
 | `extras.WebhookEndpoint` | `secret` | Webhook signing secrets |
+| `extras.WebhookDelivery` | `target_secret` | Encrypted webhook signing secret snapshots retained for retries/redeliveries |
+| `compliance.SignatureProviderConfig` | `secrets_encrypted` | Signature provider credentials |
 
-The command reads every row (including soft-deleted rows, across all tenants) for the three fields listed above, decrypts each value with the full keyring, re-encrypts with the current primary key, and saves the new ciphertext via `update()` (bypassing model `save()` to avoid double-encryption). It does **not** include the durable `WebhookDelivery.target_secret` snapshot used for delivery retries. Keep the old key configured while any such retained snapshot or backup may need it; this command does not re-encrypt those snapshots.
+The command reads every row (including soft-deleted rows, across all tenants) for the fields listed above, decrypts each value with the full keyring, re-encrypts with the current primary key, and saves the new ciphertext via `update()` (bypassing model `save()` to avoid double-encryption).
 
 **Options**
 
@@ -445,8 +447,8 @@ python manage.py rotate_encryption_keys --dry-run
 python manage.py rotate_encryption_keys
 ```
 
-!!! danger "Back up before rotating; do not drop the old key"
-    Configure the new key first (`NEW,OLD`), restart all app/worker processes, run `--dry-run`, then execute the rotation and verify decryption. The first key encrypts. The command's inventory is limited to the three fields above: retained webhook-delivery snapshots are encrypted separately and are not re-encrypted here. Keep the old key for those snapshots and any backups that may be restored; command completion alone does not make removing it safe.
+!!! danger "Back up before rotating; retain old keys for historical backups"
+    Configure the new key first (`NEW,OLD`), restart all app/worker processes, run `--dry-run`, then execute the rotation and verify decryption across all rotated fields before dropping the old key from the live keyring. Retain the old key in your offline secrets backup for as long as older database backups encrypted under that key may still need to be restored.
 
 !!! warning "Plaintext fallback adoption"
     If a field contains a value that is **not** `enc$`-prefixed (a plaintext fallback from before encryption was enabled), the command treats it as cleartext and encrypts it under the current key. This is intentional: it brings legacy plaintext values into the encryption regime. Review any such rows in the output to ensure they are expected.
