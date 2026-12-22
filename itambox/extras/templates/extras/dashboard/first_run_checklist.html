@@ -1,0 +1,55 @@
+{% load i18n %}
+<div class="card mb-3" id="first-run-checklist">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">{% translate "First-run setup checklist" %}</h2>
+      <div class="text-muted">
+        {% blocktranslate with completed=first_run_checklist.required_completed total=first_run_checklist.required_total %}{{ completed }} of {{ total }} required steps completed{% endblocktranslate %}
+      </div>
+    </div>
+    <div class="card-actions">
+      <form method="post"
+            action="{% url 'extras:dashboard_checklist_dismiss' %}"
+            hx-post="{% url 'extras:dashboard_checklist_dismiss' %}"
+            hx-target="#first-run-checklist"
+            hx-swap="outerHTML">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Dismiss" %}</button>
+      </form>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="list-group list-group-flush">
+      {% for step in first_run_checklist.steps %}
+        <div class="list-group-item px-0 d-flex align-items-start justify-content-between gap-3">
+          <div class="d-flex align-items-start gap-3">
+            <span class="mt-1">
+              {% if step.completed %}
+                <i class="mdi mdi-check-circle text-success fs-3" aria-hidden="true"></i>
+                <span class="visually-hidden">{% translate "Completed" %}</span>
+              {% else %}
+                <i class="mdi mdi-circle-outline text-muted fs-3" aria-hidden="true"></i>
+                <span class="visually-hidden">{% translate "Pending" %}</span>
+              {% endif %}
+            </span>
+            <div>
+              <div class="fw-semibold">
+                {{ step.title }}
+                {% if step.optional %}
+                  <span class="badge bg-secondary-lt ms-1">{% translate "Optional" %}</span>
+                {% endif %}
+              </div>
+              <div class="text-muted">{{ step.description }}</div>
+            </div>
+          </div>
+          <div class="btn-list flex-nowrap">
+            {% for link in step.action_links %}
+              <a class="btn btn-sm {% if step.completed %}btn-outline-secondary{% else %}btn-primary{% endif %}"
+                 href="{{ link.url }}">{{ link.label }}</a>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>

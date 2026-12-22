@@ -119,6 +119,9 @@
   </div>
 {% endblock %}
 {% block content %}
+  {% if first_run_checklist.show %}
+    {% include "extras/dashboard/first_run_checklist.html" %}
+  {% endif %}
   <div class="row row-cards grid-stack-loading"
        id="dashboard-grid"
        hx-history="false"

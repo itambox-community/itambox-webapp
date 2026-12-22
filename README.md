@@ -70,6 +70,7 @@ docker pull ghcr.io/itambox-community/itambox-webapp:1.2.1
 
 Images include build-provenance and SPDX SBOM attestations. You can also run ITAMbox from source or a local build.
 
+- **Evaluate locally (non-production):** `docker compose -f docker-compose.eval.yml up` starts a disposable stack with generated secrets, migrations, and a printed login for `http://localhost:8000`; no `.env` file is required.
 - **Install & deploy:** [Installation guide](itambox/docs/operations/installation.md)
 - **Backups & upgrades:** [Backup and restore](itambox/docs/operations/backup-restore.md) · [Upgrade guide](itambox/docs/operations/upgrades.md)
 - **Integrations:** [REST & GraphQL](itambox/docs/integration/developer_guide.md) · [SCIM](itambox/docs/integration/scim.md) · [Bulk import](itambox/docs/integration/bulk_import_guide.md)
