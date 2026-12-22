@@ -134,10 +134,10 @@ class OffboardingWorkflowTestBase(TenantTestMixin, TestCase):
 
     def _make_license_seat(self, holder=None):
         holder = holder or self.holder
-        software = Software.objects.create(
+        software, _created = Software.objects.get_or_create(
             name="Offboard Software",
-            manufacturer=self.manufacturer,
             tenant=self.tenant,
+            defaults={"manufacturer": self.manufacturer},
         )
         license_row = License.objects.create(
             name="Offboard License",
