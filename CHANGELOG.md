@@ -6,6 +6,32 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-22
+
+Patch release hardening tenant authorization, encryption key rotation, rate limiting, and form scoping, while fixing GraphQL read-only tokens, PWA precache keys, `Asset` N+1 properties, and frontend bundle splitting. Supported upgrade origin: `1.2.0`. No database migrations.
+
+### Security
+
+- `MembershipBackend._object_tenant()` and `StrictTenantPermission` now resolve `tenant_lookup` via `instance_tenant(obj)`, and the five `tenant_lookup` models missing `@property def tenant` (including `AssetMaintenance`) now expose it — closing a cross-tenant write gap in group and all-accessible scopes (#1236, #1248).
+- Unified SCIM bearer authentication across tenant and provider endpoints, closing the pre-auth `"Provider not found."` slug existence oracle (#1239, #1248).
+- Hardened `ITAMBOX_ALLOWED_HOSTS` parsing with `.strip()` and extended `RateLimitMiddleware` to cover `/admin/login/` and POST `/accounts/mfa/` (#1240, #1250).
+- `rotate_encryption_keys` now rotates persisted `WebhookDelivery.target_secret` snapshots alongside endpoint secrets so retired keys can be dropped cleanly (#1241, #1251).
+- Closed remaining unscoped form and view querysets discovered while burning down `scripts/escape_hatch_baseline.json` from 680 entries to zero (#1246, #1253).
+- Upgraded `pypdf` (`7.4.2`, CVE-2026-150312), `svglib` (`2.6.0`, CVE-2026-137952), and `sqlparse` (`0.6.1`, CVE-2026-112307) to patched releases.
+
+### Fixed
+
+- Validated `?switch_tenant_group=` IDs in `TenantMiddleware` and self-healed malformed session values in `_resolve_superuser_scope()`, preventing persistent HTTP 500s on bad query parameters (#1237, #1248).
+- Allowed read-only API tokens (`write_enabled=False`) on the read-only `POST /graphql/` endpoint (#1238, #1248).
+- Aligned `service-worker.js` precache URLs with `asset_version` query stamps so static assets match their browser cache keys (#1242, #1250).
+- Avoided per-instance N+1 queries on `Asset` model properties (`current_warranty_end`, `total_cost_of_ownership`, `is_modular`, `has_active_assignment`) when prefetched or annotated (#1245, #1250).
+- Fixed 1.2.0 documentation drift in `README.md`, `installation.md`, and `capability-maturity.md` (#1247, #1250).
+
+### Changed
+
+- Split dashboard (`echarts`) and scanner/gridstack assets out of the global `itambox.js` bundle (`617.7 KB` → `83.7 KB`), and replaced all 74 residual `.csp-style-*` hash classes with semantic SCSS utilities (#1243, #1252).
+- Removed the duplicate `serialize_object()` implementation in `itambox/utils.py` in favor of `core.serialization.serialize_object` (#1244, #1250).
+
 ## [1.2.0] - 2026-12-21
 
 Minor release promoting the plugin system (`platform.plugins`) to Stable/always-on, retiring the remaining `type-library` and `MANAGEMENT_LIBRARY` remnants, and updating the runtime image and toolchain. Supported upgrade origin: `1.1.3`. Includes two reversible database migrations (`assets.0009_remove_library_management_kind`, `extras.0008_remove_library_management_kind`).
@@ -736,7 +762,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.0
 [1.1.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.3
 [1.1.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.2
