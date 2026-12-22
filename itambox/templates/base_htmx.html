@@ -15,7 +15,7 @@
 {# 2. Django Messages / Toasts #}
 <div id="django-messages"
      hx-swap-oob="true"
-     class="toast-container position-fixed bottom-0 end-0 p-3 csp-style-60b3148504b3">
+     class="toast-container position-fixed bottom-0 end-0 p-3 itambox-toast-stack">
   {% if messages %}
     {% for message in messages %}
       {% include "global_includes/_toast.html" with status=message.level_tag|status_from_tag message=message %}

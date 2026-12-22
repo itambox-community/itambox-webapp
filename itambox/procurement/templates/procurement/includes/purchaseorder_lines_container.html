@@ -27,13 +27,13 @@
                      step="0.01"
                      name="unit_price"
                      value="{{ line.unit_price|default:'' }}"
-                     class="form-control form-control-sm csp-style-3d694704dd1b">
+                     class="form-control form-control-sm u-w-100px">
             </td>
             <td data-label="{% translate "Ordered" %}">
               <input type="number"
                      name="qty_ordered"
                      value="{{ line.qty_ordered }}"
-                     class="form-control form-control-sm csp-style-485f6ada56c0"
+                     class="form-control form-control-sm u-w-80px"
                      min="1">
             </td>
             <td data-label="{% translate "Received" %}">{{ line.qty_received }}</td>

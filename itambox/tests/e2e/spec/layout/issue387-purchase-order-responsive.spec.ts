@@ -46,9 +46,9 @@ const purchaseOrderHtml = `
                       <div class="datagrid-title">Expected Delivery Date</div>
                       <div class="datagrid-content" data-testid="expected-delivery">2026-09-30</div>
                     </div>
-                    <div class="datagrid-item csp-style-05fdc6fe4835">
+                    <div class="datagrid-item u-grid-span-full">
                       <div class="datagrid-title">Notes</div>
-                      <div class="datagrid-content csp-style-ee488c67b751" data-testid="notes">Deliver the laptops to the Berlin service desk and call reception before unloading.</div>
+                      <div class="datagrid-content u-pre-wrap" data-testid="notes">Deliver the laptops to the Berlin service desk and call reception before unloading.</div>
                     </div>
                   </div>
                 </div>
@@ -146,8 +146,8 @@ test('purchase order detail stays within a 390px mobile viewport', async ({ page
   const purchaseOrderTemplate = fs.readFileSync(purchaseOrderTemplatePath, 'utf8');
   for (const requiredMarkup of [
     'class="datagrid"',
-    'class="datagrid-item csp-style-05fdc6fe4835"',
-    'class="datagrid-content csp-style-ee488c67b751"',
+    'class="datagrid-item u-grid-span-full"',
+    'class="datagrid-content u-pre-wrap"',
     '{{ object.supplier }}',
     '{{ object.expected_delivery_date|default:"-" }}',
     '{{ object.notes }}',

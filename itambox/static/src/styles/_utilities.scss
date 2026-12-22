@@ -1,0 +1,379 @@
+// Semantic utility and layout classes replacing legacy inline styles (CSP-safe).
+
+// Typography & icons
+.u-text-2xs {
+  font-size: 0.65rem;
+}
+
+.u-text-xxs {
+  font-size: 0.7rem;
+}
+
+.u-text-compact {
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.u-text-xs {
+  font-size: 0.75rem;
+}
+
+.u-text-78 {
+  font-size: 0.78rem;
+}
+
+.u-text-80 {
+  font-size: 0.8rem;
+}
+
+.u-text-85 {
+  font-size: 0.85rem;
+}
+
+.u-text-8pt {
+  font-size: 8pt;
+  line-height: 1.3;
+}
+
+.u-tracking-wide {
+  letter-spacing: 0.05em;
+}
+
+.u-label-micro {
+  font-size: 0.65rem;
+  letter-spacing: 0.05em;
+}
+
+.u-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.u-icon-md {
+  font-size: 1.25rem;
+}
+
+.u-icon-lg {
+  font-size: 1.5rem;
+}
+
+.u-icon-2xl {
+  font-size: 2rem;
+}
+
+.u-icon-3xl {
+  font-size: 2.5rem;
+}
+
+.u-icon-4xl {
+  font-size: 3rem;
+}
+
+// Column & element widths
+.u-col-w-6 {
+  width: 6%;
+}
+
+.u-col-w-7 {
+  width: 7%;
+}
+
+.u-col-w-8 {
+  width: 8%;
+}
+
+.u-col-w-9 {
+  width: 9%;
+}
+
+.u-col-w-10 {
+  width: 10%;
+}
+
+.u-col-w-12 {
+  width: 12%;
+}
+
+.u-col-w-12-mono {
+  width: 12%;
+  font-family: var(--tblr-font-monospace);
+  font-size: 0.75rem;
+}
+
+.u-col-w-13 {
+  width: 13%;
+}
+
+.u-col-w-14-mono {
+  width: 14%;
+  font-family: var(--tblr-font-monospace);
+  font-size: 0.72rem;
+}
+
+.u-col-w-15 {
+  width: 15%;
+}
+
+.u-col-w-20 {
+  width: 20%;
+}
+
+.u-col-w-30 {
+  width: 30%;
+}
+
+.u-col-w-35 {
+  width: 35%;
+}
+
+.u-col-w-40 {
+  width: 40%;
+}
+
+.u-col-w-55 {
+  width: 55%;
+}
+
+.u-w-50px {
+  width: 50px;
+}
+
+.u-w-80px {
+  width: 80px;
+}
+
+.u-w-100px {
+  width: 100px;
+}
+
+.u-w-180px {
+  width: 180px;
+}
+
+.u-w-9rem {
+  width: 9rem;
+}
+
+.u-min-w-22rem {
+  min-width: 22rem;
+}
+
+.u-min-w-1200 {
+  min-width: 1200px;
+}
+
+.u-max-w-96 {
+  max-width: 96px;
+}
+
+.u-max-w-180 {
+  max-width: 180px;
+}
+
+.u-max-w-200 {
+  max-width: 200px;
+}
+
+.u-max-w-340 {
+  max-width: 340px;
+}
+
+.u-h-16 {
+  height: 16px;
+}
+
+.u-min-h-200 {
+  min-height: 200px;
+}
+
+.u-min-h-220 {
+  min-height: 220px;
+}
+
+.u-dot-10 {
+  width: 10px;
+  height: 10px;
+}
+
+.u-btn-sq-24 {
+  width: 24px;
+  height: 24px;
+}
+
+// Layout, overflow & scroll containers
+.u-grid-span-full {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.u-min-w-0-wrap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.u-pre-wrap {
+  white-space: pre-wrap;
+}
+
+.u-pre-wrap-anywhere {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.u-nav-wrap-item {
+  white-space: normal;
+  min-height: 2.25rem;
+}
+
+.u-table-fixed {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.u-py-2-px-4 {
+  padding: 0.5rem 1.25rem;
+}
+
+.u-checkbox-static {
+  position: static;
+  margin: 0;
+  cursor: pointer;
+}
+
+.u-scroll-200 {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.u-scroll-280 {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.u-scroll-400 {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.u-scroll-150-code {
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 8.5pt;
+}
+
+.u-scroll-200-code {
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 8.5pt;
+}
+
+// Semantic component surfaces & chrome
+.itambox-loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.itambox-loading-bar-progress {
+  height: 3px;
+  background: transparent;
+}
+
+.itambox-toast-stack {
+  z-index: 1100;
+}
+
+.itambox-toolbar-search {
+  flex-grow: 1;
+  max-width: 320px;
+  margin-right: 1rem;
+}
+
+.itambox-log-viewer {
+  min-height: 250px;
+  max-height: 500px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.itambox-custody-preview {
+  max-height: 250px;
+  overflow-y: auto;
+  font-size: 9.5pt;
+  line-height: 1.5;
+}
+
+.itambox-custody-terms {
+  height: 150px;
+  overflow-y: auto;
+  font-size: 8.5pt;
+  line-height: 1.4;
+}
+
+.itambox-custody-logo-lg {
+  max-height: 80px;
+  border: 1px solid #ddd;
+  padding: 5px;
+  border-radius: 4px;
+  background: white;
+}
+
+.itambox-custody-logo-sm {
+  max-height: 40px;
+  border-radius: 4px;
+  background: white;
+  padding: 2px;
+}
+
+.itambox-attachment-thumb {
+  max-height: 150px;
+  object-fit: cover;
+}
+
+.itambox-callout-warning {
+  border-left: 4px solid #f59f00;
+}
+
+.itambox-surface-muted {
+  background-color: var(--tblr-bg-surface-secondary, #f6f8fb);
+  color: var(--tblr-body-color);
+}
+
+.itambox-surface-muted-dim {
+  background-color: var(--tblr-bg-surface-secondary, #f6f8fb);
+  opacity: 0.8;
+}
+
+.itambox-surface-card-item {
+  background-color: var(--tblr-bg-surface-secondary, #f8f9fa);
+  border-color: var(--tblr-border-color, #e6e8eb);
+}
+
+.itambox-switcher-heading {
+  letter-spacing: 0.05em;
+  font-size: 0.7rem !important;
+}
+
+.itambox-switcher-heading-indent {
+  letter-spacing: 0.05em;
+  font-size: 0.7rem !important;
+  padding-left: 1.5rem !important;
+}
+
+.itambox-switcher-link {
+  letter-spacing: 0.05em;
+  font-size: 0.7rem !important;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.itambox-switcher-link-indent {
+  letter-spacing: 0.05em;
+  font-size: 0.7rem !important;
+  cursor: pointer;
+  text-decoration: none;
+  padding-left: 1.5rem !important;
+}

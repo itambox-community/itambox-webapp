@@ -11,7 +11,7 @@
   <h6 class="mb-3">{% translate "Your Dashboards" %}</h6>
   <div class="list-group mb-4 shadow-sm border-0 rounded-3 overflow-hidden">
     {% for db in dashboards %}
-      <div class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3 csp-style-9e4dfaa45d33">
+      <div class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3 itambox-surface-card-item">
         <div class="d-flex align-items-center gap-2 flex-grow-1">
           <!-- Editable Name Inline Form -->
           <form hx-post="{% url 'extras:dashboard_rename_dashboard' pk=db.pk %}"
@@ -24,7 +24,7 @@
                    class="form-control form-control-sm border-0 bg-transparent fw-semibold p-0 fs-3 text-body shadow-none"
                    title="{% translate 'Click to rename' %}">
             <button type="submit"
-                    class="btn btn-icon btn-sm btn-ghost-secondary border-0 p-0 d-none rename-save-btn csp-style-b2b5743efc2d"
+                    class="btn btn-icon btn-sm btn-ghost-secondary border-0 p-0 d-none rename-save-btn u-btn-sq-24"
                     title="{% translate 'Save Name' %}">
               <i class="mdi mdi-check text-success"></i>
             </button>

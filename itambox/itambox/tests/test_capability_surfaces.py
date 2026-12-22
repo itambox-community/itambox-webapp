@@ -237,8 +237,12 @@ class TestAssetCacheBusting:
             _APP_ROOT / "compliance" / "templates" / "compliance" / "custody" / "sign_error.html"
         ).read_text(encoding="utf-8")
 
-        for asset_path in ("dist/itambox.css", "dist/itambox.js"):
+        for asset_path in ("dist/itambox.css", "dist/itambox.js", "dist/dashboard.js"):
             assert self._expected_stamp(asset_path) in base_markup, f"base.html does not stamp {asset_path}"
+
+        # Heavy dashboard/scanner scripts load on demand rather than via blocking <script src> tags.
+        assert "<script src=\"{% static 'dist/vendor/gridstack-all.js'" not in base_markup
+        assert "<script src=\"{% static 'dist/vendor/html5-qrcode.min.js'" not in base_markup
 
         # Public shell keeps CSS stamped and omits the heavy app bundle (ECharts, etc.).
         assert self._expected_stamp("dist/itambox.css") in public_markup
@@ -272,10 +276,13 @@ class TestAssetCacheBusting:
         assert asset_stamp("dist/itambox.css", finder=lambda _path: str(built)) == "1700000000"
         assert asset_stamp("dist/itambox.css", finder=lambda _path: None) == str(settings.VERSION)
 
-    def test_inline_migration_stylesheet_has_no_dead_or_duplicate_rules(self):
-        scss_path = _APP_ROOT / "static" / "src" / "styles" / "_inline-migration.scss"
+    def test_utilities_stylesheet_has_no_dead_or_duplicate_rules_and_no_csp_hashes(self):
+        legacy_path = _APP_ROOT / "static" / "src" / "styles" / "_inline-migration.scss"
+        assert not legacy_path.exists(), "_inline-migration.scss should stay deleted"
+
+        scss_path = _APP_ROOT / "static" / "src" / "styles" / "_utilities.scss"
         blocks = re.findall(r"\.([a-z0-9-]+)\s*\{([^}]*)\}", scss_path.read_text(encoding="utf-8"), re.S)
-        assert blocks, "_inline-migration.scss should define utility classes"
+        assert blocks, "_utilities.scss should define utility classes"
 
         normalized: dict[str, list[str]] = {}
         for class_name, body in blocks:
@@ -283,7 +290,7 @@ class TestAssetCacheBusting:
             normalized.setdefault(key, []).append(class_name)
 
         duplicates = {decl: names for decl, names in normalized.items() if len(names) > 1}
-        assert duplicates == {}, f"Duplicate declarations in _inline-migration.scss: {duplicates}"
+        assert duplicates == {}, f"Duplicate declarations in _utilities.scss: {duplicates}"
 
         haystack = "\n".join(
             path.read_text(encoding="utf-8", errors="ignore")
@@ -295,7 +302,10 @@ class TestAssetCacheBusting:
             and not ("static" in path.parts and "dist" in path.parts)
         )
         unused = [name for name, _body in blocks if name not in haystack]
-        assert unused == [], f"Unused classes in _inline-migration.scss: {unused}"
+        assert unused == [], f"Unused classes in _utilities.scss: {unused}"
+        assert not re.search(r"\bcsp-style-[0-9a-f]+\b", haystack), (
+            "Legacy .csp-style-* hash classes must not be reintroduced"
+        )
 
 
 class TestTemplateCommentContracts:

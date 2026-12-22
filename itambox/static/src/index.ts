@@ -15,7 +15,7 @@ import './form-dirty';
 import './specification-editor';
 import './form-submit-loading';
 import './sidebar';
-import './dashboard';
+import './dashboard-loader';
 import './modal-handler';
 import './accessibility';
 import './boost-guard';

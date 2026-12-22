@@ -5,7 +5,7 @@
   {% comment %}Per-(tenant, currency) list. Assets carry a per-record currency, so a tenant
    can have figures in multiple currencies; they are never summed across
   currencies (no FX source). Each figure is formatted via the `money` filter.{% endcomment %}
-  <div class="list-group list-group-flush csp-style-4908cb0a1366">
+  <div class="list-group list-group-flush u-text-85">
     {% for t in tenant_spend %}
       <div class="list-group-item px-0 py-2">
         <div class="d-flex justify-content-between align-items-center {% if t.currency_spend|length > 1 %}mb-1{% endif %}">

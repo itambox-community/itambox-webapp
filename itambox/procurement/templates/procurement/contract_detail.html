@@ -134,7 +134,7 @@
       {% if object.sla_terms %}
         <div class="mt-3">
           <div class="text-muted small mb-1">{% translate "SLA Terms" %}</div>
-          <div class="csp-style-ee488c67b751">{{ object.sla_terms }}</div>
+          <div class="u-pre-wrap">{{ object.sla_terms }}</div>
         </div>
       {% endif %}
     </div>
@@ -234,7 +234,7 @@
       <div class="card-header border-0 bg-transparent pb-0">
         <h3 class="card-title text-secondary">{% translate "Notes" %}</h3>
       </div>
-      <div class="card-body csp-style-ee488c67b751">{{ object.notes }}</div>
+      <div class="card-body u-pre-wrap">{{ object.notes }}</div>
     </div>
   {% endif %}
   </div>

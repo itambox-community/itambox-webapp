@@ -62,7 +62,7 @@
                 <tr>
                   <td colspan="2" class="border-top pt-2">
                     <strong>{% translate "Result" %}</strong>
-                    <pre class="border rounded p-2 mt-2 mb-0 csp-style-c1fdc31c36f8">{{ object.result|pretty_json }}</pre>
+                    <pre class="border rounded p-2 mt-2 mb-0 u-pre-wrap-anywhere">{{ object.result|pretty_json }}</pre>
                   </td>
                 </tr>
               {% endif %}
@@ -99,7 +99,7 @@
             {% endif %}
           </div>
           <div class="card-body p-0">
-            <pre class="border-0 rounded-0 p-3 mb-0 font-monospace csp-style-50cef13b9112">{% if object.logs %}{{ object.logs }}{% else %}{% translate "No log output yet." %}{% endif %}</pre>
+            <pre class="border-0 rounded-0 p-3 mb-0 font-monospace itambox-log-viewer">{% if object.logs %}{{ object.logs }}{% else %}{% translate "No log output yet." %}{% endif %}</pre>
           </div>
         </div>
       </div>

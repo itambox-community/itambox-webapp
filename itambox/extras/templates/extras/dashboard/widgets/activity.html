@@ -3,9 +3,9 @@
 {% load l10n %}
 {% if recent_changes %}
   <div class="table-responsive">
-    <table class="table table-vcenter card-table table-striped table-hover mb-0 csp-style-1b93e586f25c">
+    <table class="table table-vcenter card-table table-striped table-hover mb-0 u-text-78">
       <thead>
-        <tr class="text-uppercase text-muted fw-bold csp-style-d2a3243f098c">
+        <tr class="text-uppercase text-muted fw-bold u-label-micro">
           <th>{% translate "Time" %}</th>
           <th>{% translate "User" %}</th>
           <th class="d-none d-lg-table-cell">{% translate "Full Name" %}</th>
@@ -19,11 +19,10 @@
         {% for change in recent_changes %}
           <tr>
             {# Time — monospace, scannable #}
-            <td class="text-nowrap text-secondary csp-style-b4738e7da8fe"
+            <td class="text-nowrap text-secondary u-col-w-12-mono"
                 data-label="{% translate "Time" %}">{{ change.time|date:"Y-m-d H:i" }}</td>
             {# Username #}
-            <td class="text-nowrap csp-style-3d8f225b32ca"
-                data-label="{% translate "User" %}">
+            <td class="text-nowrap u-col-w-10" data-label="{% translate "User" %}">
               <span class="fw-medium">{{ change.user_name }}</span>
             </td>
             {# Full name (resolved from the user FK when it still exists) #}
@@ -32,7 +31,7 @@
               {% if change.user %}{{ change.user.get_full_name|default:change.user.username }}{% else %}{% translate "Not recorded" %}{% endif %}
             </td>
             {# Action — plain bg-* badges; the soft-badge overlay styles them #}
-            <td class="csp-style-adad3d83de12" data-label="{% translate "Action" %}">
+            <td class="u-col-w-9" data-label="{% translate "Action" %}">
               {% if change.action == "create" %}
                 <span class="badge bg-success">{% translate "Created" %}</span>
               {% elif change.action == "update" %}
@@ -42,10 +41,10 @@
               {% endif %}
             </td>
             {# Object type #}
-            <td class="text-nowrap text-secondary csp-style-392c68093a4d"
+            <td class="text-nowrap text-secondary u-col-w-12"
                 data-label="{% translate "Type" %}">{{ change.changed_object_type.name|title }}</td>
             {# Object link #}
-            <td class="text-nowrap text-truncate pe-0 csp-style-e04aaf3f844a"
+            <td class="text-nowrap text-truncate pe-0 u-max-w-340"
                 data-label="{% translate "Object" %}">
               {% if change.changed_object and change.get_changed_object_url %}
                 <a href="{{ change.get_changed_object_url }}"
@@ -55,7 +54,7 @@
               {% endif %}
             </td>
             {# Request ID — correlate all changes from one request #}
-            <td class="text-nowrap text-secondary d-none d-xxl-table-cell csp-style-36577e76c936"
+            <td class="text-nowrap text-secondary d-none d-xxl-table-cell u-col-w-14-mono"
                 data-label="{% translate "Request ID" %}"
                 title="{{ change.request_id }}">{{ change.request_id }}</td>
           </tr>

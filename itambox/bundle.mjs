@@ -3,6 +3,7 @@
  *
  * Entry points:
  *   static/src/index.ts       → static/dist/itambox.js
+ *   static/src/dashboard.ts   → static/dist/dashboard.js (lazy-loaded on dashboard pages)
  *   static/src/sign-portal.ts → static/dist/sign-portal.js (standalone public sign-off page)
  *   static/src/graphql-ui.js  → static/dist/vendor/graphiql/graphiql-ui.js
  *
@@ -23,6 +24,17 @@ const config = {
   minify: !isWatch,
   sourcemap: isWatch,
   outfile: __dirname + '/static/dist/itambox.js',
+  format: 'iife',
+  target: ['es2020'],
+  logLevel: 'info',
+};
+
+const dashboardConfig = {
+  entryPoints: [__dirname + '/static/src/dashboard.ts'],
+  bundle: true,
+  minify: !isWatch,
+  sourcemap: isWatch,
+  outfile: __dirname + '/static/dist/dashboard.js',
   format: 'iife',
   target: ['es2020'],
   logLevel: 'info',
@@ -55,12 +67,14 @@ const graphiqlConfig = {
 
 if (isWatch) {
   const ctx = await esbuild.context(config);
+  const dashboardContext = await esbuild.context(dashboardConfig);
   const signPortalContext = await esbuild.context(signPortalConfig);
   const graphiqlContext = await esbuild.context(graphiqlConfig);
-  await Promise.all([ctx.watch(), signPortalContext.watch(), graphiqlContext.watch()]);
+  await Promise.all([ctx.watch(), dashboardContext.watch(), signPortalContext.watch(), graphiqlContext.watch()]);
   console.log('[itambox] Watching JS files for changes...');
 } else {
   await esbuild.build(config);
+  await esbuild.build(dashboardConfig);
   await esbuild.build(signPortalConfig);
   await esbuild.build(graphiqlConfig);
   console.log('[itambox] JS bundles complete — static/dist/');

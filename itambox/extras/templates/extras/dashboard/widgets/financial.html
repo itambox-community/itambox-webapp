@@ -13,7 +13,7 @@ TCO. The budget-currency bucket leads; other currencies are listed below.{% endc
           <div class="text-muted small">
             {% if forloop.first and currency_breakdown|length == 1 %}{% translate "Total Cost of Ownership (TCO)" %}{% else %}{% blocktranslate with code=bucket.currency_code %}TCO ({{ code }}){% endblocktranslate %}{% endif %}
           </div>
-          <div class="h2 mb-0 csp-style-d10550e0061d">{{ bucket.total_tco|money:bucket.currency_obj }}</div>
+          <div class="h2 mb-0 u-tabular-nums">{{ bucket.total_tco|money:bucket.currency_obj }}</div>
         </div>
       </div>
     {% endfor %}
@@ -22,7 +22,7 @@ TCO. The budget-currency bucket leads; other currencies are listed below.{% endc
   <div class="d-flex align-items-center mb-3">
     <div>
       <div class="text-muted small">{% translate "Total Cost of Ownership (TCO)" %}</div>
-      <div class="h2 mb-0 csp-style-d10550e0061d">{{ 0|money:budget_currency_obj }}</div>
+      <div class="h2 mb-0 u-tabular-nums">{{ 0|money:budget_currency_obj }}</div>
     </div>
   </div>
 {% endif %}
@@ -30,9 +30,7 @@ TCO. The budget-currency bucket leads; other currencies are listed below.{% endc
   <div class="mb-3">
     <div class="d-flex justify-content-between small text-muted mb-1">
       <span>{% translate "Budget Utilization" %}</span>
-      <span class="csp-style-d10550e0061d">
-        {{ budget_pct }}% {% translate "of" %} {{ budget_limit|money:budget_currency_obj }}
-      </span>
+      <span class="u-tabular-nums">{{ budget_pct }}% {% translate "of" %} {{ budget_limit|money:budget_currency_obj }}</span>
     </div>
     <div class="progress progress-xs">
       {% csp_percentage_style budget_pct "budget-width" as budget_style %}

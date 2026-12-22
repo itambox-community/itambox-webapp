@@ -15,7 +15,10 @@
       data-itambox-user-id="{{ request.user.pk }}"
       data-itambox-user-name="{{ request.user.get_full_name|default:request.user.username }}"
       data-itambox-url-name="{{ request.resolver_match.url_name }}"
-      data-itambox-version="{{ settings.VERSION }}">
+      data-itambox-version="{{ settings.VERSION }}"
+      data-itambox-dashboard-js="{% static 'dist/dashboard.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/dashboard.js' %}"
+      data-itambox-gridstack-js="{% static 'dist/vendor/gridstack-all.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/gridstack-all.js' %}"
+      data-itambox-qrcode-js="{% static 'dist/vendor/html5-qrcode.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/html5-qrcode.min.js' %}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport"
@@ -99,8 +102,8 @@
     <a href="#page-body-main" class="skip-link btn btn-primary">{% translate "Skip to main content" %}</a>
     {# Global loading indicator #}
     <div id="htmx-loading-indicator"
-         class="htmx-indicator csp-style-f000ba256eb0">
-      <div class="progress csp-style-589a3310b3a6">
+         class="htmx-indicator itambox-loading-bar">
+      <div class="progress itambox-loading-bar-progress">
         <div class="progress-bar progress-bar-animated progress-bar-striped bg-primary w-100"></div>
       </div>
     </div>
@@ -112,7 +115,7 @@
     {% include "includes/mobile_action_bar.html" %}
     {# Toast Messages Container #}
     <div id="django-messages"
-         class="toast-container position-fixed bottom-0 end-0 p-3 csp-style-60b3148504b3">
+         class="toast-container position-fixed bottom-0 end-0 p-3 itambox-toast-stack">
       {% if messages %}
         {% for message in messages %}
           {% include "global_includes/_toast.html" with status=message.level_tag|status_from_tag message=message %}
@@ -120,11 +123,9 @@
       {% endif %}
     </div>
     {% include "global_includes/_plugin_diagnostics.html" %}
-    {# Vendor JS (preserves global assignments — bootstrap, GridStack, TomSelect) #}
+    {# Vendor JS (preserves global assignments — bootstrap, TomSelect; GridStack & html5-qrcode load on demand) #}
     <script src="{% static 'dist/vendor/bootstrap.bundle.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'dist/vendor/gridstack-all.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/gridstack-all.js' %}"></script>
     <script src="{% static 'dist/vendor/tom-select.complete.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/tom-select.complete.min.js' %}"></script>
-    <script src="{% static 'dist/vendor/html5-qrcode.min.js' %}?v={{ settings.VERSION }}-{% asset_version 'dist/vendor/html5-qrcode.min.js' %}"></script>
     {# Django JS i18n catalog — defines gettext/ngettext/interpolate before the app bundle (same-origin, CSP 'self') #}
     <script src="{% url 'javascript-catalog' %}"></script>
     {# Application modules bundle #}

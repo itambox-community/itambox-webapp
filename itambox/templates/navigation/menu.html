@@ -29,9 +29,9 @@
               <span class="dropdown-header text-info">{{ group.label }}{% if group.beta %} <span class="badge bg-yellow-lt ms-1"
        aria-label="{% translate 'Beta capability' %}"><span class="visually-hidden">{% translate "Maturity:" %}</span>{% translate "Beta" %}</span>{% endif %}</span>
               {% for item, buttons in items %}
-                <div class="dropdown-item d-flex justify-content-between align-items-center ps-3 py-0 text-wrap csp-style-87ae4f90fc31">
+                <div class="dropdown-item d-flex justify-content-between align-items-center ps-3 py-0 text-wrap u-nav-wrap-item">
                   <a href="{{ item.url }}"
-                     class="py-1 text-reset text-decoration-none flex-fill text-wrap lh-sm csp-style-b5ad8c8a7c27"
+                     class="py-1 text-reset text-decoration-none flex-fill text-wrap lh-sm u-min-w-0-wrap"
                      {% if '/admin/' in item.url %}hx-boost="false"{% endif %}>{{ item.link_text }}</a>
                   {% if item.beta %}
                     <span class="badge bg-yellow-lt ms-1 flex-shrink-0"

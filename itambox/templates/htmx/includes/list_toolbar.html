@@ -4,7 +4,7 @@
 <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
   {# Quick Search Input Group #}
   {% if filter_form.q is not None %}
-    <div class="quicksearch-results-tab csp-style-bfa562e8fb39">{% include "htmx/quick_search.html" %}</div>
+    <div class="quicksearch-results-tab itambox-toolbar-search">{% include "htmx/quick_search.html" %}</div>
   {% else %}
     {# No quick-search control is rendered in this view. #}
   {% endif %}

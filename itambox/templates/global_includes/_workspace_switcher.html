@@ -35,12 +35,12 @@
         </span>
       {% endif %}
     </a>
-    <div class="dropdown-menu dropdown-menu-end dropdown-menu-card dropdown-menu-arrow csp-style-c83eb75e87e3{% if variant == 'compact' %} mobile-fullwidth-dropdown{% endif %}">
+    <div class="dropdown-menu dropdown-menu-end dropdown-menu-card dropdown-menu-arrow u-min-w-22rem{% if variant == 'compact' %} mobile-fullwidth-dropdown{% endif %}">
       <div class="card">
         <div class="card-header py-2">
           <h3 class="card-title text-reset fs-6">{% translate "Active Workspace" %}</h3>
         </div>
-        <div class="list-group list-group-flush list-group-hoverable csp-style-59e43b640b5a">
+        <div class="list-group list-group-flush list-group-hoverable u-scroll-400">
           {% include "global_includes/_tenant_switcher_list.html" %}
         </div>
       </div>
