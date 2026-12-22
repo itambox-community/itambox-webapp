@@ -98,6 +98,10 @@ class AssetMaintenance(
         return reverse("assets:assetmaintenance_detail", kwargs={"pk": self.pk})
 
     @property
+    def tenant(self):
+        return self.asset.tenant if self.asset_id else None
+
+    @property
     def downtime_days(self):
         if self.start_date and self.completion_date:
             return (self.completion_date - self.start_date).days

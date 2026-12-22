@@ -245,6 +245,39 @@ class TenantMiddleware:
         return True
 
     @staticmethod
+    def _apply_switch_tenant(request, query_tenant_id):
+        if query_tenant_id == "":
+            session_tenant_id = None
+        else:
+            # A non-numeric value must never reach the session (it would
+            # break every later request); treat it as no selection change.
+            parsed = TenantMiddleware._parse_id(query_tenant_id)
+            session_tenant_id = parsed if parsed is not None else request.session.get("active_tenant_id")
+        request.session["active_tenant_id"] = session_tenant_id
+        request.session.pop("active_tenant_group_id", None)
+        request.session.pop("active_all_accessible", None)
+        return session_tenant_id, None, False
+
+    @staticmethod
+    def _apply_switch_tenant_group(
+        request, query_group_id, session_tenant_id, session_group_id, session_all_accessible
+    ):
+        if query_group_id == "":
+            request.session["active_tenant_group_id"] = None
+            request.session.pop("active_tenant_id", None)
+            request.session.pop("active_all_accessible", None)
+            return None, None, False
+        # A non-numeric value must never reach the session (it would break every
+        # later superuser request); treat it as no selection change.
+        parsed = TenantMiddleware._parse_id(query_group_id)
+        if parsed is None:
+            return session_tenant_id, session_group_id, session_all_accessible
+        request.session["active_tenant_group_id"] = parsed
+        request.session.pop("active_tenant_id", None)
+        request.session.pop("active_all_accessible", None)
+        return None, parsed, False
+
+    @staticmethod
     def _resolve_switch_params(request, session_tenant_id, session_group_id, session_all_accessible):
         """Apply a switch_tenant / switch_tenant_group / switch_all_accessible
         query param to the session-derived scope. Selecting a single tenant or
@@ -256,33 +289,14 @@ class TenantMiddleware:
         query_all_accessible = request.GET.get("switch_all_accessible")
 
         if query_tenant_id is not None:
-            if query_tenant_id == "":
-                session_tenant_id = None
-                session_group_id = None
-            else:
-                # A non-numeric value must never reach the session (it would
-                # break every later request); treat it as no selection change.
-                parsed = TenantMiddleware._parse_id(query_tenant_id)
-                session_tenant_id = parsed if parsed is not None else request.session.get("active_tenant_id")
-                session_group_id = None
-            request.session["active_tenant_id"] = session_tenant_id
-            if "active_tenant_group_id" in request.session:
-                del request.session["active_tenant_group_id"]
-            session_all_accessible = False
-            request.session.pop("active_all_accessible", None)
+            session_tenant_id, session_group_id, session_all_accessible = TenantMiddleware._apply_switch_tenant(
+                request, query_tenant_id
+            )
 
         elif query_group_id is not None:
-            if query_group_id == "":
-                session_tenant_id = None
-                session_group_id = None
-            else:
-                session_tenant_id = None
-                session_group_id = query_group_id
-            request.session["active_tenant_group_id"] = session_group_id
-            if "active_tenant_id" in request.session:
-                del request.session["active_tenant_id"]
-            session_all_accessible = False
-            request.session.pop("active_all_accessible", None)
+            session_tenant_id, session_group_id, session_all_accessible = TenantMiddleware._apply_switch_tenant_group(
+                request, query_group_id, session_tenant_id, session_group_id, session_all_accessible
+            )
 
         elif query_all_accessible is not None:
             # Enter the all-accessible scope; drop any single tenant/group pin.
@@ -381,6 +395,18 @@ class TenantMiddleware:
         request.session.pop("active_tenant_group_id", None)
 
     @staticmethod
+    def _get_live_superuser_scope_object(request: HttpRequest, model: Any, session_key: str, raw_id: object) -> Any:
+        parsed_id = TenantMiddleware._parse_id(raw_id)
+        if parsed_id is None:
+            request.session.pop(session_key, None)
+            return None
+        try:
+            return model._base_manager.get(pk=parsed_id, deleted_at__isnull=True)
+        except model.DoesNotExist:
+            request.session.pop(session_key, None)
+            return None
+
+    @staticmethod
     def _resolve_superuser_scope(
         request: HttpRequest,
         tenant_model: Any,
@@ -390,16 +416,19 @@ class TenantMiddleware:
     ) -> tuple[Any | None, Any | None]:
         request.session.pop("active_all_accessible", None)
         if session_tenant_id:
-            try:
-                return tenant_model._base_manager.get(pk=session_tenant_id, deleted_at__isnull=True), None
-            except tenant_model.DoesNotExist:
-                request.session.pop("active_tenant_id", None)
-                return None, None
+            return (
+                TenantMiddleware._get_live_superuser_scope_object(
+                    request, tenant_model, "active_tenant_id", session_tenant_id
+                ),
+                None,
+            )
         if session_group_id:
-            try:
-                return None, tenant_group_model._base_manager.get(pk=session_group_id, deleted_at__isnull=True)
-            except tenant_group_model.DoesNotExist:
-                request.session.pop("active_tenant_group_id", None)
+            return (
+                None,
+                TenantMiddleware._get_live_superuser_scope_object(
+                    request, tenant_group_model, "active_tenant_group_id", session_group_id
+                ),
+            )
         return None, None
 
     @staticmethod

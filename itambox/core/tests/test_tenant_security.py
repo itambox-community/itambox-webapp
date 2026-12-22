@@ -1166,3 +1166,160 @@ class GlobalRowMutationGateTestCase(TestCase):
         self._tombstone(self.global_row)
         self.assertEqual(self.client.post(reverse("object_purge", kwargs=kwargs)).status_code, 302)
         self.assertIsNone(self._row(pk))
+
+
+class DerivedTenantObjectPermissionTests(TestCase):
+    """Regression coverage for #1236: tenant_lookup models must resolve their owning
+    tenant in MembershipBackend._object_tenant and StrictTenantPermission."""
+
+    def setUp(self):
+        import datetime
+
+        from assets.models import AssetMaintenance
+
+        self.group = TenantGroup.objects.create(name="Maint Group", slug="maint-group")
+        self.tenant_write = Tenant.objects.create(name="Maint Write", slug="maint-write", group=self.group)
+        self.tenant_read = Tenant.objects.create(name="Maint Read", slug="maint-read", group=self.group)
+        self.status = StatusLabel.objects.create(name="Maint Active", slug="maint-active", type="deployable")
+        self.asset_role = AssetRole.objects.create(name="Maint Role", slug="maint-role")
+        self.mfr = Manufacturer.objects.create(name="Maint Mfr", slug="maint-mfr")
+        self.asset_type = AssetType.objects.create(manufacturer=self.mfr, model="Maint Model")
+
+        self.asset_write = Asset.objects.create(
+            name="Write Asset",
+            asset_tag="MAINT-W-1",
+            status=self.status,
+            asset_role=self.asset_role,
+            asset_type=self.asset_type,
+            tenant=self.tenant_write,
+        )
+        self.asset_read = Asset.objects.create(
+            name="Read Asset",
+            asset_tag="MAINT-R-1",
+            status=self.status,
+            asset_role=self.asset_role,
+            asset_type=self.asset_type,
+            tenant=self.tenant_read,
+        )
+        self.maint_write = AssetMaintenance.objects.create(
+            asset=self.asset_write,
+            description="Write tenant maintenance",
+            start_date=datetime.date(2026, 1, 1),
+        )
+        self.maint_read = AssetMaintenance.objects.create(
+            asset=self.asset_read,
+            description="Read tenant maintenance",
+            start_date=datetime.date(2026, 1, 1),
+        )
+
+        self.user = User.objects.create_user(username="maint-asym-user", password="password123")
+        write_role = Role.objects.create(
+            tenant=self.tenant_write,
+            name="Maintenance Editor",
+            permissions=[
+                "assets.view_asset",
+                "assets.view_assetmaintenance",
+                "assets.change_assetmaintenance",
+                "assets.delete_assetmaintenance",
+            ],
+        )
+        read_role = Role.objects.create(
+            tenant=self.tenant_read,
+            name="Maintenance Viewer",
+            permissions=[
+                "assets.view_asset",
+                "assets.view_assetmaintenance",
+            ],
+        )
+        grant(self.user, self.tenant_write, write_role)
+        grant(self.user, self.tenant_read, read_role)
+
+    def test_all_tenant_lookup_models_expose_tenant_property(self):
+        from django.apps import apps
+
+        missing = [
+            model._meta.label
+            for model in apps.get_models()
+            if getattr(model, "tenant_lookup", None) and not hasattr(model, "tenant")
+        ]
+        self.assertEqual(missing, [])
+
+    def test_object_tenant_resolution_follows_tenant_lookup_without_property(self):
+        from unittest import mock
+
+        from assets.models import AssetMaintenance
+        from core.auth import MembershipBackend
+        from itambox.api.permissions import StrictTenantPermission
+
+        def _missing_tenant(_self):
+            raise AttributeError("tenant")
+
+        # Directly verify MembershipBackend and StrictTenantPermission resolve via
+        # tenant_lookup even when a model does not expose a `tenant` property.
+        backend = MembershipBackend()
+        with mock.patch.object(AssetMaintenance, "tenant", new=property(_missing_tenant)):
+            self.assertFalse(hasattr(self.maint_read, "tenant"))
+            self.assertEqual(backend._object_tenant(self.user, self.maint_read), self.tenant_read)
+            self.assertEqual(StrictTenantPermission._resolve_object_tenant(self.maint_read), (True, self.tenant_read))
+
+    def test_api_cross_tenant_maintenance_write_denied_under_group_and_all_accessible_scopes(self):
+        from assets.models import AssetMaintenance
+
+        self.client.force_login(self.user)
+        read_detail_url = reverse("api:compliance_api:assetmaintenance-detail", kwargs={"pk": self.maint_read.pk})
+        write_detail_url = reverse("api:compliance_api:assetmaintenance-detail", kwargs={"pk": self.maint_write.pk})
+
+        for scope_label, session_data in (
+            ("tenant_group", {"active_tenant_group_id": self.group.pk}),
+            ("all_accessible", {"active_all_accessible": True}),
+        ):
+            with self.subTest(scope=scope_label):
+                session = self.client.session
+                session.pop("active_tenant_id", None)
+                session.pop("active_tenant_group_id", None)
+                session.pop("active_all_accessible", None)
+                session.update(session_data)
+                session.save()
+
+                self.assertEqual(self.client.get(read_detail_url).status_code, 200)
+
+                patch_read = self.client.patch(
+                    read_detail_url,
+                    data=json.dumps({"description": "Tampered"}),
+                    content_type="application/json",
+                )
+                self.assertIn(patch_read.status_code, (403, 404))
+                self.maint_read.refresh_from_db()
+                self.assertEqual(self.maint_read.description, "Read tenant maintenance")
+
+                delete_read = self.client.delete(read_detail_url)
+                self.assertIn(delete_read.status_code, (403, 404))
+                self.assertTrue(AssetMaintenance.objects.filter(pk=self.maint_read.pk).exists())
+
+                patch_write = self.client.patch(
+                    write_detail_url,
+                    data=json.dumps({"description": f"Updated in {scope_label}"}),
+                    content_type="application/json",
+                )
+                self.assertEqual(patch_write.status_code, 200)
+
+    def test_ui_cross_tenant_maintenance_edit_and_delete_denied_under_group_scope(self):
+        from assets.models import AssetMaintenance
+
+        self.client.force_login(self.user)
+        session = self.client.session
+        session["active_tenant_group_id"] = self.group.pk
+        session.save()
+
+        edit_url = reverse("assets:assetmaintenance_update", kwargs={"pk": self.maint_read.pk})
+        delete_url = reverse("assets:assetmaintenance_delete", kwargs={"pk": self.maint_read.pk})
+
+        self.assertIn(self.client.get(edit_url).status_code, (403, 404))
+        self.assertIn(
+            self.client.post(edit_url, {"description": "Tampered UI"}).status_code,
+            (403, 404),
+        )
+        self.assertIn(self.client.post(delete_url, {"confirm": "on"}).status_code, (403, 404))
+        self.maint_read.refresh_from_db()
+        self.assertEqual(self.maint_read.description, "Read tenant maintenance")
+        self.assertTrue(AssetMaintenance.objects.filter(pk=self.maint_read.pk).exists())

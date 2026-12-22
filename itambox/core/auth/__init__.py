@@ -17,6 +17,7 @@ from core.context import (
     get_current_tenant,
     get_current_tenant_group,
 )
+from core.managers import instance_tenant
 from core.tenant_scope import (
     accessible_tenant_ids_with_expiry,
     build_accessible_tenant_permissions_map,
@@ -101,12 +102,18 @@ class MembershipBackend:
     # ------------------------------------------------------------------ context resolution
     def _object_tenant(self, user_obj, obj):
         """The tenant carried by ``obj`` (a Tenant instance IS its own context), or
-        ``None`` for a tenant-less (global/shared) object."""
+        ``None`` for a tenant-less (global/shared) object.
+
+        Resolves direct ``tenant`` attributes as well as derived-tenant models
+        that declare ``tenant_lookup`` via ``core.managers.instance_tenant``.
+        """
         Tenant = apps.get_model("organization", "Tenant")
 
         obj_tenant = getattr(obj, "tenant", None)
         if obj_tenant is None and isinstance(obj, Tenant):
-            obj_tenant = obj
+            return obj
+        if obj_tenant is None and hasattr(type(obj), "_meta"):
+            obj_tenant = instance_tenant(obj)
         return obj_tenant
 
     def _group_scope_tenants(self, user_obj):
