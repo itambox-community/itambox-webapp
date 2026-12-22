@@ -92,12 +92,6 @@ class _OffboardingHolderActionView(LoginRequiredMixin, View):
             raise PermissionDenied
         return View.dispatch(self, request, *args, **kwargs)
 
-    def has_permission(self, request) -> bool:
-        return True
-
-    def perform_action(self, request, form):
-        raise NotImplementedError
-
     def _offboarding_url(self) -> str:
         detail_url = reverse("organization:assetholder_detail", kwargs={"pk": self.holder.pk})
         return f"{detail_url}?tab=offboarding"

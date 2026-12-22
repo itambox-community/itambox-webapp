@@ -20,14 +20,17 @@ from compliance.models import CustodyReceipt, CustodySigningSession, CustodyTemp
 from compliance.services import close_pending_custody_receipt, flag_custody_receipt
 from core.models import ObjectChange
 from core.tests.mixins import TenantTestMixin, grant
-from extras.models import JournalEntry
+from extras.models import JournalEntry, JournalEntryKindChoices
 from licenses.models import License, LicenseSeatAssignment, Software
 from organization.models import AssetHolder, Location, Role, Site, Tenant
 from organization.services.offboarding import build_offboarding_export_data
 from organization.services.offboarding_actions import (
     bulk_checkin_holder_assets,
+    bulk_close_or_flag_holder_custody_receipts,
     bulk_reclaim_holder_seats,
 )
+from organization.views import offboarding_views
+from organization.views.offboarding_views import _form_error_message, _validation_message
 from subscriptions.models import (
     BillingCycleChoices,
     Subscription,
@@ -35,6 +38,7 @@ from subscriptions.models import (
     SubscriptionStatusChoices,
     SubscriptionTypeChoices,
 )
+from subscriptions.services import reclaim_subscription_assignment
 
 User = get_user_model()
 
@@ -275,6 +279,30 @@ class BulkCheckinTests(OffboardingWorkflowTestBase):
         self.assertTrue(own.is_active)
         self.assertTrue(other.is_active)
 
+    def test_bulk_checkin_rejects_malformed_selections(self):
+        cases = [
+            (None, "No items were selected."),
+            ([], "No items were selected."),
+            ([""], "No items were selected."),
+            ([None], "No items were selected."),
+            (["not-an-int"], "Invalid selection in asset assignments."),
+            ([-5], "Invalid selection in asset assignments."),
+        ]
+        for raw_ids, expected in cases:
+            with self.subTest(raw_ids=raw_ids):
+                with self.tenant_context(self.tenant):
+                    with self.assertRaises(ValidationError) as caught:
+                        bulk_checkin_holder_assets(self.holder, raw_ids, actor=self.operator)
+                self.assertIn(expected, str(caught.exception))
+
+    def test_bulk_checkin_accepts_scalar_assignment_id(self):
+        assignment = self._checkout(self.asset)
+        with self.tenant_context(self.tenant):
+            result = bulk_checkin_holder_assets(self.holder, str(assignment.pk), actor=self.operator)
+        self.assertEqual(result["checked_in"], 1)
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.is_active)
+
 
 class ReclaimSeatsTests(OffboardingWorkflowTestBase):
     def test_reclaim_license_and_subscription_with_audit(self):
@@ -321,6 +349,29 @@ class ReclaimSeatsTests(OffboardingWorkflowTestBase):
                 )
         self.assertIsNone(LicenseSeatAssignment.all_objects.get(pk=own.pk).deleted_at)
         self.assertIsNone(LicenseSeatAssignment.all_objects.get(pk=other.pk).deleted_at)
+
+    def test_reclaim_requires_license_or_subscription_selection(self):
+        with self.tenant_context(self.tenant):
+            with self.assertRaises(ValidationError):
+                bulk_reclaim_holder_seats(
+                    self.holder,
+                    license_seat_ids=(),
+                    subscription_assignment_ids=(),
+                    actor=self.operator,
+                )
+
+    def test_reclaim_subscription_includes_reason_in_audit_message(self):
+        subscription_assignment = self._make_subscription_assignment()
+        with self.tenant_context(self.tenant), patch.object(Subscription, "_log_change") as log_change:
+            result = reclaim_subscription_assignment(
+                subscription_assignment,
+                user=self.operator,
+                reason="Offboarding",
+            )
+        self.assertIn("Reason: Offboarding", result["message"])
+        log_change.assert_called_once()
+        self.assertIn("Reason: Offboarding", log_change.call_args.kwargs["message"])
+        self.assertIsNotNone(SubscriptionAssignment.all_objects.get(pk=subscription_assignment.pk).deleted_at)
 
 
 class CustodyActionTests(OffboardingWorkflowTestBase):
@@ -378,6 +429,114 @@ class CustodyActionTests(OffboardingWorkflowTestBase):
                     flag_custody_receipt(receipt, actor=self.operator, note="x")
             receipt.refresh_from_db()
             self.assertEqual(receipt.acceptance_status, status)
+
+    def test_close_pending_receipt_records_reason_and_supports_system_actor(self):
+        receipt = self._make_custody_receipt()
+        with self.tenant_context(self.tenant):
+            closed = close_pending_custody_receipt(receipt, actor=self.operator, reason="Departed")
+        self.assertEqual(closed.acceptance_status, CustodyReceipt.STATUS_SUPERSEDED)
+        receipt.refresh_from_db()
+        self.assertEqual(receipt.acceptance_status, CustodyReceipt.STATUS_SUPERSEDED)
+
+        system_receipt = self._make_custody_receipt(asset=self.asset2)
+        with self.tenant_context(self.tenant):
+            closed_by_system = close_pending_custody_receipt(system_receipt, reason="")
+        self.assertEqual(closed_by_system.acceptance_status, CustodyReceipt.STATUS_SUPERSEDED)
+
+    def test_close_and_flag_reject_receipt_outside_actor_scope(self):
+        foreign_receipt = self._make_custody_receipt(asset=self.foreign_asset, holder=self.foreign_holder)
+        with self.tenant_context(self.tenant):
+            with self.assertRaises(ValidationError):
+                close_pending_custody_receipt(foreign_receipt, actor=self.operator, reason="Departed")
+            with self.assertRaises(ValidationError):
+                flag_custody_receipt(foreign_receipt, actor=self.operator, note="Needs review")
+        foreign_receipt.refresh_from_db()
+        self.assertEqual(foreign_receipt.acceptance_status, CustodyReceipt.STATUS_PENDING)
+
+    def test_flag_receipt_requires_non_blank_note(self):
+        receipt = self._make_custody_receipt()
+        with self.tenant_context(self.tenant):
+            for note in ("", "   "):
+                with self.subTest(note=note):
+                    with self.assertRaises(ValidationError):
+                        flag_custody_receipt(receipt, actor=self.operator, note=note)
+        receipt.refresh_from_db()
+        self.assertEqual(receipt.acceptance_status, CustodyReceipt.STATUS_PENDING)
+
+    def test_bulk_custody_rejects_invalid_action(self):
+        receipt = self._make_custody_receipt()
+        with self.tenant_context(self.tenant):
+            with self.assertRaises(ValidationError):
+                bulk_close_or_flag_holder_custody_receipts(
+                    self.holder,
+                    [receipt.pk],
+                    action="invalid",
+                    actor=self.operator,
+                )
+
+    def test_journal_entry_kind_classifies_flag_info_and_override(self):
+        receipt = self._make_custody_receipt()
+        flagged = JournalEntry.objects.create(
+            content_object=receipt,
+            user=self.operator,
+            comment="Custody receipt flagged: Missing signature",
+        )
+        self.assertEqual(flagged.kind, JournalEntryKindChoices.WARNING)
+        self.assertEqual(flagged.get_kind_display(), str(JournalEntryKindChoices.WARNING.label))
+
+        info = JournalEntry.objects.create(content_object=receipt, user=self.operator, comment="Routine note")
+        self.assertEqual(info.kind, JournalEntryKindChoices.INFO)
+        self.assertEqual(info.get_kind_display(), str(JournalEntryKindChoices.INFO.label))
+
+        info._kind_override = JournalEntryKindChoices.WARNING
+        self.assertEqual(info.kind, JournalEntryKindChoices.WARNING)
+        self.assertEqual(info.get_kind_display(), str(JournalEntryKindChoices.WARNING.label))
+
+
+class OffboardingActionErrorHandlingTests(OffboardingWorkflowTestBase):
+    def test_anonymous_post_redirects_to_login(self):
+        self.client.logout()
+        url = reverse("organization:assetholder_offboarding_checkin_assets", kwargs={"pk": self.holder.pk})
+        response = self.client.post(url, {})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response["Location"])
+
+    def test_invalid_form_htmx_and_standard_returns_error(self):
+        custody_url = reverse("organization:assetholder_offboarding_custody", kwargs={"pk": self.holder.pk})
+        data = {"action": "flag", "reason": "", "note": ""}
+
+        htmx = self.client.post(custody_url, data, HTTP_HX_REQUEST="true")
+        self.assertEqual(htmx.status_code, 204)
+        htmx_payload = json.loads(htmx["HX-Trigger"])
+        self.assertEqual(htmx_payload["showMessage"]["level"], "danger")
+        self.assertIn("A reason or note is required.", htmx_payload["showMessage"]["message"])
+
+        standard = self.client.post(custody_url, data)
+        self.assertEqual(standard.status_code, 302)
+        self.assertIn("tab=offboarding", standard["Location"])
+
+    def test_service_validation_error_htmx_and_standard_returns_error(self):
+        checkin_url = reverse(
+            "organization:assetholder_offboarding_checkin_assets",
+            kwargs={"pk": self.holder.pk},
+        )
+
+        htmx = self.client.post(checkin_url, {}, HTTP_HX_REQUEST="true")
+        self.assertEqual(htmx.status_code, 204)
+        htmx_payload = json.loads(htmx["HX-Trigger"])
+        self.assertEqual(htmx_payload["showMessage"]["level"], "danger")
+        self.assertIn("No items were selected.", htmx_payload["showMessage"]["message"])
+
+        standard = self.client.post(checkin_url, {})
+        self.assertEqual(standard.status_code, 302)
+        self.assertIn("tab=offboarding", standard["Location"])
+
+    def test_error_message_helpers_fall_back_for_empty_errors_and_plain_exceptions(self):
+        self.assertEqual(
+            _form_error_message(offboarding_views.OffboardingCustodyActionForm()),
+            "Please correct the form errors.",
+        )
+        self.assertEqual(_validation_message(RuntimeError("plain failure")), "plain failure")
 
 
 class OffboardingBoundaryTests(OffboardingWorkflowTestBase):
@@ -505,3 +664,37 @@ class OffboardingExportsTests(OffboardingWorkflowTestBase):
         self._login_permissions("no-holder-view", set())
         url = reverse("organization:assetholder_offboarding_export_csv", kwargs={"pk": self.holder.pk})
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_pdf_export_render_failure_returns_500(self):
+        self._checkout(self.asset)
+        url = reverse("organization:assetholder_offboarding_export_pdf", kwargs={"pk": self.holder.pk})
+        with patch(
+            "organization.views.offboarding_views.report_pdf_bytes",
+            side_effect=RuntimeError("render failed"),
+        ):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("Unable to render", response.content.decode())
+
+    def test_csv_export_renders_obligations_recent_activity_and_empty_sections(self):
+        self._checkout(self.asset)
+        self._checkout(self.asset2)
+        with self.tenant_context(self.tenant):
+            second = AssetAssignment.objects.get(asset=self.asset2, is_active=True)
+            bulk_checkin_holder_assets(self.holder, [second.pk], actor=self.operator, notes="Returned at desk")
+
+        url = reverse("organization:assetholder_offboarding_export_csv", kwargs={"pk": self.holder.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode("utf-8")
+        rows = list(csv.reader(io.StringIO(content)))
+        self.assertTrue(any("Assigned asset" in cell for row in rows for cell in row))
+        self.assertTrue(any(self.asset2.asset_tag in cell for row in rows for cell in row))
+        self.assertIn("Returned at desk", content)
+
+        empty_url = reverse("organization:assetholder_offboarding_export_csv", kwargs={"pk": self.other_holder.pk})
+        empty_response = self.client.get(empty_url)
+        self.assertEqual(empty_response.status_code, 200)
+        empty_content = empty_response.content.decode("utf-8")
+        self.assertIn("No outstanding obligations.", empty_content)
+        self.assertIn("No recent offboarding activity.", empty_content)
