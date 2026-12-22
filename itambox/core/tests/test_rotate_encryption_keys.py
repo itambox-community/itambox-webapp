@@ -9,7 +9,8 @@ from django.test import TestCase
 
 from assets.models import Manufacturer
 from core.models import EmailSettings
-from extras.models import WebhookEndpoint
+from extras.models import WebhookDelivery, WebhookEndpoint
+from extras.tasks.webhooks import _decrypt_target_secret
 from licenses.models import License
 from software.models import Software
 
@@ -23,10 +24,16 @@ class RotateEncryptionKeysTestCase(TestCase):
         old_key = Fernet.generate_key().decode()
         new_key = Fernet.generate_key().decode()
 
-        # 1. Encrypt all three secrets under the OLD key.
+        # 1. Encrypt all secrets under the OLD key.
         with patch.dict(os.environ, {"ITAMBOX_FIELD_ENCRYPTION_KEYS": old_key}):
             email = EmailSettings.objects.create(smtp_password="smtp-secret")
             webhook = WebhookEndpoint.objects.create(name="WH", url="https://example.com/hook", secret="wh-secret")
+            delivery = WebhookDelivery.objects.create(
+                endpoint=webhook,
+                delivery_id="rot-delivery-1",
+                target_url=webhook.url,
+                target_secret=webhook.secret,
+            )
             mfr = Manufacturer.objects.create(name="RotMfr", slug="rot-mfr")
             sw = Software.objects.create(name="RotSw", manufacturer=mfr)
             lic = License.objects.create(name="RotLic", software=sw, product_key="PK-123")
@@ -39,9 +46,11 @@ class RotateEncryptionKeysTestCase(TestCase):
         with patch.dict(os.environ, {"ITAMBOX_FIELD_ENCRYPTION_KEYS": new_key}):
             email.refresh_from_db()
             webhook.refresh_from_db()
+            delivery.refresh_from_db()
             lic.refresh_from_db()
             self.assertEqual(email.smtp_password_decrypted, "smtp-secret")
             self.assertEqual(webhook.secret_decrypted, "wh-secret")
+            self.assertEqual(_decrypt_target_secret(delivery.target_secret), "wh-secret")
             self.assertEqual(lic.decrypted_product_key, "PK-123")
 
     @patch("core.management.commands.rotate_encryption_keys.encrypted_field_specs")
