@@ -70,6 +70,24 @@
       "references": [
         "https://github.com/advisories/GHSA-fc5q-39xc-vjpf"
       ]
+    },
+    {
+      "id": "SEC-1249-TRIVY-001",
+      "tool": "trivy",
+      "finding": "CVE-2026-137940",
+      "reason": "pillow 13.0.0 is the newest release on PyPI and no patched 13.1.0 release exists yet; CVE-2026-137940 affects PIL.ImageMath DIV_I/MOD_I integer overflow on INT32_MIN / -1, and ITAMbox never imports or calls PIL.ImageMath. Time-boxed; tracked for removal in #1249 once Pillow 13.1.0 is published.",
+      "owner": "@itambox",
+      "scope": {
+        "target": "uv.lock",
+        "package": "pillow",
+        "version": "13.0.0"
+      },
+      "review_on": "2027-03-05",
+      "expires_on": "2027-03-12",
+      "references": [
+        "https://www.cve.org/CVERecord?id=CVE-2026-137940",
+        "https://github.com/itambox-community/itambox-webapp/issues/1249"
+      ]
     }
   ]
 }
