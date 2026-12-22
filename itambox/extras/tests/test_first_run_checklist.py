@@ -128,12 +128,12 @@ class FirstRunChecklistCompletionTests(TestCase):
 
         # A status label alone does not complete the catalog step; both status
         # labels and categories are required.
-        StatusLabel.objects.create(name="Deployable", slug="deployable", type="deployable")
+        self.status = StatusLabel.objects.create(name="Deployable", slug="deployable", type="deployable")
         checklist = build_first_run_checklist(self.superuser)
         self.assertFalse(self._step(checklist, "catalog")["completed"])
         self.assertEqual(checklist["required_completed"], 1)
 
-        Category.objects.create(name="Computers", slug="computers", applies_to={"asset": True})
+        self.category = Category.objects.create(name="Computers", slug="computers", applies_to={"asset": True})
         checklist = build_first_run_checklist(self.superuser)
         self.assertTrue(self._step(checklist, "catalog")["completed"])
         self.assertEqual(checklist["required_completed"], 2)
