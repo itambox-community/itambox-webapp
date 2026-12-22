@@ -75,6 +75,7 @@ assert "env file contains ITAMBOX_SECRET_KEY" "$(grep -q '^ITAMBOX_SECRET_KEY=' 
 assert "env file contains ITAMBOX_FIELD_ENCRYPTION_KEYS" "$(grep -q '^ITAMBOX_FIELD_ENCRYPTION_KEYS=' "$tmp_env"; echo $?)"
 assert "env file contains ITAMBOX_API_TOKEN_PEPPERS" "$(grep -q '^ITAMBOX_API_TOKEN_PEPPERS=' "$tmp_env"; echo $?)"
 assert "env file contains ITAMBOX_DB_PASSWORD" "$(grep -q '^ITAMBOX_DB_PASSWORD=' "$tmp_env"; echo $?)"
+assert "env file contains ITAMBOX_VALKEY_PASSWORD" "$(grep -q '^ITAMBOX_VALKEY_PASSWORD=' "$tmp_env"; echo $?)"
 assert "env file does not contain the insecure dev SECRET_KEY placeholder" "$(! grep -q 'django-insecure-dev-only-change-me-in-production' "$tmp_env"; echo $?)"
 assert "env file does not use the docker-compose.yml default DB password" "$(! grep -q '^ITAMBOX_DB_PASSWORD=itambox$' "$tmp_env"; echo $?)"
 
@@ -94,6 +95,7 @@ with open(sys.argv[1], encoding='utf-8') as f:
 required = {
     'ITAMBOX_SECRET_KEY', 'ITAMBOX_FIELD_ENCRYPTION_KEYS', 'ITAMBOX_API_TOKEN_PEPPERS',
     'ITAMBOX_ALLOWED_HOSTS', 'ITAMBOX_DB_USER', 'ITAMBOX_DB_NAME', 'ITAMBOX_DB_PASSWORD',
+    'ITAMBOX_VALKEY_PASSWORD',
 }
 missing = required - parsed.keys()
 sys.exit(0 if not missing else 1)

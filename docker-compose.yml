@@ -6,11 +6,15 @@
 #   ITAMBOX_SECRET_KEY            (long random value)
 #   ITAMBOX_ALLOWED_HOSTS         (your domain(s); keep 127.0.0.1 for the probe)
 #   ITAMBOX_DB_PASSWORD
+#   ITAMBOX_VALKEY_PASSWORD       (required by the bundled Valkey auth)
 #   ITAMBOX_CSRF_TRUSTED_ORIGINS  (https://your-domain)
+#   ITAMBOX_TRUST_PROXY_HEADERS   (True only behind a trusted TLS-terminating proxy)
 #   ITAMBOX_EMAIL_*               (real SMTP for password resets / alerts)
 #
 # TLS is expected to be terminated by a reverse proxy / ingress in front of this
-# stack; the app trusts X-Forwarded-Proto via SECURE_PROXY_SSL_HEADER.
+# stack. SECURE_PROXY_SSL_HEADER is unset by default; set
+# ITAMBOX_TRUST_PROXY_HEADERS=True only when every request reaches the app
+# through a trusted proxy that sets/overwrites X-Forwarded-Proto.
 #
 # First run (database is not migrated automatically on container start):
 #   docker compose build
@@ -35,7 +39,8 @@ x-app-env: &app-env
   ITAMBOX_CACHE_BACKEND: redis
   # Valkey (BSD-licensed Redis fork) speaks the Redis wire protocol, so the
   # redis:// URL and django-redis client are unchanged — only the server differs.
-  ITAMBOX_REDIS_URL: redis://valkey:6379/1
+  ITAMBOX_REDIS_URL: "redis://:${ITAMBOX_VALKEY_PASSWORD:?set ITAMBOX_VALKEY_PASSWORD in .env}@valkey:6379/1"
+  ITAMBOX_TRUST_PROXY_HEADERS: "${ITAMBOX_TRUST_PROXY_HEADERS:-False}"
   RATELIMIT_CACHE: default
 
 services:
@@ -56,6 +61,10 @@ services:
       valkey:
         condition: service_healthy
     healthcheck:
+      # Loopback probe: gunicorn trusts X-Forwarded-Proto from 127.0.0.1, so
+      # the internal HTTP probe stays on HTTP regardless of the app's
+      # ITAMBOX_TRUST_PROXY_HEADERS setting. External traffic still needs the
+      # trusted-proxy toggle when TLS terminates upstream.
       test: ["CMD-SHELL", "python -c \"import urllib.request as u,sys; req=u.Request('http://127.0.0.1:8000/health/', headers={'Host':'127.0.0.1','X-Forwarded-Proto':'https'}); sys.exit(0 if u.urlopen(req, timeout=5).status==200 else 1)\""]
       interval: 30s
       timeout: 10s
@@ -115,11 +124,23 @@ services:
   valkey:
     image: valkey/valkey:9-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
     restart: unless-stopped
+    environment:
+      ITAMBOX_VALKEY_PASSWORD: ${ITAMBOX_VALKEY_PASSWORD:?set ITAMBOX_VALKEY_PASSWORD in .env}
     # Valkey holds only cache and rate-limit counters (the task queue is the
     # database), so a bounded LRU cache is safe. Override with VALKEY_MAXMEMORY.
-    command: ["valkey-server", "--maxmemory", "${VALKEY_MAXMEMORY:-256mb}", "--maxmemory-policy", "allkeys-lru"]
+    # Authentication is mandatory and fails closed when the password is unset.
+    command:
+      - valkey-server
+      - --maxmemory
+      - "${VALKEY_MAXMEMORY:-256mb}"
+      - --maxmemory-policy
+      - allkeys-lru
+      - --requirepass
+      - "${ITAMBOX_VALKEY_PASSWORD:?set ITAMBOX_VALKEY_PASSWORD in .env}"
     healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
+      # Pass the password via REDISCLI_AUTH instead of argv so it is not exposed
+      # in the process list of the health probe.
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${ITAMBOX_VALKEY_PASSWORD}\" valkey-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
