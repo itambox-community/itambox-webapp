@@ -726,6 +726,34 @@ class AllAccessibleMiddlewareTests(TestCase):
         self.assertIsNone(request.active_tenant_group)
         self.assertNotIn("active_tenant_group_id", request.session)
 
+    def test_malformed_switch_tenant_group_does_not_crash_or_persist_for_superuser(self):
+        request = self._run(self.superuser, "?switch_tenant_group=abc")
+
+        self.assertIsNone(request.active_tenant)
+        self.assertIsNone(request.active_tenant_group)
+        self.assertNotIn("active_tenant_group_id", request.session)
+
+    def test_malformed_switch_tenant_group_preserves_existing_member_scope(self):
+        request = self._run(
+            self.member,
+            "?switch_tenant_group=abc",
+            session={"active_tenant_id": self.cust.pk},
+        )
+
+        self.assertEqual(request.active_tenant, self.cust)
+        self.assertIsNone(request.active_tenant_group)
+        self.assertEqual(request.session.get("active_tenant_id"), self.cust.pk)
+        self.assertNotIn("active_tenant_group_id", request.session)
+
+    def test_corrupt_session_scope_ids_self_heal_for_superuser(self):
+        group_request = self._run(self.superuser, session={"active_tenant_group_id": "abc"})
+        self.assertIsNone(group_request.active_tenant_group)
+        self.assertNotIn("active_tenant_group_id", group_request.session)
+
+        tenant_request = self._run(self.superuser, session={"active_tenant_id": "xyz"})
+        self.assertIsNone(tenant_request.active_tenant)
+        self.assertNotIn("active_tenant_id", tenant_request.session)
+
     def test_response_restores_all_scope_contextvars(self):
         from itambox.middleware import CurrentUserMiddleware, TenantMiddleware
 

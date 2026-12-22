@@ -283,7 +283,9 @@ class PrivateGraphQLView(GraphQLView):
 
             if not request.user.is_authenticated:
                 try:
-                    auth_result = TokenAuthentication().authenticate(request)
+                    # GraphQL is strictly read-only (core/schema.py exposes no Mutation root,
+                    # including for plugins), so read-only API tokens may POST query documents.
+                    auth_result = TokenAuthentication(allow_readonly_post=True).authenticate(request)
                     if auth_result is not None:
                         user, token = auth_result
                         request.user = user

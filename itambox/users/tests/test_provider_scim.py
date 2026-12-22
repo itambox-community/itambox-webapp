@@ -101,6 +101,14 @@ class ProviderSCIMProvisioningTests(TestCase):
         url = reverse("api:provider_scim:service-provider-config", kwargs={"provider_slug": self.provider.slug})
         self.assertEqual(self.client.get(url).status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_unknown_provider_slug_does_not_disclose_existence(self):
+        url = reverse("api:provider_scim:user-list", kwargs={"provider_slug": "nonexistent-provider"})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        detail = response.json().get("detail", "")
+        self.assertNotIn("Provider not found", str(detail))
+        self.assertEqual(detail, "Authentication credentials were not provided.")
+
     def test_valid_token_passes(self):
         url = reverse("api:provider_scim:service-provider-config", kwargs={"provider_slug": self.provider.slug})
         response = self.client.get(url, **self.auth_headers)

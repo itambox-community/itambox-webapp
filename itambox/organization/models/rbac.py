@@ -992,3 +992,7 @@ class TenantResourceGrantExpiryRevocation(BaseModel):
 
     def __str__(self):
         return f"Expiry revocation {self.grant_id} in run {self.run_id}"
+
+    @property
+    def tenant(self):
+        return self.run.tenant if self.run_id else None

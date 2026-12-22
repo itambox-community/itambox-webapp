@@ -394,6 +394,10 @@ class CustodySigningSession(BaseModel):
         return f"Custody signing session {self.pk} for receipt {self.receipt_id}"
 
     @property
+    def tenant(self):
+        return self.receipt.asset.tenant if self.receipt_id and self.receipt.asset_id else None
+
+    @property
     def is_active(self):
         return self.canceled_at is None and self.consumed_at is None and self.expires_at > timezone.now()
 
@@ -458,6 +462,10 @@ class CustodyHandoffDelivery(BaseModel):
 
     def __str__(self):
         return f"Custody handoff delivery {self.pk} (attempt {self.attempt})"
+
+    @property
+    def tenant(self):
+        return self.signing_session.tenant if self.signing_session_id else None
 
 
 User = get_user_model()

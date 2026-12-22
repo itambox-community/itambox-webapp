@@ -198,6 +198,10 @@ class InstalledSoftware(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
         blank=True, verbose_name=_("Notes"), help_text=_("Optional notes specific to this installation")
     )
 
+    @property
+    def tenant(self):
+        return self.asset.tenant if self.asset_id else None
+
     class Meta:
         constraints = [
             models.UniqueConstraint(

@@ -3,7 +3,14 @@ from django.http import Http404
 from rest_framework.exceptions import MethodNotAllowed
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from core.managers import get_current_all_accessible, get_current_tenant, get_current_tenant_group
+from core.managers import (
+    TenantScopeDeclaration,
+    get_current_all_accessible,
+    get_current_tenant,
+    get_current_tenant_group,
+    instance_tenant,
+    tenant_scope_declaration,
+)
 from core.tenant_access import accessible_tenant_ids, shared_stock_read_allowed
 
 
@@ -145,6 +152,21 @@ class StrictTenantPermission(BasePermission):
     Raises Http404 on violation to prevent primary key enumeration.
     """
 
+    @staticmethod
+    def _resolve_object_tenant(obj):
+        """Return ``(is_tenant_scoped, obj_tenant)`` for ``obj``.
+
+        Honors direct ``tenant`` attributes (FK or ``@property``) as well as
+        derived-tenant models that declare ``tenant_lookup``.
+        """
+        if hasattr(obj, "tenant"):
+            return True, obj.tenant
+        if hasattr(type(obj), "_meta"):
+            declaration = tenant_scope_declaration(type(obj))
+            if declaration.strategy in (TenantScopeDeclaration.FIELD, TenantScopeDeclaration.LOOKUP):
+                return True, instance_tenant(obj)
+        return False, None
+
     def has_object_permission(self, request, view, obj):
         if request.user.is_superuser:
             return True
@@ -164,8 +186,8 @@ class StrictTenantPermission(BasePermission):
 
             raise Http404()
 
-        if hasattr(obj, "tenant"):
-            obj_tenant = obj.tenant
+        is_tenant_scoped, obj_tenant = self._resolve_object_tenant(obj)
+        if is_tenant_scoped:
             if obj_tenant is None:
                 # Global (tenant=None) objects are READABLE but not mutable by
                 # non-superusers.  Hide the mutation as a 404 to avoid leaking
@@ -205,9 +227,9 @@ class StrictTenantPermission(BasePermission):
         object fails closed here.
         """
 
-        if not hasattr(obj, "tenant"):
+        is_tenant_scoped, obj_tenant = self._resolve_object_tenant(obj)
+        if not is_tenant_scoped:
             return True
-        obj_tenant = obj.tenant
         if obj_tenant is None:
             if request.method not in SAFE_METHODS:
                 raise Http404()

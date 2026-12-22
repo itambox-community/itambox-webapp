@@ -1,8 +1,8 @@
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from django.apps import apps
-from django.core.exceptions import FieldDoesNotExist, FieldError
+from django.core.exceptions import FieldError
 from django.db import models
 from django.db.models import QuerySet
 
@@ -32,12 +32,15 @@ from core.context import (  # noqa: F401 -- re-exported for existing importers
     set_current_tenant_group,
 )
 from core.tenant_scope import (
+    TenantScopeDeclaration,
     accessible_tenant_ids,
     build_accessible_tenant_permissions_map,
     expand_to_tenant_group_ancestors,
     get_ancestor_tenant_group_ids,
     get_descendant_tenant_group_ids,
+    instance_tenant,  # noqa: F401 -- re-exported for existing importers
     live_tenant_group_ids,
+    tenant_scope_declaration,
 )
 
 _AMBIENT = object()
@@ -87,68 +90,6 @@ class Scope:
         if user is not None and not getattr(user, "is_superuser", False):
             return cls(cls.DENIED, user=user)
         return cls(cls.SYSTEM, user=user)
-
-
-@dataclass(frozen=True)
-class TenantScopeDeclaration:
-    """Introspectable per-model scoping declaration.
-
-    ``strategy`` is ``SELF_TENANT`` / ``SELF_GROUP`` (the model is the tenant
-    or tenant-group tree itself), ``FIELD`` (direct ``tenant`` field),
-    ``LOOKUP`` (``tenant_lookup`` ORM path) or ``NONE`` (no tenant column).
-    """
-
-    strategy: str
-    lookup: Optional[str] = None
-    allow_global: bool = False
-    deny_global: bool = False
-    has_tenant_group: bool = False
-    has_filter_tenants: bool = False
-
-    SELF_TENANT = "self_tenant"
-    SELF_GROUP = "self_group"
-    FIELD = "field"
-    LOOKUP = "lookup"
-    NONE = "none"
-
-
-def _has_field(model, name) -> bool:
-    try:
-        model._meta.get_field(name)
-    except FieldDoesNotExist:
-        return False
-    return True
-
-
-def tenant_scope_declaration(model) -> TenantScopeDeclaration:
-    """The scoping declaration of ``model``.
-
-    A model that IS the tenant or tenant-group tree states so with
-    ``tenant_scope_self = "tenant" | "group"``; every other model is declared
-    by its ``tenant`` field or its ``tenant_lookup`` path, with
-    ``allow_global_tenant`` / ``deny_global_tenant`` as the global-row policy.
-    """
-    own = getattr(model, "tenant_scope_self", None)
-    if own == "tenant":
-        return TenantScopeDeclaration(TenantScopeDeclaration.SELF_TENANT)
-    if own == "group":
-        return TenantScopeDeclaration(TenantScopeDeclaration.SELF_GROUP)
-    lookup = getattr(model, "tenant_lookup", None)
-    has_tenant = _has_field(model, "tenant")
-    if has_tenant:
-        strategy = TenantScopeDeclaration.FIELD
-    elif lookup:
-        strategy = TenantScopeDeclaration.LOOKUP
-    else:
-        strategy = TenantScopeDeclaration.NONE
-    return TenantScopeDeclaration(
-        strategy=strategy,
-        lookup=None if has_tenant else lookup,
-        allow_global=bool(getattr(model, "allow_global_tenant", False)),
-        deny_global=bool(getattr(model, "deny_global_tenant", False)),
-        has_tenant_group=_has_field(model, "tenant_group"),
-        has_filter_tenants=has_tenant and _has_field(model, "filter_tenants"),
-    )
 
 
 class SoftDeleteQuerySet(models.QuerySet):
@@ -611,26 +552,3 @@ def allowed_tenant_ids_for_scope(scope: Scope) -> list[int]:
     if scope.kind == Scope.ALL_ACCESSIBLE:
         return TenantScopingQuerySet._all_accessible_tenant_ids(scope.user)
     return []
-
-
-def instance_tenant(instance) -> Any:
-    """Return the owning ``Tenant`` for ``instance`` via its scope declaration.
-
-    Resolves a direct ``tenant`` field or walks the declared ``tenant_lookup``
-    ORM path (for example ``asset__tenant``). Returns ``None`` when the row is
-    tenantless/global or a hop in the path is missing; callers decide whether
-    ``None`` is an allowed global row or must fail closed.
-    """
-    if instance is None:
-        return None
-    declaration = tenant_scope_declaration(type(instance))
-    if declaration.strategy == TenantScopeDeclaration.FIELD:
-        return getattr(instance, "tenant", None)
-    if declaration.strategy == TenantScopeDeclaration.LOOKUP and declaration.lookup:
-        value = instance
-        for part in declaration.lookup.split("__"):
-            value = getattr(value, part, None)
-            if value is None:
-                return None
-        return value
-    return None

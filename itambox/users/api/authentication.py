@@ -23,6 +23,10 @@ logger = logging.getLogger("itambox.auth")
 
 class TokenAuthentication(BaseAuthentication):
     model = None  # Will be set via get_user_model() to users.models.Token
+    allow_readonly_post: bool = False
+
+    def __init__(self, *, allow_readonly_post: bool = False) -> None:
+        self.allow_readonly_post = allow_readonly_post
 
     def authenticate(self, request: Request) -> tuple[User, Token] | None:
         if not (auth := get_authorization_header(request).split()):
@@ -74,7 +78,14 @@ class TokenAuthentication(BaseAuthentication):
                 raise exceptions.AuthenticationFailed(_("Source IP address is not permitted to use this token."))
 
         # A read-only token must not be usable for any state-changing request.
-        if request is not None and not token.write_enabled and request.method not in self.SAFE_METHODS:
+        # Read-only POST endpoints (such as the read-only GraphQL query endpoint)
+        # opt in explicitly via ``allow_readonly_post=True``.
+        if (
+            request is not None
+            and not token.write_enabled
+            and request.method not in self.SAFE_METHODS
+            and not (self.allow_readonly_post and request.method == "POST")
+        ):
             raise exceptions.AuthenticationFailed(_("This token is read-only and cannot be used for write operations."))
 
         if not token.user.is_active:

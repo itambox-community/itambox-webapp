@@ -67,6 +67,21 @@ class GraphQLThrottleTests(TestCase):
         ]
         self.assertEqual(statuses, [200, 200, 200, 429])
 
+    def test_readonly_token_can_query_graphql_post(self):
+        tenant = Tenant.objects.create(name="GQL RO Tenant", slug="gql-ro-tenant")
+        role = Role.objects.create(tenant=tenant, name="GQL RO Role", permissions=["assets.view_asset"])
+        grant(self.user, tenant, role)
+        token = Token.objects.create(user=self.user, tenant=tenant, write_enabled=False)
+        headers = {"HTTP_AUTHORIZATION": f"Token {token.key}"}
+
+        response = self.client.post(self.url, data={"query": QUERY}, content_type="application/json", **headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"data": {"__typename": "Query"}})
+
+        # The same read-only token must remain rejected on mutating REST POST endpoints.
+        rest_post = self.client.post("/api/assets/assets/", data={}, content_type="application/json", **headers)
+        self.assertEqual(rest_post.status_code, 401)
+
     def test_graphiql_shell_request_does_not_consume_budget(self):
         self.client.force_login(self.user)
         for _ in range(6):
