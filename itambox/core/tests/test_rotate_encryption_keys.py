@@ -29,7 +29,7 @@ class RotateEncryptionKeysTestCase(TestCase):
             email = EmailSettings.objects.create(smtp_password="smtp-secret")
             webhook = WebhookEndpoint.objects.create(name="WH", url="https://example.com/hook", secret="wh-secret")
             delivery = WebhookDelivery.objects.create(
-                webhook=webhook,
+                endpoint=webhook,
                 delivery_id="rot-delivery-1",
                 target_url=webhook.url,
                 target_secret=webhook.secret,
