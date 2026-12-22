@@ -300,3 +300,12 @@ msgstr[1] "%(count)s Assets entsorgen?"
 
 msgid "'%(code)s' matches several assets. Scan the asset's label instead."
 msgstr "'%(code)s' passt zu mehreren Assets. Scannen Sie stattdessen das Etikett des Assets."
+
+
+#: .\static\dist\itambox.js:1
+msgid "No commands found"
+msgstr "Keine Befehle gefunden"
+
+#: .\static\dist\itambox.js:1
+msgid "Unable to load commands"
+msgstr "Befehle konnten nicht geladen werden"
