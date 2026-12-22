@@ -547,6 +547,68 @@ def scope_custody_receipts(queryset, *, user, permission=None):
     return queryset.filter(asset__tenant_id__in=tenant_ids)
 
 
+def _lock_scoped_custody_receipt(receipt, *, actor):
+    """Lock one custody receipt visible to ``actor`` (or by pk for a system actor)."""
+    queryset = CustodyReceipt.objects.select_for_update(of=("self",)).select_related("asset", "holder")
+    if actor is not None:
+        queryset = scope_custody_receipts(queryset, user=actor)
+    locked = queryset.filter(pk=receipt.pk).first()
+    if locked is None:
+        raise ValidationError(_("The custody receipt was not found in the active tenant scope."))
+    return locked
+
+
+def close_pending_custody_receipt(receipt, *, actor=None, reason=""):
+    """Administratively close a pending custody receipt by superseding it.
+
+    Pending receipts only: signer-authored accepted/declined receipts are
+    evidence and are never rewritten. Open signing sessions are canceled in
+    the same transaction so a prepared handoff cannot be consumed afterwards.
+    """
+    with transaction.atomic():
+        locked = _lock_scoped_custody_receipt(receipt, actor=actor)
+        if locked.acceptance_status != CustodyReceipt.STATUS_PENDING:
+            raise ValidationError(_("Only pending custody receipts can be closed."))
+
+        now = timezone.now()
+        # unscoped: sessions are bound to the already scoped and locked receipt
+        CustodySigningSession._base_manager.filter(
+            receipt_id=locked.pk,
+            consumed_at__isnull=True,
+            canceled_at__isnull=True,
+        ).update(canceled_at=now, updated_at=now)
+
+        locked.snapshot()
+        locked.acceptance_status = CustodyReceipt.STATUS_SUPERSEDED
+        message = "Closed pending custody receipt (superseded)."
+        if reason:
+            message = f"{message} Reason: {reason}"
+        locked._changelog_message = message
+        locked.save(update_fields=["acceptance_status", "updated_at"])
+        return locked
+
+
+def flag_custody_receipt(receipt, *, actor, note):
+    """Attach an operator warning note to a pending custody receipt.
+
+    The receipt stays pending: flagging records a review warning as a journal
+    entry without inventing a new acceptance status value.
+    """
+    if not str(note or "").strip():
+        raise ValidationError(_("A flag note is required."))
+    with transaction.atomic():
+        locked = _lock_scoped_custody_receipt(receipt, actor=actor)
+        if locked.acceptance_status != CustodyReceipt.STATUS_PENDING:
+            raise ValidationError(_("Only pending custody receipts can be flagged."))
+        cleaned_note = str(note).strip()
+        entry = JournalEntry.objects.create(
+            content_object=locked,
+            user=actor,
+            comment=f"Custody receipt flagged: {cleaned_note}",
+        )
+        return entry
+
+
 def supersede_pending_receipts(assignment):
     """Close the pending receipts of a custody period that is ending.
 

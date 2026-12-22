@@ -24,10 +24,16 @@ from itambox.views.generic import (
 from licenses.models import LicenseSeatAssignment
 from licenses.tables import LicenseSeatAssignmentTable
 from organization.services.archive import ArchiveBlocked, archive_holder
-from organization.services.offboarding import get_offboarding_report
+from organization.services.offboarding import get_custody_flag_notes, get_offboarding_report
 
 from ..filters import AssetHolderFilterSet
-from ..forms import AssetHolderFilterForm, AssetHolderForm
+from ..forms import (
+    AssetHolderFilterForm,
+    AssetHolderForm,
+    OffboardingBulkCheckInForm,
+    OffboardingCustodyActionForm,
+    OffboardingReclaimForm,
+)
 from ..models import AssetHolder
 from ..tables import (
     AssetAssignmentTable,
@@ -114,6 +120,49 @@ class AssetHolderDetailView(ObjectDetailView):
         offboarding_report = get_offboarding_report(assetholder, include_custody=can_view_receipts)
         context["offboarding_report"] = offboarding_report
         context["offboarding_obligation_count"] = len(offboarding_report.items)
+
+        # Actionable offboarding workflow (#1255): grouped obligations, action
+        # controls gated by the domain permissions, and the export links.
+        user = self.request.user
+        offboarding_asset_items = offboarding_report.for_kind("asset_assignment")
+        offboarding_license_items = offboarding_report.for_kind("license_seat")
+        offboarding_subscription_items = offboarding_report.for_kind("subscription")
+        offboarding_custody_items = offboarding_report.for_kind("custody_receipt") + offboarding_report.for_kind(
+            "custody_signing_session"
+        )
+        context["offboarding_asset_items"] = offboarding_asset_items
+        context["offboarding_license_items"] = offboarding_license_items
+        context["offboarding_subscription_items"] = offboarding_subscription_items
+        context["offboarding_custody_items"] = offboarding_custody_items
+        context["offboarding_other_items"] = [
+            item
+            for item in offboarding_report.items
+            if item.kind
+            not in {
+                "asset_assignment",
+                "license_seat",
+                "subscription",
+                "custody_receipt",
+                "custody_signing_session",
+            }
+        ]
+        context["offboarding_flag_notes"] = get_custody_flag_notes(
+            [item.object_pk for item in offboarding_report.for_kind("custody_receipt")]
+        )
+        context["can_checkin_assets"] = user.has_perm("assets.change_asset", obj=assetholder)
+        context["can_reclaim_license_seats"] = user.has_perm("licenses.delete_licenseseatassignment", obj=assetholder)
+        context["can_reclaim_subscriptions"] = user.has_perm(
+            "subscriptions.delete_subscriptionassignment", obj=assetholder
+        )
+        context["can_close_custody_receipts"] = can_view_receipts and user.has_perm(
+            "compliance.change_custodyreceipt", obj=assetholder
+        )
+        context["can_flag_custody_receipts"] = can_view_receipts and user.has_perm(
+            "extras.add_journalentry", obj=assetholder
+        )
+        context["offboarding_checkin_form"] = OffboardingBulkCheckInForm()
+        context["offboarding_reclaim_form"] = OffboardingReclaimForm()
+        context["offboarding_custody_form"] = OffboardingCustodyActionForm()
 
         related_objects_list = []
         asset_count = assetholder.checked_out_assets.count()

@@ -206,6 +206,7 @@ class CustodyReceipt(ChangeLoggingMixin, BaseModel):
     # No tenant FK of its own: attribute the changelog to the asset's owning
     # tenant (mirrors AssetAudit) so receipts signed in the unauthenticated
     # public sign flow are not written tenant=None and lost to the owner.
+    tenant_lookup = "asset__tenant"
     changelog_tenant_lookup = "asset__tenant"
     # Keep the public sign token and the signature artifacts out of the
     # changelog JSON — they are bearer credentials / signature evidence.

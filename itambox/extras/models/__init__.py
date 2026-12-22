@@ -1,5 +1,5 @@
 from .alerts import AlertLog, AlertRule, NotificationChannel, alert_rule_channel_scope_errors
-from .attachments import Bookmark, FileAttachment, ImageAttachment, JournalEntry, ObjectWatch
+from .attachments import Bookmark, FileAttachment, ImageAttachment, JournalEntry, JournalEntryKindChoices, ObjectWatch
 from .customfields import (
     _DEFINITION_NAMESPACE_VALIDATOR,
     _TRANSLATION_LOCALE_VALIDATOR,
@@ -62,6 +62,7 @@ __all__ = [
     "WebhookDeliveryManager",
     "WebhookDelivery",
     "JournalEntry",
+    "JournalEntryKindChoices",
     "Bookmark",
     "ObjectWatch",
     "ImageAttachment",

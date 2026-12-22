@@ -1,55 +1,364 @@
 {% load i18n %}
 {% comment %}
-Offboarding readiness tab pane: a read-only roll-up of every outstanding
-obligation for this person. Composed from existing capabilities (assets,
-accessories, components, consumables, licenses, custody, requests,
-reservations, subscriptions, memberships, login state). It lists; it never
-mutates. Gated by the detail view's own view permission; custody items
-additionally require the receipt permission checked by that view.
+Actionable offboarding workflow tab pane (issue #1255).
 
-Params:
-  tab      pane id / ?tab= value (required)   e.g. "offboarding"
-  report   OffboardingReport instance (required)
+Sections group the outstanding obligations by class. Action controls are only
+rendered when the operator holds the matching tenant-scoped domain permission;
+the endpoints re-check the same permission and tenant scope server-side.
 {% endcomment %}
 <div class="tab-pane fade {% if request.GET.tab == tab %}show active{% endif %}"
      id="{{ tab }}"
      role="tabpanel">
   <div class="card border-0 shadow-sm">
-    <div class="card-header border-0 bg-transparent">
-      <h3 class="card-title">{% translate "Outstanding Obligations" %}</h3>
+    <div class="card-header border-0 bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <h3 class="card-title mb-0">{% translate "Offboarding Readiness" %}</h3>
+        {% if report.is_clear %}
+          <span class="badge bg-green-lt">{% translate "Clear" %}</span>
+        {% else %}
+          <span class="badge bg-red-lt">{{ offboarding_obligation_count }} {% translate "outstanding" %}</span>
+        {% endif %}
+      </div>
+      <div class="btn-list">
+        <a class="btn btn-sm btn-outline-primary"
+           href="{% url 'organization:assetholder_offboarding_export_pdf' pk=report.holder.pk %}">
+          <i class="mdi mdi-file-pdf-box me-1"></i> {% translate "Export PDF" %}
+        </a>
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{% url 'organization:assetholder_offboarding_export_csv' pk=report.holder.pk %}">
+          <i class="mdi mdi-file-delimited-outline me-1"></i> {% translate "Export CSV" %}
+        </a>
+      </div>
     </div>
-    {% if report.items %}
-      <div class="card-body">
-        <div class="alert alert-info py-2" role="status">
-          <i class="mdi mdi-information-outline"></i>
-          {% blocktranslate trimmed count count=offboarding_obligation_count %}
-            There is {{ count }} outstanding obligation for this person.
-          {% plural %}
-            There are {{ count }} outstanding obligations for this person.
-          {% endblocktranslate %}
-          {% translate "This view only lists obligations. It does not check anything in." %}
+    <div class="card-body">
+      <div class="alert alert-info py-2" role="status">
+        <i class="mdi mdi-information-outline"></i>
+        {% blocktranslate trimmed count count=offboarding_obligation_count %}
+          There is {{ count }} outstanding obligation for this person.
+        {% plural %}
+          There are {{ count }} outstanding obligations for this person.
+        {% endblocktranslate %}
+        {% translate "Use the actions below to resolve them, or open the underlying record." %}
+      </div>
+      {# 1. Hardware Assets #}
+      <div class="card mb-3">
+        <div class="card-header">
+          <h4 class="card-title mb-0">{% translate "Hardware Assets" %}</h4>
         </div>
-        <ul class="list-group list-group-flush">
-          {% for item in report.items %}
-            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-              <div>
-                <span class="fw-bold text-indigo">{{ item.label }}:</span>
-                <span class="ms-1 text-body-secondary">{{ item.description }}</span>
-              </div>
-              <a class="btn btn-sm btn-outline-primary text-nowrap ms-2"
-                 href="{{ item.url }}">
-                <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
-              </a>
-            </li>
-          {% endfor %}
-        </ul>
+        <div class="card-body">
+          {% if offboarding_asset_items %}
+            {% if can_checkin_assets %}
+              <form method="post"
+                    action="{% url 'organization:assetholder_offboarding_checkin_assets' pk=report.holder.pk %}">
+                {% csrf_token %}
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-3">
+                    <thead>
+                      <tr>
+                        <th scope="col">{% translate "Select" %}</th>
+                        <th scope="col">{% translate "Obligation" %}</th>
+                        <th scope="col">{% translate "Record" %}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for item in report.items %}
+                        {% if item.kind == "asset_assignment" %}
+                          <tr>
+                            <td>
+                              <input type="checkbox"
+                                     class="form-check-input"
+                                     name="assignment_ids"
+                                     value="{{ item.object_pk }}"
+                                     aria-label="{% translate 'Select' %} {{ item.label }}">
+                            </td>
+                            <td>
+                              <span class="fw-bold text-indigo">{{ item.label }}:</span>
+                              <span class="text-body-secondary">{{ item.description }}</span>
+                            </td>
+                            <td>
+                              <a class="btn btn-sm btn-outline-primary text-nowrap"
+                                 href="{{ item.url }}">
+                                <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                              </a>
+                            </td>
+                          </tr>
+                        {% endif %}
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="row g-2">
+                  <div class="col-md-4">
+                    <label class="form-label" for="offboarding-checkin-status">{% translate "Status" %}</label>
+                    {{ offboarding_checkin_form.status }}
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label" for="offboarding-checkin-location">{% translate "Location" %}</label>
+                    {{ offboarding_checkin_form.location }}
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label" for="offboarding-checkin-date">{% translate "Checkin Date" %}</label>
+                    {{ offboarding_checkin_form.checkin_date }}
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label" for="offboarding-checkin-notes">{% translate "Notes" %}</label>
+                    {{ offboarding_checkin_form.notes }}
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-2">
+                  <i class="mdi mdi-login-variant me-1"></i> {% translate "Check In Selected Assets" %}
+                </button>
+              </form>
+            {% else %}
+              <ul class="list-group list-group-flush">
+                {% for item in report.items %}
+                  {% if item.kind == "asset_assignment" %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                      <div>
+                        <span class="fw-bold text-indigo">{{ item.label }}:</span>
+                        <span class="ms-1 text-body-secondary">{{ item.description }}</span>
+                      </div>
+                      <a class="btn btn-sm btn-outline-primary text-nowrap ms-2"
+                         href="{{ item.url }}">
+                        <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                      </a>
+                    </li>
+                  {% endif %}
+                {% endfor %}
+              </ul>
+            {% endif %}
+          {% else %}
+            <p class="text-muted mb-0">{% translate "No outstanding hardware assets." %}</p>
+          {% endif %}
+        </div>
       </div>
-    {% else %}
-      <div class="card-body py-5 text-center">
-        <i class="mdi mdi-check-circle-outline text-green text-2xl mb-2"></i>
-        <p class="mb-0 text-success fw-bold">{% translate "clear" %}</p>
-        <p class="mb-0 text-muted">{% translate "No outstanding obligations found for this person." %}</p>
+      {# 2. Software Licenses & SaaS Subscriptions #}
+      <div class="card mb-3">
+        <div class="card-header">
+          <h4 class="card-title mb-0">{% translate "Software Licenses & SaaS Subscriptions" %}</h4>
+        </div>
+        <div class="card-body">
+          {% if offboarding_license_items or offboarding_subscription_items %}
+            {% if can_reclaim_license_seats or can_reclaim_subscriptions %}
+              <form method="post"
+                    action="{% url 'organization:assetholder_offboarding_reclaim_seats' pk=report.holder.pk %}">
+                {% csrf_token %}
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-3">
+                    <thead>
+                      <tr>
+                        <th scope="col">{% translate "Select" %}</th>
+                        <th scope="col">{% translate "Obligation" %}</th>
+                        <th scope="col">{% translate "Record" %}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for item in report.items %}
+                        {% if item.kind == "license_seat" %}
+                          <tr>
+                            <td>
+                              {% if can_reclaim_license_seats %}
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       name="license_seat_ids"
+                                       value="{{ item.object_pk }}"
+                                       aria-label="{% translate 'Select' %} {{ item.label }}">
+                              {% endif %}
+                            </td>
+                            <td>
+                              <span class="fw-bold text-blue">{{ item.label }}:</span>
+                              <span class="text-body-secondary">{{ item.description }}</span>
+                            </td>
+                            <td>
+                              <a class="btn btn-sm btn-outline-primary text-nowrap"
+                                 href="{{ item.url }}">
+                                <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                              </a>
+                            </td>
+                          </tr>
+                        {% endif %}
+                        {% if item.kind == "subscription" %}
+                          <tr>
+                            <td>
+                              {% if can_reclaim_subscriptions %}
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       name="subscription_assignment_ids"
+                                       value="{{ item.object_pk }}"
+                                       aria-label="{% translate 'Select' %} {{ item.label }}">
+                              {% endif %}
+                            </td>
+                            <td>
+                              <span class="fw-bold text-teal">{{ item.label }}:</span>
+                              <span class="text-body-secondary">{{ item.description }}</span>
+                            </td>
+                            <td>
+                              <a class="btn btn-sm btn-outline-primary text-nowrap"
+                                 href="{{ item.url }}">
+                                <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                              </a>
+                            </td>
+                          </tr>
+                        {% endif %}
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label" for="offboarding-reclaim-reason">{% translate "Reason" %}</label>
+                  {{ offboarding_reclaim_form.reason }}
+                </div>
+                <button type="submit" class="btn btn-primary">
+                  <i class="mdi mdi-key-remove me-1"></i> {% translate "Reclaim Selected Seats & Subscriptions" %}
+                </button>
+              </form>
+            {% else %}
+              <ul class="list-group list-group-flush">
+                {% for item in report.items %}
+                  {% if item.kind == "license_seat" or item.kind == "subscription" %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                      <div>
+                        <span class="fw-bold">{{ item.label }}:</span>
+                        <span class="ms-1 text-body-secondary">{{ item.description }}</span>
+                      </div>
+                      <a class="btn btn-sm btn-outline-primary text-nowrap ms-2"
+                         href="{{ item.url }}">
+                        <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                      </a>
+                    </li>
+                  {% endif %}
+                {% endfor %}
+              </ul>
+            {% endif %}
+          {% else %}
+            <p class="text-muted mb-0">{% translate "No outstanding license seats or subscription assignments." %}</p>
+          {% endif %}
+        </div>
       </div>
-    {% endif %}
+      {# 3. Open Custody Receipts & Signing Sessions #}
+      {% if can_view_custody_receipts %}
+        <div class="card mb-3">
+          <div class="card-header">
+            <h4 class="card-title mb-0">{% translate "Open Custody Receipts & Signing Sessions" %}</h4>
+          </div>
+          <div class="card-body">
+            {% if offboarding_custody_items %}
+              {% if can_close_custody_receipts or can_flag_custody_receipts %}
+                <form method="post"
+                      action="{% url 'organization:assetholder_offboarding_custody' pk=report.holder.pk %}">
+                  {% csrf_token %}
+                  <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-3">
+                      <thead>
+                        <tr>
+                          <th scope="col">{% translate "Select" %}</th>
+                          <th scope="col">{% translate "Obligation" %}</th>
+                          <th scope="col">{% translate "Record" %}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for item in report.items %}
+                          {% if item.kind == "custody_receipt" or item.kind == "custody_signing_session" %}
+                            <tr>
+                              <td>
+                                {% if item.kind == "custody_receipt" %}
+                                  <input type="checkbox"
+                                         class="form-check-input"
+                                         name="receipt_ids"
+                                         value="{{ item.object_pk }}"
+                                         aria-label="{% translate 'Select' %} {{ item.label }}">
+                                {% endif %}
+                              </td>
+                              <td>
+                                <span class="fw-bold text-green">{{ item.label }}:</span>
+                                <span class="text-body-secondary">{{ item.description }}</span>
+                                {% for pk, notes in offboarding_flag_notes.items %}
+                                  {% if pk == item.object_pk %}
+                                    {% for note in notes %}
+                                      <div class="small text-warning">{{ note }}</div>
+                                    {% endfor %}
+                                  {% endif %}
+                                {% endfor %}
+                              </td>
+                              <td>
+                                <a class="btn btn-sm btn-outline-primary text-nowrap"
+                                   href="{{ item.url }}">
+                                  <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                                </a>
+                              </td>
+                            </tr>
+                          {% endif %}
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label" for="offboarding-custody-reason">{% translate "Reason / note" %}</label>
+                    {{ offboarding_custody_form.reason }}
+                  </div>
+                  <div class="btn-list">
+                    {% if can_close_custody_receipts %}
+                      <button type="submit" class="btn btn-primary" name="action" value="close">
+                        <i class="mdi mdi-check-circle-outline me-1"></i> {% translate "Close Selected Receipts" %}
+                      </button>
+                    {% endif %}
+                    {% if can_flag_custody_receipts %}
+                      <button type="submit" class="btn btn-warning" name="action" value="flag">
+                        <i class="mdi mdi-flag-outline me-1"></i> {% translate "Flag Selected Receipts" %}
+                      </button>
+                    {% endif %}
+                  </div>
+                </form>
+              {% else %}
+                <ul class="list-group list-group-flush">
+                  {% for item in report.items %}
+                    {% if item.kind == "custody_receipt" or item.kind == "custody_signing_session" %}
+                      <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <div>
+                          <span class="fw-bold">{{ item.label }}:</span>
+                          <span class="ms-1 text-body-secondary">{{ item.description }}</span>
+                        </div>
+                        <a class="btn btn-sm btn-outline-primary text-nowrap ms-2"
+                           href="{{ item.url }}">
+                          <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                        </a>
+                      </li>
+                    {% endif %}
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            {% else %}
+              <p class="text-muted mb-0">{% translate "No open custody receipts or signing sessions." %}</p>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+      {# 4. Other Obligations #}
+      <div class="card mb-0">
+        <div class="card-header">
+          <h4 class="card-title mb-0">{% translate "Other Obligations" %}</h4>
+        </div>
+        <div class="card-body">
+          {% if offboarding_other_items %}
+            <ul class="list-group list-group-flush">
+              {% for item in offboarding_other_items %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <div>
+                    <span class="fw-bold text-indigo">{{ item.label }}:</span>
+                    <span class="ms-1 text-body-secondary">{{ item.description }}</span>
+                  </div>
+                  <a class="btn btn-sm btn-outline-primary text-nowrap ms-2"
+                     href="{{ item.url }}">
+                    <i class="mdi mdi-open-in-new"></i> {% translate "Open" %}
+                  </a>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted mb-0">{% translate "No other outstanding obligations." %}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
   </div>
 </div>

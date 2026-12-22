@@ -26,9 +26,12 @@ presentation.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
-from datetime import date
-from typing import Optional
+from datetime import date, datetime, timedelta
+from datetime import timezone as dt_timezone
+from typing import Any, Optional
 
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
@@ -43,6 +46,7 @@ from assets.models import (
 from assets.models.choices import ReservationStatusChoices
 from compliance.models import CustodyReceipt, CustodySigningSession
 from core.managers import Scope
+from extras.models import JournalEntry
 from inventory.models import (
     AccessoryAssignment,
     ComponentAllocation,
@@ -394,3 +398,305 @@ def get_offboarding_report(holder: AssetHolder, *, include_custody: bool = True)
     user = _holder_user(holder)
     user_is_active = user.is_active if user is not None else None
     return OffboardingReport(holder=holder, items=items, user_is_active=user_is_active)
+
+
+# ── Actionable export payload (issue #1255) ────────────────────────────────
+
+CUSTODY_OMITTED_MESSAGE = "Custody receipts omitted (insufficient permission)"
+_RECENT_ACTIVITY_DAYS = 30
+
+
+def _utc_iso(value: datetime) -> str:
+    return value.astimezone(dt_timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _canonical_bytes(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str).encode("utf-8")
+
+
+def _holder_full_name(holder: AssetHolder) -> str:
+    name = " ".join(part for part in (holder.first_name, holder.last_name) if part).strip()
+    return name or str(holder)
+
+
+def _actor_identity(actor) -> tuple[str, str]:
+    if actor is None:
+        return "System", "System"
+    username = actor.get_username() if hasattr(actor, "get_username") else str(actor)
+    full_name = actor.get_full_name() if hasattr(actor, "get_full_name") else ""
+    return username, (full_name.strip() or username)
+
+
+def _custody_flag_notes(receipt_ids: list[int]) -> dict[int, list[str]]:
+    """Journal-entry flag notes attached to the given custody receipts."""
+    if not receipt_ids:
+        return {}
+    receipt_ct = ContentType.objects.get_for_model(CustodyReceipt)
+    notes: dict[int, list[str]] = {}
+    entries = (
+        JournalEntry.objects.for_scope(Scope.current())
+        .filter(model=receipt_ct, object_id__in=receipt_ids)
+        .order_by("created", "pk")
+    )
+    for entry in entries:
+        notes.setdefault(entry.object_id, []).append(entry.comment)
+    return notes
+
+
+def get_custody_flag_notes(receipt_ids: list[int]) -> dict[int, list[str]]:
+    """Public read-only helper: compliance flag notes keyed by receipt pk."""
+    return _custody_flag_notes(receipt_ids)
+
+
+def _recent_offboarding_activity(holder: AssetHolder, *, now: datetime) -> list[dict[str, Any]]:
+    cutoff = now - timedelta(days=_RECENT_ACTIVITY_DAYS)
+    assignments = (
+        AssetAssignment.objects.for_scope(Scope.current())
+        .filter(
+            assigned_user=holder,
+            is_active=False,
+            checked_in_at__isnull=False,
+            checked_in_at__gte=cutoff,
+        )
+        .select_related("asset", "checked_in_by")
+        .order_by("-checked_in_at", "-pk")
+    )
+    activity: list[dict[str, Any]] = []
+    for assignment in assignments:
+        asset = assignment.asset
+        checked_in_by = assignment.checked_in_by
+        actor_name = (checked_in_by.get_full_name().strip() or checked_in_by.get_username()) if checked_in_by else ""
+        activity.append(
+            {
+                "kind": "asset_checkin",
+                "assignment_id": assignment.pk,
+                "asset_id": asset.pk,
+                "asset": str(asset),
+                "asset_tag": asset.asset_tag or "",
+                "description": f"Checked in {asset}",
+                "checked_in_at": _utc_iso(assignment.checked_in_at),
+                "checked_in_by": actor_name,
+                "notes": assignment.notes or "",
+            }
+        )
+    return activity
+
+
+@dataclass(frozen=True)
+class OffboardingExportData:
+    """Structured, read-only offboarding export payload (issue #1255)."""
+
+    header: dict[str, Any]
+    obligations: list[dict[str, Any]]
+    recent_activity: list[dict[str, Any]]
+    digest: str
+    omissions: list[str] = field(default_factory=list)
+
+    @property
+    def outstanding_obligations(self) -> list[dict[str, Any]]:
+        return self.obligations
+
+    @property
+    def content_digest(self) -> str:
+        return self.digest
+
+    @property
+    def content_sha256(self) -> str:
+        return self.digest
+
+    @property
+    def obligations_by_class(self) -> dict[str, list[dict[str, Any]]]:
+        return {group["kind"]: group["items"] for group in self.obligations}
+
+    @property
+    def section_1_obligations(self) -> list[dict[str, Any]]:
+        return self.obligations
+
+    @property
+    def section_2_recent_activity(self) -> list[dict[str, Any]]:
+        return self.recent_activity
+
+    @property
+    def sections(self) -> dict[str, Any]:
+        return {"outstanding_obligations": self.obligations, "recent_activity": self.recent_activity}
+
+    @property
+    def tenant_name(self):
+        return self.header.get("tenant_name", "")
+
+    @property
+    def holder_name(self):
+        return self.header.get("holder_name", "")
+
+    @property
+    def readiness(self):
+        return self.header.get("readiness", "")
+
+    @property
+    def generated_at(self):
+        return self.header.get("generated_at", "")
+
+    @property
+    def generated_by(self):
+        return self.header.get("generated_by", {})
+
+    @property
+    def request_id(self):
+        return self.header.get("request_id", "")
+
+    def canonical_payload(self) -> dict[str, Any]:
+        header_body = {
+            key: value
+            for key, value in self.header.items()
+            if not key.startswith("content_") and key not in {"digest", "sha256"}
+        }
+        return {
+            "header": header_body,
+            "obligations": self.obligations,
+            "omissions": self.omissions,
+            "recent_activity": self.recent_activity,
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "header": self.header,
+            "obligations": self.obligations,
+            "omissions": self.omissions,
+            "recent_activity": self.recent_activity,
+            "digest": self.digest,
+        }
+
+    def __getitem__(self, key: str) -> Any:
+        aliases = {
+            "header": self.header,
+            "obligations": self.obligations,
+            "outstanding_obligations": self.obligations,
+            "obligations_by_class": self.obligations_by_class,
+            "recent_activity": self.recent_activity,
+            "omissions": self.omissions,
+            "digest": self.digest,
+            "content_sha256": self.digest,
+            "sections": self.sections,
+            "section_1": self.obligations,
+            "section_2": self.recent_activity,
+        }
+        if key in aliases:
+            return aliases[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def keys(self):
+        return self.to_dict().keys()
+
+    def items(self):
+        return self.to_dict().items()
+
+
+def build_offboarding_export_data(
+    holder: AssetHolder,
+    *,
+    actor,
+    include_custody: bool,
+    request_id: str = "",
+) -> OffboardingExportData:
+    """Build the read-only offboarding export payload for ``holder``.
+
+    The service never mutates any record. It composes the same outstanding
+    obligations as :func:`get_offboarding_report`, groups them by obligation
+    class, annotates pending custody receipts with any compliance flag notes,
+    and adds the last 30 days of closed asset-assignment check-ins.
+    """
+    now = timezone.now()
+    report = get_offboarding_report(holder, include_custody=include_custody)
+
+    custody_receipt_ids = [item.object_pk for item in report.items if item.kind == "custody_receipt"]
+    flag_notes = _custody_flag_notes(custody_receipt_ids)
+
+    groups: dict[str, dict[str, Any]] = {}
+    for item in report.items:
+        item_notes = flag_notes.get(item.object_pk, []) if item.kind == "custody_receipt" else []
+        description = item.description
+        if item_notes:
+            description = f"{description} — Flagged: {'; '.join(item_notes)}"
+        entry = {
+            "kind": item.kind,
+            "class": item.kind,
+            "label": item.label,
+            "description": description,
+            "url": item.url,
+            "object_pk": item.object_pk,
+            "model_label": item.model_label,
+            "flag_notes": list(item_notes),
+        }
+        group = groups.setdefault(
+            item.kind,
+            {"kind": item.kind, "class": item.kind, "label": item.label, "items": []},
+        )
+        group["items"].append(entry)
+
+    obligations = list(groups.values())
+    omissions: list[str] = []
+    if not include_custody:
+        omissions.append(CUSTODY_OMITTED_MESSAGE)
+
+    recent_activity = _recent_offboarding_activity(holder, now=now)
+
+    tenant = holder.tenant
+    tenant_name = tenant.name if tenant is not None else ""
+    full_name = _holder_full_name(holder)
+    username, actor_full_name = _actor_identity(actor)
+    outstanding_count = len(report.items)
+    verdict = "CLEAR" if report.is_clear else f"INCOMPLETE — {outstanding_count} outstanding obligations"
+
+    header_body: dict[str, Any] = {
+        "tenant_name": tenant_name,
+        "tenant": tenant_name,
+        "holder_id": holder.pk,
+        "holder": {
+            "id": holder.pk,
+            "full_name": full_name,
+            "name": full_name,
+            "upn": holder.upn or "",
+            "email": holder.email or "",
+        },
+        "holder_name": full_name,
+        "holder_upn": holder.upn or "",
+        "holder_email": holder.email or "",
+        "readiness": verdict,
+        "readiness_verdict": verdict,
+        "is_clear": report.is_clear,
+        "outstanding_count": outstanding_count,
+        "generated_at": _utc_iso(now),
+        "generated_by": {"username": username, "full_name": actor_full_name},
+        "generated_by_username": username,
+        "generated_by_name": actor_full_name,
+        "request_id": str(request_id or ""),
+    }
+
+    canonical_payload = {
+        "header": header_body,
+        "obligations": obligations,
+        "omissions": omissions,
+        "recent_activity": recent_activity,
+    }
+    digest = hashlib.sha256(_canonical_bytes(canonical_payload)).hexdigest()
+    header = {
+        **header_body,
+        "content_sha256": digest,
+        "content_digest": digest,
+        "digest": digest,
+        "sha256": digest,
+    }
+
+    return OffboardingExportData(
+        header=header,
+        obligations=obligations,
+        recent_activity=recent_activity,
+        digest=digest,
+        omissions=omissions,
+    )

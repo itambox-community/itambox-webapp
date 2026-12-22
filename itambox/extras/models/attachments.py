@@ -11,6 +11,7 @@ from core.managers import (
 )
 from core.models import BaseModel, ChangeLoggingMixin
 from core.validators import validate_file_attachment, validate_image_attachment
+from extras.choices import JournalEntryKindChoices
 
 
 class JournalEntry(ChangeLoggingMixin, BaseModel):
@@ -71,6 +72,18 @@ class JournalEntry(ChangeLoggingMixin, BaseModel):
 
     def __str__(self):
         return f"Journal entry on {self.content_object} by {self.user}"
+
+    @property
+    def kind(self):
+        override = getattr(self, "_kind_override", None)
+        if override is not None:
+            return override
+        if (self.comment or "").startswith("Custody receipt flagged:"):
+            return JournalEntryKindChoices.WARNING
+        return JournalEntryKindChoices.INFO
+
+    def get_kind_display(self):
+        return self.kind.label
 
     def save(self, *args, **kwargs):
         # Denormalise the owning tenant/tenant group from the journaled object
