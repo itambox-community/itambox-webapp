@@ -17,6 +17,7 @@ Patch release hardening tenant authorization, encryption key rotation, rate limi
 - Hardened `ITAMBOX_ALLOWED_HOSTS` parsing with `.strip()` and extended `RateLimitMiddleware` to cover `/admin/login/` and POST `/accounts/mfa/` (#1240, #1250).
 - `rotate_encryption_keys` now rotates persisted `WebhookDelivery.target_secret` snapshots alongside endpoint secrets so retired keys can be dropped cleanly (#1241, #1251).
 - Closed remaining unscoped form and view querysets discovered while burning down `scripts/escape_hatch_baseline.json` from 680 entries to zero (#1246, #1253).
+- Upgraded `pypdf` (`7.4.2`, CVE-2026-150312), `svglib` (`2.6.0`, CVE-2026-137952), and `sqlparse` (`0.6.1`, CVE-2026-112307) to patched releases.
 
 ### Fixed
 
