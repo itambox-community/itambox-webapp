@@ -7,9 +7,11 @@ Django model registry is ready; this module never imports a domain module.
 
 import sys
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from typing import Any, cast
 
 from django.apps import apps
+from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Model
 
 from core.context import _descendant_group_ids_cache
@@ -196,3 +198,93 @@ def build_accessible_tenant_permissions_map(user: object, grants: object = None)
 # typing: dynamic-identifier: provider wrapper returns default workspace tuple
 def resolve_default_workspace(user: object) -> Any:
     return _call("resolve_default_workspace", user)
+
+
+@dataclass(frozen=True)
+class TenantScopeDeclaration:
+    """Introspectable per-model scoping declaration.
+
+    ``strategy`` is ``SELF_TENANT`` / ``SELF_GROUP`` (the model is the tenant
+    or tenant-group tree itself), ``FIELD`` (direct ``tenant`` field),
+    ``LOOKUP`` (``tenant_lookup`` ORM path) or ``NONE`` (no tenant column).
+    """
+
+    strategy: str
+    lookup: str | None = None
+    allow_global: bool = False
+    deny_global: bool = False
+    has_tenant_group: bool = False
+    has_filter_tenants: bool = False
+
+    SELF_TENANT = "self_tenant"
+    SELF_GROUP = "self_group"
+    FIELD = "field"
+    LOOKUP = "lookup"
+    NONE = "none"
+
+
+def _has_field(model: type[object], name: str) -> bool:
+    meta = getattr(model, "_meta", None)
+    if meta is None:
+        return False
+    try:
+        meta.get_field(name)
+    except FieldDoesNotExist:
+        return False
+    return True
+
+
+def tenant_scope_declaration(model: type[object]) -> TenantScopeDeclaration:
+    """The scoping declaration of ``model``.
+
+    A model that IS the tenant or tenant-group tree states so with
+    ``tenant_scope_self = "tenant" | "group"``; every other model is declared
+    by its ``tenant`` field or its ``tenant_lookup`` path, with
+    ``allow_global_tenant`` / ``deny_global_tenant`` as the global-row policy.
+    """
+    own = getattr(model, "tenant_scope_self", None)
+    if own == "tenant":
+        return TenantScopeDeclaration(TenantScopeDeclaration.SELF_TENANT)
+    if own == "group":
+        return TenantScopeDeclaration(TenantScopeDeclaration.SELF_GROUP)
+    raw_lookup = getattr(model, "tenant_lookup", None)
+    lookup = raw_lookup if isinstance(raw_lookup, str) and raw_lookup else None
+    has_tenant = _has_field(model, "tenant")
+    if has_tenant:
+        strategy = TenantScopeDeclaration.FIELD
+    elif lookup:
+        strategy = TenantScopeDeclaration.LOOKUP
+    else:
+        strategy = TenantScopeDeclaration.NONE
+    return TenantScopeDeclaration(
+        strategy=strategy,
+        lookup=None if has_tenant else lookup,
+        allow_global=bool(getattr(model, "allow_global_tenant", False)),
+        deny_global=bool(getattr(model, "deny_global_tenant", False)),
+        has_tenant_group=_has_field(model, "tenant_group"),
+        has_filter_tenants=has_tenant and _has_field(model, "filter_tenants"),
+    )
+
+
+# typing: dynamic-identifier: walks model-declared tenant_lookup attribute chain to owning Tenant
+def instance_tenant(instance: object) -> Any:
+    """Return the owning ``Tenant`` for ``instance`` via its scope declaration.
+
+    Resolves a direct ``tenant`` field or walks the declared ``tenant_lookup``
+    ORM path (for example ``asset__tenant``). Returns ``None`` when the row is
+    tenantless/global or a hop in the path is missing; callers decide whether
+    ``None`` is an allowed global row or must fail closed.
+    """
+    if instance is None:
+        return None
+    declaration = tenant_scope_declaration(type(instance))
+    if declaration.strategy == TenantScopeDeclaration.FIELD:
+        return getattr(instance, "tenant", None)
+    if declaration.strategy == TenantScopeDeclaration.LOOKUP and declaration.lookup:
+        value: Any = instance
+        for part in declaration.lookup.split("__"):
+            value = getattr(value, part, None)
+            if value is None:
+                return None
+        return value
+    return None

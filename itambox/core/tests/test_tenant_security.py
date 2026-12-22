@@ -1269,9 +1269,10 @@ class DerivedTenantObjectPermissionTests(TestCase):
         read_detail_url = reverse("api:compliance_api:assetmaintenance-detail", kwargs={"pk": self.maint_read.pk})
         write_detail_url = reverse("api:compliance_api:assetmaintenance-detail", kwargs={"pk": self.maint_write.pk})
 
-        for scope_label, session_data in (
-            ("tenant_group", {"active_tenant_group_id": self.group.pk}),
-            ("all_accessible", {"active_all_accessible": True}),
+        for scope_label, session_data, expected_write_status in (
+            ("tenant_group", {"active_tenant_group_id": self.group.pk}, 200),
+            # All-accessible is deliberately read-oriented for objectless change_* gates.
+            ("all_accessible", {"active_all_accessible": True}, 403),
         ):
             with self.subTest(scope=scope_label):
                 session = self.client.session
@@ -1281,18 +1282,25 @@ class DerivedTenantObjectPermissionTests(TestCase):
                 session.update(session_data)
                 session.save()
 
-                self.assertEqual(self.client.get(read_detail_url).status_code, 200)
+                read_get = self.client.get(read_detail_url)
+                self.assertEqual(read_get.status_code, 200)
+                read_etag = read_get["ETag"]
+
+                write_get = self.client.get(write_detail_url)
+                self.assertEqual(write_get.status_code, 200)
+                write_etag = write_get["ETag"]
 
                 patch_read = self.client.patch(
                     read_detail_url,
                     data=json.dumps({"description": "Tampered"}),
                     content_type="application/json",
+                    HTTP_IF_MATCH=read_etag,
                 )
                 self.assertIn(patch_read.status_code, (403, 404))
                 self.maint_read.refresh_from_db()
                 self.assertEqual(self.maint_read.description, "Read tenant maintenance")
 
-                delete_read = self.client.delete(read_detail_url)
+                delete_read = self.client.delete(read_detail_url, HTTP_IF_MATCH=read_etag)
                 self.assertIn(delete_read.status_code, (403, 404))
                 self.assertTrue(AssetMaintenance.objects.filter(pk=self.maint_read.pk).exists())
 
@@ -1300,8 +1308,9 @@ class DerivedTenantObjectPermissionTests(TestCase):
                     write_detail_url,
                     data=json.dumps({"description": f"Updated in {scope_label}"}),
                     content_type="application/json",
+                    HTTP_IF_MATCH=write_etag,
                 )
-                self.assertEqual(patch_write.status_code, 200)
+                self.assertEqual(patch_write.status_code, expected_write_status)
 
     def test_ui_cross_tenant_maintenance_edit_and_delete_denied_under_group_scope(self):
         from assets.models import AssetMaintenance

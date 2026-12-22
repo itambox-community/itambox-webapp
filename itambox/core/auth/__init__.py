@@ -17,11 +17,11 @@ from core.context import (
     get_current_tenant,
     get_current_tenant_group,
 )
-from core.managers import instance_tenant
 from core.tenant_scope import (
     accessible_tenant_ids_with_expiry,
     build_accessible_tenant_permissions_map,
     get_descendant_tenant_group_ids,
+    instance_tenant,
     managed_accessible_tenant_ids,
     resolve_effective_permissions_with_expiry,
 )
