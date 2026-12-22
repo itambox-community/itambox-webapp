@@ -22,7 +22,7 @@
             <h3 class="card-title">{% translate "Selected Objects (" %}{{ objects|length }})</h3>
           </div>
           <div class="card-body">
-            <ul class="list-group list-group-flush mb-0 csp-style-773936ad3916">
+            <ul class="list-group list-group-flush mb-0 u-scroll-200">
               {% for obj in objects %}
                 <li class="list-group-item py-1">{{ obj }}{% if show_object_tenant and obj.tenant %} <span class="text-muted">({% translate "Tenant" %}: {{ obj.tenant }})</span>{% endif %}</li>
               {% endfor %}

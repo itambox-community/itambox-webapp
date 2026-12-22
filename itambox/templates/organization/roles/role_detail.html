@@ -67,16 +67,16 @@
       <table class="table table-hover align-middle border mb-0">
         <thead class="table-light">
           <tr>
-            <th class="csp-style-eb899c490557">{% translate "Resource" %}</th>
-            <th class="text-center csp-style-f7f760e2a15c">{% translate "Read" %}</th>
-            <th class="text-center csp-style-f7f760e2a15c">{% translate "Create" %}</th>
-            <th class="text-center csp-style-f7f760e2a15c">{% translate "Edit" %}</th>
-            <th class="text-center csp-style-f7f760e2a15c">{% translate "Delete" %}</th>
+            <th class="u-col-w-40">{% translate "Resource" %}</th>
+            <th class="text-center u-col-w-15">{% translate "Read" %}</th>
+            <th class="text-center u-col-w-15">{% translate "Create" %}</th>
+            <th class="text-center u-col-w-15">{% translate "Edit" %}</th>
+            <th class="text-center u-col-w-15">{% translate "Delete" %}</th>
           </tr>
         </thead>
         <tbody>
           {% for group_name, items in matrix_grouped_items.items %}
-            <tr class="csp-style-201c3fefb035">
+            <tr class="itambox-surface-muted">
               <td colspan="5" class="fw-bold ps-3">{{ group_name }}</td>
             </tr>
             {% for item in items %}

@@ -3,7 +3,7 @@
 {% load money %}
 <div class="text-muted small mb-2">{% translate "Ongoing Repairs (Downtime):" %} <span class="h4 text-orange ms-1">{{ active_maintenance_count }}</span></div>
 {% if active_maintenances %}
-  <div class="list-group list-group-flush csp-style-4908cb0a1366">
+  <div class="list-group list-group-flush u-text-85">
     {% for maint in active_maintenances %}
       <div class="list-group-item px-0 py-2">
         <div class="d-flex justify-content-between mb-1">

@@ -65,13 +65,13 @@
           {% translate "Read the event rule conditions documentation" %}
         </a>
       </p>
-      <pre class="bg-dark text-light p-3 rounded font-monospace csp-style-ec1ffaf1ff16">{{ object.conditions_json }}</pre>
+      <pre class="bg-dark text-light p-3 rounded font-monospace u-scroll-150-code">{{ object.conditions_json }}</pre>
     </dd>
   {% endif %}
   {% if object.action_config %}
     <dt class="col-sm-3">{% translate "Action Configuration:" %}</dt>
     <dd class="col-sm-9">
-      <pre class="bg-dark text-light p-3 rounded font-monospace csp-style-f7945b333c07">{{ object.action_config }}</pre>
+      <pre class="bg-dark text-light p-3 rounded font-monospace u-scroll-200-code">{{ object.action_config }}</pre>
     </dd>
   {% endif %}
 </dl>

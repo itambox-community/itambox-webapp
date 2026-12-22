@@ -27,7 +27,7 @@
             <div class="col-md-4 mb-3">
               <label class="form-label">{% translate "Tenant" %}</label>
               <input type="text"
-                     class="form-control csp-style-6f35bc2732c6"
+                     class="form-control itambox-surface-muted-dim"
                      value="{% if form.owner_tenant.name %}{{ form.owner_tenant.name }}{% else %}{% translate "Not set" %}{% endif %}"
                      disabled
                      readonly>
@@ -76,12 +76,12 @@
             <table class="table table-hover align-middle border mb-4">
               <thead class="table-light">
                 <tr>
-                  <th class="csp-style-b8b699ddacaf">{% translate "Resource" %}</th>
+                  <th class="u-col-w-35">{% translate "Resource" %}</th>
                   <th class="text-center u-col-w-13">
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Read" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
-                             class="form-check-input col-toggle csp-style-36cbdc90a6a6"
+                             class="form-check-input col-toggle u-checkbox-static"
                              id="toggle-col-read"
                              data-action="read"
                              title="{% translate 'Toggle all Read' %}">
@@ -91,7 +91,7 @@
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Create" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
-                             class="form-check-input col-toggle csp-style-36cbdc90a6a6"
+                             class="form-check-input col-toggle u-checkbox-static"
                              id="toggle-col-create"
                              data-action="create"
                              title="{% translate 'Toggle all Create' %}">
@@ -101,7 +101,7 @@
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Edit" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
-                             class="form-check-input col-toggle csp-style-36cbdc90a6a6"
+                             class="form-check-input col-toggle u-checkbox-static"
                              id="toggle-col-edit"
                              data-action="edit"
                              title="{% translate 'Toggle all Edit' %}">
@@ -111,7 +111,7 @@
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "Delete" %}</div>
                     <div class="d-inline-block">
                       <input type="checkbox"
-                             class="form-check-input col-toggle csp-style-36cbdc90a6a6"
+                             class="form-check-input col-toggle u-checkbox-static"
                              id="toggle-col-delete"
                              data-action="delete"
                              title="{% translate 'Toggle all Delete' %}">
@@ -119,13 +119,13 @@
                   </th>
                   <th class="text-center u-col-w-13">
                     <div class="text-uppercase tracking-wider fw-bold mb-1 fs-6">{% translate "All" %}</div>
-                    <div class="csp-style-048e9971e577"></div>
+                    <div class="u-h-16"></div>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {% for group_name, items in form.matrix_grouped_items.items %}
-                  <tr class="csp-style-201c3fefb035">
+                  <tr class="itambox-surface-muted">
                     <td colspan="5" class="fw-bold ps-3">{{ group_name }}</td>
                     <td class="text-center">
                       <button type="button"
@@ -155,7 +155,7 @@
                       <td class="text-center">
                         <div class="d-inline-block">
                           <input type="checkbox"
-                                 class="form-check-input row-toggle-check csp-style-36cbdc90a6a6"
+                                 class="form-check-input row-toggle-check u-checkbox-static"
                                  title="{% translate 'Toggle all in row' %}">
                         </div>
                       </td>

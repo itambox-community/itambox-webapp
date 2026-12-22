@@ -13,12 +13,12 @@
   {% for item in grouped_tenants_switcher %}
     {% if item.group %}
       <a href="{{ scope_switch.base_url|default:request.path }}?switch_tenant_group={{ item.group.id }}{{ scope_switch.suffix_scoped }}{{ scope_switch.scoped_notice }}"
-         class="list-group-header list-group-item-action py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase d-flex justify-content-between align-items-center {% if request.active_tenant_group.id == item.group.id %}active bg-secondary-lt{% endif %} csp-style-c4fe67cd4c97">
+         class="list-group-header list-group-item-action py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase d-flex justify-content-between align-items-center {% if request.active_tenant_group.id == item.group.id %}active bg-secondary-lt{% endif %} itambox-switcher-link">
         <span>{{ item.group.name }}</span>
         <span class="badge bg-secondary-lt">{% translate "Show All" %}</span>
       </a>
     {% else %}
-      <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase csp-style-6910897c45f7">{% translate "Ungrouped Tenants" %}</div>
+      <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase itambox-switcher-heading">{% translate "Ungrouped Tenants" %}</div>
     {% endif %}
     {% for tenant in item.tenants %}
       <a href="{{ scope_switch.base_url|default:request.path }}?switch_tenant={{ tenant.id }}{{ scope_switch.suffix_scoped }}{{ scope_switch.scoped_notice }}"
@@ -47,35 +47,35 @@
     {% endwith %}
   {% endif %}
   {% if own_tenants_switcher %}
-    <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase csp-style-6910897c45f7">{% translate "Your organization" %}</div>
+    <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase itambox-switcher-heading">{% translate "Your organization" %}</div>
     {% for tenant in own_tenants_switcher %}
       <a href="{{ scope_switch.base_url|default:request.path }}?switch_tenant={{ tenant.id }}{{ scope_switch.suffix_scoped }}{{ scope_switch.scoped_notice }}"
          class="list-group-item list-group-item-action py-2 ps-4 {% if request.active_tenant.id == tenant.id %}active{% endif %}">
         <div class="d-flex align-items-center">
           <span class="status-dot bg-secondary me-2"></span>
-          <span class="text-truncate csp-style-147af99167b5">{{ tenant.name }}</span>
+          <span class="text-truncate u-max-w-200">{{ tenant.name }}</span>
         </div>
       </a>
     {% endfor %}
   {% endif %}
   {% if grouped_managed_tenants_switcher %}
-    <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase csp-style-6910897c45f7">{% translate "Managed tenants" %}</div>
+    <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase itambox-switcher-heading">{% translate "Managed tenants" %}</div>
     {% for item in grouped_managed_tenants_switcher %}
       {% if item.group %}
         <a href="{{ scope_switch.base_url|default:request.path }}?switch_tenant_group={{ item.group.id }}{{ scope_switch.suffix_scoped }}{{ scope_switch.scoped_notice }}"
-           class="list-group-header list-group-item-action py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase d-flex justify-content-between align-items-center {% if request.active_tenant_group.id == item.group.id %}active bg-secondary-lt{% endif %} csp-style-702fb6bfde7e">
+           class="list-group-header list-group-item-action py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase d-flex justify-content-between align-items-center {% if request.active_tenant_group.id == item.group.id %}active bg-secondary-lt{% endif %} itambox-switcher-link-indent">
           <span>{{ item.group.name }}</span>
           <span class="badge bg-secondary-lt">{% translate "Show All" %}</span>
         </a>
       {% else %}
-        <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase csp-style-461f8510d808">{% translate "Ungrouped" %}</div>
+        <div class="list-group-header py-1 px-3 text-muted fs-6 font-weight-bold text-uppercase itambox-switcher-heading-indent">{% translate "Ungrouped" %}</div>
       {% endif %}
       {% for tenant in item.tenants %}
         <a href="{{ scope_switch.base_url|default:request.path }}?switch_tenant={{ tenant.id }}{{ scope_switch.suffix_scoped }}{{ scope_switch.scoped_notice }}"
            class="list-group-item list-group-item-action py-2 ps-5 {% if request.active_tenant.id == tenant.id %}active{% endif %}">
           <div class="d-flex align-items-center">
             <span class="status-dot bg-secondary me-2"></span>
-            <span class="text-truncate csp-style-7ef9446763d9">{{ tenant.name }}</span>
+            <span class="text-truncate u-max-w-180">{{ tenant.name }}</span>
           </div>
         </a>
       {% endfor %}

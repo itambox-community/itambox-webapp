@@ -1,3 +1,4 @@
+import { loadScriptOnce } from './lazy-script';
 import { ThrottledScanDispatcher } from './scan-gate';
 
 /**
@@ -153,6 +154,12 @@ export class AssetScanner {
 
     let scanner: Html5Qrcode | undefined;
     try {
+      if (typeof Html5Qrcode === 'undefined') {
+        const qrUrl = document.documentElement.dataset.itamboxQrcodeJs || '';
+        if (qrUrl) {
+          await loadScriptOnce(qrUrl);
+        }
+      }
       const useNativeDetector = await browserDetectorCoversFormats();
       scanner = new Html5Qrcode(this.config.readerId, {
         verbose: false,
