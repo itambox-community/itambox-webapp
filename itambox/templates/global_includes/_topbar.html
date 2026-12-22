@@ -32,7 +32,12 @@
                  class="form-control"
                  placeholder="{% translate "Search…" %}"
                  aria-label="{% translate "Search in website" %}">
-          <kbd class="global-search-kbd" aria-hidden="true">Ctrl K</kbd>
+          <button type="button"
+                  class="global-search-kbd"
+                  data-command-palette-trigger
+                  title="{% translate 'Open command palette' %}">
+            <span class="visually-hidden">{% translate "Open command palette" %} </span>Ctrl K
+          </button>
         </div>
       </form>
     </div>
