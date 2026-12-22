@@ -133,7 +133,8 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+TRUST_PROXY_HEADERS = os.environ.get("ITAMBOX_TRUST_PROXY_HEADERS", "False").lower() in ("true", "1", "t")
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if TRUST_PROXY_HEADERS else None
 
 # Cloudflare Tunnel is the only trusted proxy in the demo deployment. Keep
 # forwarded-client-IP handling disabled by default so directly reachable

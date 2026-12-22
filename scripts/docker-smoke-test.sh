@@ -15,6 +15,7 @@
 # Negative production-configuration cases (issue #439) run before the happy
 # path and must each fail for the intended reason:
 #   - missing ITAMBOX_DB_PASSWORD -> `compose config` fails before start;
+#   - missing ITAMBOX_VALKEY_PASSWORD -> `compose config` fails before start;
 #   - malformed ITAMBOX_API_TOKEN_PEPPERS -> app and worker refuse startup;
 #   - malformed ITAMBOX_FIELD_ENCRYPTION_KEYS -> app and worker refuse startup;
 #   - weak ITAMBOX_SECRET_KEY -> app and worker refuse startup.
@@ -131,12 +132,13 @@ gen_api_token_peppers_json() {
 
 write_env_file() {
   local path="$1"
-  local secret_key fernet_key pepper_hex db_password api_token_peppers
+  local secret_key fernet_key pepper_hex db_password valkey_password api_token_peppers
 
   secret_key="$(gen_secret_key)"
   fernet_key="$(gen_fernet_key)"
   pepper_hex="$(gen_hex_secret 32)"
   db_password="$(gen_hex_secret 24)"
+  valkey_password="$(gen_hex_secret 24)"
   api_token_peppers="$(gen_api_token_peppers_json "$pepper_hex")"
 
   [[ "$secret_key" != "django-insecure-dev-only-change-me-in-production" ]] \
@@ -152,6 +154,7 @@ ITAMBOX_CSRF_TRUSTED_ORIGINS=https://127.0.0.1
 ITAMBOX_DB_USER=itambox_smoke
 ITAMBOX_DB_NAME=itambox_smoke
 ITAMBOX_DB_PASSWORD=$db_password
+ITAMBOX_VALKEY_PASSWORD=$valkey_password
 EOF
   chmod 600 "$path"
 }
@@ -192,7 +195,7 @@ compose() {
 # are stripped from the shell so a developer's exported environment can never
 # satisfy (or poison) the case being tested.
 compose_clean() {
-  env -u ITAMBOX_SECRET_KEY -u ITAMBOX_DB_PASSWORD \
+  env -u ITAMBOX_SECRET_KEY -u ITAMBOX_DB_PASSWORD -u ITAMBOX_VALKEY_PASSWORD \
     -u ITAMBOX_API_TOKEN_PEPPERS -u ITAMBOX_FIELD_ENCRYPTION_KEYS \
     docker compose "$@"
 }
@@ -256,6 +259,34 @@ run_negative_db_password_case() {
     fi
     grep -Fq "ITAMBOX_DB_PASSWORD" <<<"$out" \
       || die "negative case ($state): missing-DB-password error lacks ITAMBOX_DB_PASSWORD (got: $(tail -5 <<<"$out"))"
+    grep -Eq "required|missing a value" <<<"$out" \
+      || die "negative case ($state): error is not the fail-closed interpolation abort (got: $(tail -5 <<<"$out"))"
+    log "Negative case OK ($state): compose config aborts before start"
+  done
+}
+
+run_negative_valkey_password_case() {
+  # Valkey password fail-closed: both the blank template value and a missing
+  # variable must abort `compose config` before any container starts.
+  local neg_env out exit_code
+  for state in blank missing; do
+    log "Negative case: $state ITAMBOX_VALKEY_PASSWORD must fail compose config..."
+    neg_env="$WORKDIR/smoke-neg-valkey-$state.env"
+    local value=""
+    [[ "$state" == "missing" ]] && value="__missing__"
+    write_case_env_file "$neg_env" ITAMBOX_VALKEY_PASSWORD "$value"
+    out=""
+    exit_code=0
+    out="$(compose_clean -p "$PROJECT_NAME-negvalkey" \
+      -f "$(to_native_path "$COMPOSE_FILE")" \
+      -f "$(to_native_path "$OVERRIDE_FILE")" \
+      --env-file "$(to_native_path "$neg_env")" \
+      config 2>&1)" || exit_code=$?
+    if [[ $exit_code -eq 0 ]]; then
+      die "negative case ($state): compose config accepted ITAMBOX_VALKEY_PASSWORD"
+    fi
+    grep -Fq "ITAMBOX_VALKEY_PASSWORD" <<<"$out" \
+      || die "negative case ($state): missing-Valkey-password error lacks ITAMBOX_VALKEY_PASSWORD (got: $(tail -5 <<<"$out"))"
     grep -Eq "required|missing a value" <<<"$out" \
       || die "negative case ($state): error is not the fail-closed interpolation abort (got: $(tail -5 <<<"$out"))"
     log "Negative case OK ($state): compose config aborts before start"
@@ -557,6 +588,7 @@ main() {
   # Negative production-configuration cases (issue #439): each must fail for
   # the intended reason with a secret-free diagnostic.
   run_negative_db_password_case
+  run_negative_valkey_password_case
   run_negative_startup_case peppers ITAMBOX_API_TOKEN_PEPPERS "{not-json" \
     "ITAMBOX_API_TOKEN_PEPPERS" "{not-json"
   run_negative_startup_case fernet ITAMBOX_FIELD_ENCRYPTION_KEYS \

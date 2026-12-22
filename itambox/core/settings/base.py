@@ -138,6 +138,7 @@ MIDDLEWARE = [
     "itambox.middleware.CSPMiddleware",
     "itambox.middleware.CurrentUserMiddleware",
     "itambox.middleware.TenantMiddleware",
+    "itambox.middleware.MetricsMiddleware",
 ]
 
 INTERNAL_IPS = [
@@ -714,6 +715,10 @@ STRAWBERRY_DJANGO = {
 # captures stdout/stderr). Level is env-tunable; Django request 5xx errors and
 # our app loggers are surfaced explicitly.
 LOG_LEVEL = os.environ.get("ITAMBOX_LOG_LEVEL", "INFO").upper()
+LOG_FORMAT = os.environ.get("ITAMBOX_LOG_FORMAT", "text").strip().lower()
+
+METRICS_ENABLED = os.environ.get("ITAMBOX_METRICS_ENABLED", "False").strip().lower() in ("true", "1", "t")
+METRICS_TOKEN = os.environ.get("ITAMBOX_METRICS_TOKEN", "").strip()
 
 LOGGING = {
     "version": 1,
@@ -728,11 +733,14 @@ LOGGING = {
             "format": "{asctime} {levelname} [{request_id}] {name} {message}",
             "style": "{",
         },
+        "json": {
+            "()": "itambox.logging_formatters.JsonLogFormatter",
+        },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "verbose",
+            "formatter": "json" if LOG_FORMAT == "json" else "verbose",
             "filters": ["request_id"],
         },
     },
