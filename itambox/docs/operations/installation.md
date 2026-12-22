@@ -1,6 +1,6 @@
 # Installation
 
-This guide covers the source-built Docker Compose production stack. For a disposable evaluation with development settings and demo data, use "Evaluate from source" in the repository-root `README.md` instead.
+This guide covers the source-built Docker Compose production stack. For local development or a disposable evaluation, see the [live demo](https://demo.itambox.dev) or [DEVELOPMENT.md](https://github.com/itambox-community/itambox-webapp/blob/main/DEVELOPMENT.md) instead.
 
 ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as an official container image published from each tagged release. Pin every deployment to a tagged release or a reviewed commit; do not deploy a moving branch without reviewing its migrations and changelog.
 
@@ -9,13 +9,13 @@ ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as an official conta
 Each tagged release publishes the qualified build to the GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/itambox-community/itambox-webapp:1.0.0
+docker pull ghcr.io/itambox-community/itambox-webapp:1.2.0
 ```
 
 The image is published as a multi-platform index for **linux/amd64** and **linux/arm64**; `docker pull` selects the variant matching the host platform, and `docker pull --platform linux/arm64` overrides that choice. Verify that the tag lists both platforms before pinning a digest:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/itambox-community/itambox-webapp:1.0.0
+docker buildx imagetools inspect ghcr.io/itambox-community/itambox-webapp:1.2.0
 ```
 
 The image is the exact build the release workflow scanned, archived, and SBOM-validated, and its registry digest carries build-provenance and SPDX-SBOM attestations:

@@ -340,14 +340,6 @@
       "count": 1
     },
     {
-      "path": "itambox/itambox/utils.py",
-      "code": "C901",
-      "message": "'serialize_object' is too complex (19)",
-      "source": "def serialize_object(obj: Model, extra_fields=None, exclude_fields=None) -> dict:",
-      "context": "Module:body/FunctionDef:serialize_object:self",
-      "count": 1
-    },
-    {
       "path": "itambox/itambox/views/features.py",
       "code": "C901",
       "message": "'resolve_serialized_data' is too complex (13)",

@@ -216,13 +216,18 @@ class Asset(CustomFieldDataMixin, BookmarkableMixin, SubscribableMixin, Deletabl
     def current_warranty_end(self):
         """Max end_date among all currently active warranties, or None."""
         today = datetime.date.today()
-        result = (
+        prefetched = getattr(self, "_prefetched_objects_cache", {}).get("warranties")
+        if prefetched is not None:
+            active_ends = [
+                w.end_date for w in prefetched if w.deleted_at is None and w.start_date <= today and w.end_date >= today
+            ]
+            return max(active_ends, default=None)
+        return (
             self.warranties.filter(start_date__lte=today, end_date__gte=today, deleted_at__isnull=True)
             .order_by("-end_date")
             .values_list("end_date", flat=True)
             .first()
         )
-        return result
 
     @property
     def is_requestable(self):
@@ -288,6 +293,9 @@ class Asset(CustomFieldDataMixin, BookmarkableMixin, SubscribableMixin, Deletabl
     @property
     def total_cost_of_ownership(self):
         cost = self.purchase_cost or Decimal("0.00")
+        annotated = getattr(self, "annotated_maintenance_cost", None)
+        if annotated is not None:
+            return cost + annotated
         maintenance_cost = sum(m.cost or Decimal("0.00") for m in self.maintenances.all())
         return cost + maintenance_cost
 
@@ -298,7 +306,11 @@ class Asset(CustomFieldDataMixin, BookmarkableMixin, SubscribableMixin, Deletabl
 
     @property
     def is_modular(self):
-        if self.component_allocations.filter(deleted_at__isnull=True).exists():
+        prefetched = getattr(self, "_prefetched_objects_cache", {}).get("component_allocations")
+        if prefetched is not None:
+            if any(alloc.deleted_at is None for alloc in prefetched):
+                return True
+        elif self.component_allocations.filter(deleted_at__isnull=True).exists():
             return True
         return bool(self.asset_role and self.asset_role.allows_components)
 
@@ -326,6 +338,9 @@ class Asset(CustomFieldDataMixin, BookmarkableMixin, SubscribableMixin, Deletabl
         """Whether any live non-cancelled assignment still owns this asset."""
         if not self.pk:
             return False
+        prefetched = getattr(self, "prefetched_active_assignments", None)
+        if prefetched is not None:
+            return any(assignment.deleted_at is None and assignment.is_active for assignment in prefetched)
         assignment_model = apps.get_model("assets", "AssetAssignment")
         return assignment_model.all_objects.filter(
             asset_id=self.pk,

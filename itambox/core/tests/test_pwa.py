@@ -55,8 +55,17 @@ class PWAInstallabilityTests(SimpleTestCase):
                     self.assertRegex(worker_source, rf"['\"]{re.escape(icon['src'])}['\"]")
 
     def test_shell_asset_urls_are_precached_with_the_release_version(self):
-        css_url = f"{static('dist/itambox.css')}?v={VERSION}"
-        js_url = f"{static('dist/itambox.js')}?v={VERSION}"
+        from core.templatetags.utility_tags import asset_stamp
+
+        stamped = {
+            path: f"{static(path)}?v={VERSION}-{asset_stamp(path)}"
+            for path in (
+                "dist/itambox.css",
+                "dist/itambox.js",
+                "dist/vendor/bootstrap.bundle.min.js",
+                "dist/vendor/htmx.min.js",
+            )
+        }
 
         public_page = self.client.get(reverse("login"))
         request = RequestFactory().get(reverse("dashboard"))
@@ -68,11 +77,12 @@ class PWAInstallabilityTests(SimpleTestCase):
         precache_block = worker_source.split("const PRECACHE_ASSETS = [", 1)[1].split("];", 1)[0]
         precache_urls = re.findall(r"['\"]([^'\"]+)['\"]", precache_block)
 
-        self.assertContains(public_page, css_url)
+        self.assertContains(public_page, stamped["dist/itambox.css"])
         self.assertNotContains(public_page, "dist/itambox.js")
-        for asset_url in (css_url, js_url):
+        for asset_url in stamped.values():
             with self.subTest(asset_url=asset_url):
                 self.assertIn(asset_url, authenticated_shell)
                 self.assertIn(asset_url, precache_urls)
 
-        self.assertIn(f"const CACHE_NAME = 'itambox-pwa-cache-v{VERSION}';", worker_source)
+        expected_cache = f"const CACHE_NAME = 'itambox-pwa-cache-v{VERSION}-{asset_stamp('dist/itambox.js')}';"
+        self.assertIn(expected_cache, worker_source)
