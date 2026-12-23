@@ -6,6 +6,15 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-23
+
+Security patch release raising the dependency security floors to patched releases and recording a time-boxed suppression for an unfixed advisory. Supported upgrade origin: `1.1.3`. No application code changes; no database migrations.
+
+### Security
+
+- Upgraded `pypdf` to `7.4.2` (CVE-2026-150312), `svglib` to `2.6.0` (CVE-2026-137952), and `sqlparse` to `0.6.1` (CVE-2026-112307), raising the `pyproject.toml` floors to `pypdf>=7.2.0`, `svglib>=2.5.0,<3.0`, and `sqlparse>=0.6.1` (#1277).
+- Recorded `SEC-1249-TRIVY-001`, a time-boxed suppression for `pillow` 13.0.0 (CVE-2026-137940), which has no patched release yet; remove it once Pillow 13.1.0 ships, tracked in #1249 (#1277).
+
 ## [1.1.3] - 2026-12-21
 
 Patch release fixing plugin compatibility with core archive system checks and detail-page template panels. Supported upgrade origin: `1.1.2`. No database migrations.
@@ -722,7 +731,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.3...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.4
 [1.1.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.3
 [1.1.2]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.2
 [1.1.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.1
