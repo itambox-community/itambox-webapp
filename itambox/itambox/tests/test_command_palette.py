@@ -1,9 +1,10 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
-from django.urls import reverse
+from django.test import SimpleTestCase, TestCase
+from django.urls import NoReverseMatch, reverse
 
 from assets.models import Asset, AssetType, Manufacturer, StatusLabel
 from core.tests.mixins import grant
+from itambox.views import command_palette
 from organization.models import Role, Tenant
 
 User = get_user_model()
@@ -118,8 +119,7 @@ class CommandPalettePermissionTests(CommandPaletteTestMixin, TestCase):
         data = self.get_palette()
         groups = self.groups_by_id(data)
 
-        self.assertEqual(
-            self.item_ids(groups["actions"]),
+        self.assertTrue(
             {
                 "action-new-asset",
                 "action-new-asset-holder",
@@ -130,10 +130,9 @@ class CommandPalettePermissionTests(CommandPaletteTestMixin, TestCase):
                 "action-bulk-checkin-scan",
                 "action-bulk-checkout-scan",
                 "action-offboarding",
-            },
+            }.issubset(self.item_ids(groups["actions"]))
         )
-        self.assertEqual(
-            self.item_ids(groups["navigation"]),
+        self.assertTrue(
             {
                 "nav-dashboard",
                 "nav-assets",
@@ -143,8 +142,19 @@ class CommandPalettePermissionTests(CommandPaletteTestMixin, TestCase):
                 "nav-subscriptions",
                 "nav-custody-receipts",
                 "nav-changelog",
-            },
+            }.issubset(self.item_ids(groups["navigation"]))
         )
+
+        # Menu-derived entries cover models and actions beyond the curated set.
+        action_titles = self.item_titles(groups["actions"])
+        self.assertIn("Import Assets", action_titles)
+        self.assertIn("Import Asset Holders", action_titles)
+        self.assertIn("Import Locations", action_titles)
+        self.assertIn("Import Licenses", action_titles)
+        self.assertIn("Import Subscriptions", action_titles)
+        nav_titles = self.item_titles(groups["navigation"])
+        self.assertIn("Bulk Check-out", nav_titles)
+        self.assertIn("Bulk Check-in", nav_titles)
 
         items = {item["id"]: item for item in groups["actions"]["items"]}
         self.assertEqual(items["action-new-asset"]["url"], reverse("assets:asset_create"))
@@ -191,6 +201,176 @@ class CommandPalettePermissionTests(CommandPaletteTestMixin, TestCase):
         self.assertContains(response, 'id="command-palette-results"')
         self.assertContains(response, 'role="combobox"')
         self.assertContains(response, 'role="listbox"')
+
+
+class CommandPaletteMenuCommandTests(CommandPaletteTestMixin, TestCase):
+    def setUp(self):
+        self.tenant = self.create_tenant("Menu Palette Tenant", "menu-palette-tenant")
+
+    def test_inventory_permissions_include_navigation_and_quick_action(self):
+        user = self.create_member(
+            "palette-inventory",
+            self.tenant,
+            ["inventory.view_accessory", "inventory.add_accessory"],
+        )
+        self.login_to_tenant(user, self.tenant)
+
+        data = self.get_palette("accessories")
+        groups = self.groups_by_id(data)
+        nav_items = groups["navigation"]["items"]
+        action_items = groups["actions"]["items"]
+
+        accessories = [item for item in nav_items if item["title"] == "Accessories"]
+        self.assertEqual(len(accessories), 1)
+        self.assertEqual(accessories[0]["url"], reverse("inventory:accessory_list"))
+        self.assertTrue(accessories[0]["id"].startswith("nav-menu-"))
+        self.assertEqual(accessories[0]["subtitle"], "Inventory & Stock / Stock")
+        self.assertEqual(accessories[0]["icon"], "mdi-package-variant-closed")
+        self.assertEqual(accessories[0]["action"], "navigate")
+
+        add_accessory = [item for item in action_items if item["title"] == "Add Accessories"]
+        self.assertEqual(len(add_accessory), 1)
+        self.assertEqual(add_accessory[0]["url"], reverse("inventory:accessory_create"))
+        self.assertTrue(add_accessory[0]["id"].startswith("action-menu-"))
+        self.assertEqual(add_accessory[0]["icon"], "mdi-plus-thick")
+        self.assertEqual(add_accessory[0]["subtitle"], "Inventory & Stock / Stock")
+
+        data = self.get_palette("add accessories")
+        groups = self.groups_by_id(data)
+        self.assertIn("Add Accessories", self.item_titles(groups["actions"]))
+        self.assertNotIn("navigation", groups)
+
+    def test_inventory_view_permission_hides_add_action(self):
+        user = self.create_member("palette-inventory-read", self.tenant, ["inventory.view_accessory"])
+        self.login_to_tenant(user, self.tenant)
+
+        groups = self.groups_by_id(self.get_palette("accessories"))
+        self.assertIn("Accessories", self.item_titles(groups["navigation"]))
+        action_titles = self.item_titles(groups["actions"]) if "actions" in groups else set()
+        self.assertNotIn("Add Accessories", action_titles)
+        self.assertNotIn("Import Accessories", action_titles)
+
+        groups = self.groups_by_id(self.get_palette("add accessories"))
+        action_titles = self.item_titles(groups["actions"]) if "actions" in groups else set()
+        self.assertNotIn("Add Accessories", action_titles)
+
+    def test_core_app_menu_commands_are_searchable(self):
+        cases = (
+            (
+                "palette-procurement",
+                ["procurement.view_purchaseorder", "procurement.add_purchaseorder"],
+                "purchase order",
+                "Purchase Orders",
+                "Add Purchase Orders",
+            ),
+            (
+                "palette-consumable",
+                ["inventory.view_consumable", "inventory.add_consumable"],
+                "consumable",
+                "Consumables",
+                "Add Consumables",
+            ),
+            (
+                "palette-component",
+                ["inventory.view_component", "inventory.add_component"],
+                "component",
+                "Components",
+                "Add Components",
+            ),
+            (
+                "palette-software",
+                ["software.view_software", "software.add_software"],
+                "software",
+                "Software",
+                "Add Software",
+            ),
+            (
+                "palette-audit",
+                ["compliance.view_auditsession", "compliance.add_auditsession"],
+                "audit",
+                "Audit Sessions",
+                "Add Audit Sessions",
+            ),
+        )
+        for username, permissions, query, nav_title, action_title in cases:
+            with self.subTest(query=query):
+                user = self.create_member(username, self.tenant, permissions)
+                self.login_to_tenant(user, self.tenant)
+                groups = self.groups_by_id(self.get_palette(query))
+                self.assertIn(nav_title, self.item_titles(groups["navigation"]))
+                self.assertIn(action_title, self.item_titles(groups["actions"]))
+
+    def test_staff_only_menu_item_is_hidden_from_non_staff_users(self):
+        user = self.create_member("palette-nonstaff", self.tenant, [])
+        self.login_to_tenant(user, self.tenant)
+
+        groups = self.groups_by_id(self.get_palette("admin panel"))
+        nav_titles = self.item_titles(groups["navigation"]) if "navigation" in groups else set()
+        self.assertNotIn("Admin Panel", nav_titles)
+
+        staff = self.create_member("palette-staff", self.tenant, [])
+        staff.is_staff = True
+        staff.save(update_fields=["is_staff"])
+        self.login_to_tenant(staff, self.tenant)
+
+        groups = self.groups_by_id(self.get_palette("admin panel"))
+        self.assertIn("Admin Panel", self.item_titles(groups["navigation"]))
+
+    def test_menu_commands_do_not_duplicate_urls(self):
+        permissions = [
+            "assets.view_asset",
+            "assets.add_asset",
+            "assets.change_asset",
+            "assets.add_assetdisposal",
+            "organization.view_assetholder",
+            "organization.add_assetholder",
+            "organization.view_location",
+            "organization.add_location",
+            "inventory.view_accessory",
+            "inventory.add_accessory",
+            "inventory.view_consumable",
+            "inventory.add_consumable",
+            "inventory.view_component",
+            "inventory.add_component",
+            "inventory.view_kit",
+            "inventory.add_kit",
+            "procurement.view_purchaseorder",
+            "procurement.add_purchaseorder",
+            "procurement.view_contract",
+            "software.view_software",
+            "software.add_software",
+            "licenses.view_license",
+            "licenses.add_license",
+            "subscriptions.view_subscription",
+            "subscriptions.add_subscription",
+            "compliance.view_auditsession",
+            "compliance.add_auditsession",
+            "compliance.view_custodyreceipt",
+            "compliance.view_custodytemplate",
+            "extras.view_tag",
+            "extras.add_tag",
+            "extras.view_alertrule",
+            "extras.add_alertrule",
+            "extras.view_reporttemplate",
+            "extras.add_reporttemplate",
+            "extras.view_webhookendpoint",
+            "extras.add_webhookendpoint",
+            "extras.view_eventrule",
+            "extras.add_eventrule",
+            "extras.view_journalentry",
+            "core.view_objectchange",
+            "core.view_job",
+        ]
+        user = self.create_member("palette-broad", self.tenant, permissions)
+        self.login_to_tenant(user, self.tenant)
+
+        groups = self.groups_by_id(self.get_palette())
+        for group_id in ("actions", "navigation"):
+            items = groups[group_id]["items"]
+            urls = [item["url"] for item in items]
+            self.assertEqual(len(urls), len(set(urls)), f"duplicate URLs in {group_id}")
+            ids = [item["id"] for item in items]
+            self.assertEqual(len(ids), len(set(ids)), f"duplicate IDs in {group_id}")
 
 
 class CommandPaletteTenantTests(CommandPaletteTestMixin, TestCase):
@@ -301,3 +481,34 @@ class CommandPaletteSearchTests(CommandPaletteTestMixin, TestCase):
         groups = self.groups_by_id(data)
 
         self.assertNotIn("search", groups)
+
+
+class CommandPaletteHelperTests(SimpleTestCase):
+    def test_resolve_url_handles_empty_and_no_reverse_match(self):
+        class BrokenLazyUrl:
+            def __str__(self):
+                raise NoReverseMatch("missing")
+
+        self.assertEqual(command_palette._resolve_url(""), "")
+        self.assertEqual(command_palette._resolve_url("/assets/"), "/assets/")
+        self.assertEqual(command_palette._resolve_url(BrokenLazyUrl()), "")
+
+    def test_icon_token_and_unique_id_helpers(self):
+        self.assertEqual(command_palette._icon_token("mdi mdi-server text-primary", "mdi-plus"), "mdi-server")
+        self.assertEqual(command_palette._icon_token("plain-class", "mdi-plus"), "mdi-plus")
+
+        seen = set()
+        self.assertEqual(command_palette._unique_item_id("nav-item", seen), "nav-item")
+        self.assertEqual(command_palette._unique_item_id("nav-item", seen), "nav-item-2")
+        self.assertEqual(command_palette._unique_item_id("nav-item", seen), "nav-item-3")
+
+    def test_button_title_and_stem_normalization(self):
+        self.assertEqual(command_palette._stem("Accessories"), "accessory")
+        self.assertEqual(command_palette._stem("Assets"), "asset")
+        self.assertEqual(command_palette._stem("Access"), "access")
+
+        self.assertEqual(command_palette._button_title("", "Accessories"), "Accessories")
+        self.assertEqual(command_palette._button_title("Add", "Accessories"), "Add Accessories")
+        self.assertEqual(command_palette._button_title("Add Accessory", "Accessories"), "Add Accessories")
+        self.assertEqual(command_palette._button_title("Import CSV", "Accessories"), "Import CSV Accessories")
+        self.assertEqual(command_palette._button_title("Export", "Accessories"), "Export Accessories")
