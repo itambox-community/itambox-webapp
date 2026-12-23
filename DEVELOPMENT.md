@@ -3,7 +3,7 @@
 ## Quick Start
 
 1. **Python Requirements**: ITAMbox requires Python 3.12; 3.13 is not yet supported, and 3.12 is the canonical interpreter for CI, Docker, lint, and native Windows development (see the [Python version policy](CONTRIBUTING.md#python-version-policy)).
-2. **Database Requirements**: ITAMbox strictly requires a running PostgreSQL 16+ database. Ensure a server is active locally or accessible.
+2. **Database Requirements**: ITAMbox requires PostgreSQL 16 or newer. Primary CI lanes run PostgreSQL 18, with a PostgreSQL 16 compatibility lane. Ensure a server is active locally or accessible.
 3. **Environment Variables**: Copy `.env.example` to `.env` and configure the PostgreSQL connection credentials (e.g., `ITAMBOX_DB_ENGINE=django.db.backends.postgresql`, `ITAMBOX_DB_NAME`, `ITAMBOX_DB_USER`, `ITAMBOX_DB_PASSWORD`, `ITAMBOX_DB_HOST`, `ITAMBOX_DB_PORT`).
 
 ```bash
@@ -18,8 +18,8 @@ uv run --locked --group dev python manage.py migrate
 # Seed sample data (400+ records across all models)
 uv run --locked --group dev python manage.py seed_data
 
-# Start dev server
-ITAMBOX_DEBUG=true uv run --locked --group dev python manage.py runserver
+# Start dev server (ITAMBOX_ENV=dev is already set in .env)
+uv run --locked --group dev python manage.py runserver
 ```
 
 `pyproject.toml` is the sole direct dependency source and `uv.lock` is the
@@ -211,9 +211,11 @@ PATCH  /api/subscriptions/subscriptions/{id}/status/  # Status-only update
 
 The suite uses `pytest` (pytest-django). Run all commands from `itambox/`.
 
-> **PostgreSQL is required.** Tests need a running PostgreSQL instance on port
-> `5433` — the project uses a disposable Postgres container for local testing.
-> SQLite is rejected at settings load, so the suite will not run without it.
+> **PostgreSQL is required.** Tests use the `ITAMBOX_DB_*` connection from `.env`;
+> the supplied configuration and local Docker example use port `5432`. PostgreSQL
+> 16 or newer is supported, and the database user must be able to create test databases
+> and install the required extensions. SQLite is rejected at settings load, so the
+> suite will not run without PostgreSQL.
 
 ```bash
 # Run all tests
