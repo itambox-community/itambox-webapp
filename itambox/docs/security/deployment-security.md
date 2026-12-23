@@ -81,6 +81,7 @@ Client-IP handling is used by the rate limiter:
 |---|---|---|
 | `ITAMBOX_RATELIMIT_USE_X_FORWARDED_FOR` | `False` | Read client IP from `X-Forwarded-For`. Enable **only** when every request reaches the app through a trusted proxy that overwrites/appends this header (for example a Cloudflare Tunnel or an ingress you control). Directly reachable deployments must keep it disabled, otherwise a spoofed header bypasses per-IP rate limits. |
 | `ITAMBOX_RATELIMIT_NUM_PROXIES` | `1` | How many trusted hops are appended by your proxy chain. Must be a positive integer; startup fails otherwise. |
+| `ITAMBOX_TRUST_PROXY_HEADERS` | `False` | Trust `X-Forwarded-Proto` from the reverse proxy by setting Django's `SECURE_PROXY_SSL_HEADER`. Enable **only** when every request passes through the trusted proxy; directly reachable deployments leave it disabled so a forged header cannot influence request security. |
 
 SSL termination and the `X-Forwarded-Proto` header are handled by the reverse
 proxy — see [Installation](../operations/installation.md), section *Terminate TLS at a

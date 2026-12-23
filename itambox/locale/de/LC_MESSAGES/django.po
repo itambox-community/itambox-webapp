@@ -17403,3 +17403,114 @@ msgstr "Nutzen Sie die Aktionen unten, um sie zu erledigen, oder öffnen Sie den
 
 msgid "outstanding"
 msgstr "offen"
+
+msgid "Browse assets"
+msgstr "Assets durchsuchen"
+
+msgid "Browse licenses"
+msgstr "Lizenzen durchsuchen"
+
+msgid "Browse locations"
+msgstr "Lagerorte durchsuchen"
+
+msgid "Browse subscriptions"
+msgstr "Abonnements durchsuchen"
+
+msgid "Bulk Check-In Scanner"
+msgstr "Scanner für Sammel-Einbuchung"
+
+msgid "Bulk Check-Out Scanner"
+msgstr "Scanner für Sammel-Herausgabe"
+
+msgid "Command Palette"
+msgstr "Befehlspalette"
+
+msgid "Command palette results"
+msgstr "Ergebnisse der Befehlspalette"
+
+msgid "Command palette search"
+msgstr "Suche in der Befehlspalette"
+
+msgid "Create a new asset"
+msgstr "Neues Asset erstellen"
+
+msgid "Create a new asset holder"
+msgstr "Neuen Asset-Inhaber erstellen"
+
+msgid "Create a new location"
+msgstr "Neuen Lagerort erstellen"
+
+msgid "Create a new software license"
+msgstr "Neue Softwarelizenz erstellen"
+
+msgid "Create a new subscription"
+msgstr "Neues Abonnement erstellen"
+
+msgid "Global search"
+msgstr "Globale Suche"
+
+msgid "Go to the dashboard"
+msgstr "Zum Dashboard wechseln"
+
+msgid "Navigate"
+msgstr "Navigieren"
+
+msgid "New Asset"
+msgstr "Neues Asset"
+
+msgid "New Asset Holder"
+msgstr "Neuer Asset-Inhaber"
+
+msgid "New License"
+msgstr "Neue Lizenz"
+
+msgid "New Location"
+msgstr "Neuer Lagerort"
+
+msgid "New Subscription"
+msgstr "Neues Abonnement"
+
+msgid "Offboarding / Asset Holders"
+msgstr "Offboarding / Asset-Inhaber"
+
+msgid "Open Barcode / QR Scanner"
+msgstr "Barcode- / QR-Scanner öffnen"
+
+msgid "Open command palette"
+msgstr "Befehlspalette öffnen"
+
+msgid "Quick Actions"
+msgstr "Schnellaktionen"
+
+msgid "Scan a barcode or QR code to find an asset"
+msgstr "Barcode oder QR-Code scannen, um ein Asset zu finden"
+
+msgid "Scan assets to check them in"
+msgstr "Assets scannen, um sie einzubuchen"
+
+msgid "Scan assets to check them out"
+msgstr "Assets scannen, um sie herauszugeben"
+
+msgid "Switch Tenant"
+msgstr "Mandanten wechseln"
+
+msgid "Switch tenant"
+msgstr "Mandant wechseln"
+
+msgid "Type a command or search…"
+msgstr "Befehl eingeben oder suchen…"
+
+msgid "View all search results for '%(query)s'"
+msgstr "Alle Suchergebnisse für '%(query)s' anzeigen"
+
+msgid "View asset holders"
+msgstr "Asset-Inhaber anzeigen"
+
+msgid "View asset holders and manage offboarding"
+msgstr "Asset-Inhaber anzeigen und Offboarding verwalten"
+
+msgid "View custody receipts"
+msgstr "Verwahrungsprotokolle anzeigen"
+
+msgid "View object change history"
+msgstr "Änderungshistorie des Objekts anzeigen"

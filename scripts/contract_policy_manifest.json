@@ -86,7 +86,8 @@
     "search",
     "scan_resolve",
     "health",
-    "graphql"
+    "graphql",
+    "metrics"
   ],
   "enums": {
     "core.EventActionChoices": [
@@ -698,7 +699,11 @@
     "ITAMBOX_HEALTH_QUEUE_AGE_SECONDS",
     "ITAMBOX_HEALTH_JOB_STUCK_SECONDS",
     "ITAMBOX_HEALTH_FAILURES_24H_MAX",
-    "ITAMBOX_HEALTH_EVENT_RULE_ERROR_WINDOW_HOURS"
+    "ITAMBOX_HEALTH_EVENT_RULE_ERROR_WINDOW_HOURS",
+    "ITAMBOX_LOG_FORMAT",
+    "ITAMBOX_METRICS_ENABLED",
+    "ITAMBOX_METRICS_TOKEN",
+    "ITAMBOX_TRUST_PROXY_HEADERS"
   ],
   "ui_namespaces": [
     "assets",

@@ -1,10 +1,12 @@
 import base64
 import os
 import re
+import time
 import uuid
 from typing import Any
 
 from django.apps import apps
+from django.conf import settings
 from django.contrib import messages
 from django.http import HttpRequest
 from django.utils.crypto import constant_time_compare, salted_hmac
@@ -50,7 +52,27 @@ from core.tenant_scope import (
     resolve_default_workspace,
 )
 
+from .metrics import record_request
 from .ratelimit import RateLimitMiddleware  # noqa: F401 -- Django resolves this dotted path at runtime
+
+
+class MetricsMiddleware:
+    """Record lightweight in-memory HTTP request metrics when enabled."""
+
+    def __init__(self, get_response=None):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not getattr(settings, "METRICS_ENABLED", False):
+            return self.get_response(request)
+        started = time.monotonic()
+        status_code = 500
+        try:
+            response = self.get_response(request)
+            status_code = response.status_code
+            return response
+        finally:
+            record_request(getattr(request, "method", "GET"), status_code, time.monotonic() - started)
 
 
 class CurrentUserMiddleware:
