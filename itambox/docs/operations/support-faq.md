@@ -41,11 +41,11 @@ the feature request issue form, and usage questions in
 
 ### How do I report a security vulnerability?
 
-Report it privately through GitHub Private Vulnerability Reporting or by email to
-[security@itambox.dev](mailto:security@itambox.dev) with the subject prefix
-`[ITAMbox Security]`. Do not open a public issue. The security policy lists the
-details a useful report includes and how coordinated disclosure works; see also
-[Security reporting](../security/deployment-security.md#security-reporting).
+Use the private channels in
+[SECURITY.md](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md)
+and do not open a public issue. [Security
+reporting](../security/deployment-security.md#security-reporting) lists the
+details a useful report includes.
 
 ### Is my request a bug, a feature request, or community-only?
 
@@ -197,13 +197,11 @@ entry in
 
 ### How do I upgrade to 1.3.0, and which configuration changes are required?
 
-`v1.3.0` declares `v1.2.1` as its supported upgrade origin and introduces no new
-database migrations. Review the operational defaults in
-[Updating a deployment](../operations/upgrades.md): for the bundled Compose
-stack set `ITAMBOX_VALKEY_PASSWORD` (it fails closed without it), and set
-`ITAMBOX_TRUST_PROXY_HEADERS=True` only when every request reaches the app
-through a trusted proxy that sets or overwrites `X-Forwarded-Proto` (`https`
-when TLS terminates at the proxy). Run
+`v1.3.0` declares `v1.2.1` as its supported upgrade origin and adds no new
+database migrations; no restored-database run from `v1.2.1` to `v1.3.0` is
+recorded in the [upgrade qualification record](../operations/upgrade-qualification.md)
+yet. Follow [Updating a deployment](../operations/upgrades.md) for the 1.3.0
+configuration defaults, and run
 `python manage.py migration_baseline_preflight --format=json` against the
 intended database before proceeding; see the
 [upgrade policy](../policies/upgrade.md) and
@@ -229,9 +227,7 @@ and
 Version-incompatible plugins are skipped, while a missing package or invalid
 configuration can abort startup. Run `python manage.py plugins --check` in the
 same image and configuration, then follow the
-[Plugin Removal and Recovery Runbook](../operations/plugin-runbook.md). Plugins
-are trusted Django apps that run inside the application process and are not
-sandboxed; see
+[Plugin Removal and Recovery Runbook](../operations/plugin-runbook.md) and the
 [Plugin trust model](../security/deployment-security.md#plugin-trust-model).
 
 ### Why can't I use SQLite, Python 3.13, or an older PostgreSQL version?
