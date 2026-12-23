@@ -8,6 +8,11 @@ from .membership_form import (
     MembershipFilterForm,
     MembershipForm,
 )
+from .offboarding import (
+    OffboardingBulkCheckInForm,
+    OffboardingCustodyActionForm,
+    OffboardingReclaimForm,
+)
 from .region_form import RegionFilterForm, RegionForm
 from .resource_grant_form import TenantResourceGrantForm
 from .role_form import (
@@ -35,6 +40,9 @@ __all__ = [
     "LocationForm",
     "MATRIX_MODELS",
     "MembershipBulkRoleForm",
+    "OffboardingBulkCheckInForm",
+    "OffboardingCustodyActionForm",
+    "OffboardingReclaimForm",
     "MembershipFilterForm",
     "MembershipForm",
     "RegionFilterForm",
