@@ -7,8 +7,8 @@
   "drf_spectacular_version": "0.29.0",
   "pyyaml_version": "6.0.3",
   "python_hash_seed": "0",
-  "settings_sha256": "181411c6740a101d7420865e797d1656271326a9381306ccb6879a03737c2c85",
-  "policy_sha256": "a26cec7e6a23a5379e460336172326854e65259aba6126d033ec4c948042c8d6",
+  "settings_sha256": "9427103370b7d6a00eba59477389eb73d9cbfa317ff3af2ee949712f9cc93069",
+  "policy_sha256": "bb9e70643175451e4b715c4d8925732d6fae93e445b5fec83f23394272c3ced3",
   "diagnostics": [
     {
       "severity": "warning",
