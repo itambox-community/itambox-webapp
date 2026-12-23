@@ -238,7 +238,7 @@ class CommandPaletteMenuCommandTests(CommandPaletteTestMixin, TestCase):
         data = self.get_palette("add accessories")
         groups = self.groups_by_id(data)
         self.assertIn("Add Accessories", self.item_titles(groups["actions"]))
-        self.assertIn("Accessories", self.item_titles(groups["navigation"]))
+        self.assertNotIn("navigation", groups)
 
     def test_inventory_view_permission_hides_add_action(self):
         user = self.create_member("palette-inventory-read", self.tenant, ["inventory.view_accessory"])
