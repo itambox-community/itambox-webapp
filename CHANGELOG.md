@@ -6,6 +6,22 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+Minor release adding a one-command evaluation Compose stack and first-run setup checklist, an actionable offboarding workflow with PDF/CSV compliance exports, opt-in JSON structured logging and Prometheus `/metrics`, mandatory Valkey authentication and explicit proxy-header trust in production, and a real keyboard-driven `Cmd/Ctrl+K` command palette. Supported upgrade origin: `1.2.1`. No database migrations.
+
+### Added
+
+- **One-command evaluation stack and first-run setup checklist:** Added a clearly labelled non-production `docker-compose.eval.yml` stack (`db`, `valkey`, `eval-init`, `app`, `worker`) that generates ephemeral secrets, runs migrations, and provisions an evaluation superuser without requiring a `.env` file, alongside a dismissible superuser first-run setup checklist on the dashboard (#1254, #1272).
+- **Actionable offboarding workflow & compliance exports:** Upgraded the `AssetHolder` offboarding tab into an operator-guided workflow with atomic, RBAC-enforced bulk hardware check-in, software license seat and SaaS subscription reclaim, pending custody receipt close/flag actions, and signed/dated PDF and formula-safe CSV compliance exports (#1255, #1275, #1276).
+- **Observability (JSON logging & Prometheus `/metrics`):** Added opt-in single-line JSON structured logging (`ITAMBOX_LOG_FORMAT=json`) carrying `request_id` and `tenant_id` across HTTP requests and `TaskContext` background tasks, plus an opt-in, access-controlled Prometheus `/metrics` endpoint (`ITAMBOX_METRICS_ENABLED=True`, Bearer token or superuser session) exposing HTTP latency/counts, queue depth, and failed webhook/report delivery counts (#1256, #1273).
+- **Keyboard-driven `Cmd/Ctrl+K` command palette:** Upgraded `command-k.ts` into an accessible modal command palette with full keyboard navigation, permission- and tenant-scoped quick actions and navigation derived from the core sidebar menu (covering Assets, Inventory, Procurement, Software, Compliance, Organization, Extras, and plugins), workspace switching, and live tenant-scoped global search results (#1257, #1274, #1278).
+
+### Security
+
+- **Bundled Valkey authentication:** `docker-compose.yml` now requires `ITAMBOX_VALKEY_PASSWORD` (failing closed before container start), configures `valkey-server --requirepass`, wires the password into `ITAMBOX_REDIS_URL`, and authenticates the Valkey healthcheck via `REDISCLI_AUTH` (#1256, #1273).
+- **Explicit proxy-header trust:** Gated `SECURE_PROXY_SSL_HEADER` in `core/settings/prod.py` behind an explicit `ITAMBOX_TRUST_PROXY_HEADERS` toggle (default `False` → `None`) instead of trusting `X-Forwarded-Proto` unconditionally (#1256, #1273).
+
 ## [1.2.1] - 2026-12-22
 
 Patch release hardening tenant authorization, encryption key rotation, rate limiting, and form scoping, while fixing GraphQL read-only tokens, PWA precache keys, `Asset` N+1 properties, and frontend bundle splitting. Supported upgrade origin: `1.2.0`. No database migrations.
@@ -762,7 +778,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.3.0
 [1.2.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.0
 [1.1.3]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.1.3
