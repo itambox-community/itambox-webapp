@@ -698,3 +698,13 @@ class OffboardingExportsTests(OffboardingWorkflowTestBase):
         empty_content = empty_response.content.decode("utf-8")
         self.assertIn("No outstanding obligations.", empty_content)
         self.assertIn("No recent offboarding activity.", empty_content)
+
+    def test_offboarding_tab_export_links_disable_htmx_boost(self):
+        detail_url = reverse("organization:assetholder_detail", kwargs={"pk": self.holder.pk})
+        response = self.client.get(f"{detail_url}?tab=offboarding")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        pdf_url = reverse("organization:assetholder_offboarding_export_pdf", kwargs={"pk": self.holder.pk})
+        csv_url = reverse("organization:assetholder_offboarding_export_csv", kwargs={"pk": self.holder.pk})
+        self.assertRegex(html, rf'href="{pdf_url}"[^>]*hx-boost="false"')
+        self.assertRegex(html, rf'href="{csv_url}"[^>]*hx-boost="false"')

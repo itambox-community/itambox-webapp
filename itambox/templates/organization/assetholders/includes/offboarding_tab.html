@@ -21,11 +21,13 @@ the endpoints re-check the same permission and tenant scope server-side.
       </div>
       <div class="btn-list">
         <a class="btn btn-sm btn-outline-primary"
-           href="{% url 'organization:assetholder_offboarding_export_pdf' pk=report.holder.pk %}">
+           href="{% url 'organization:assetholder_offboarding_export_pdf' pk=report.holder.pk %}"
+           hx-boost="false">
           <i class="mdi mdi-file-pdf-box me-1"></i> {% translate "Export PDF" %}
         </a>
         <a class="btn btn-sm btn-outline-secondary"
-           href="{% url 'organization:assetholder_offboarding_export_csv' pk=report.holder.pk %}">
+           href="{% url 'organization:assetholder_offboarding_export_csv' pk=report.holder.pk %}"
+           hx-boost="false">
           <i class="mdi mdi-file-delimited-outline me-1"></i> {% translate "Export CSV" %}
         </a>
       </div>
