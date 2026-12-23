@@ -3,3 +3,6 @@ contact_links:
   - name: Questions & Discussion
     url: https://github.com/itambox-community/itambox-webapp/discussions
     about: Ask questions, share ideas, and discuss ITAMbox workflows with the community.
+  - name: Report a Security Vulnerability Privately
+    url: https://github.com/itambox-community/itambox-webapp/security/advisories/new
+    about: Report vulnerabilities through the private channel described in SECURITY.md. Do not open a public issue.

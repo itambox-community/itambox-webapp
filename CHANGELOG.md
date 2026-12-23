@@ -6,6 +6,10 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Support FAQ and bug-report template:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation, and expanded the bug-report template with exact-artifact, PostgreSQL deployment, capability maturity, worker state, and upgrade-preflight fields alongside explicit prohibitions on sharing secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
+
 ## [1.3.0] - 2026-12-23
 
 Minor release adding a one-command evaluation Compose stack and first-run setup checklist, an actionable offboarding workflow with PDF/CSV compliance exports, opt-in JSON structured logging and Prometheus `/metrics`, mandatory Valkey authentication and explicit proxy-header trust in production, and a real keyboard-driven `Cmd/Ctrl+K` command palette. Supported upgrade origin: `1.2.1`. No database migrations.

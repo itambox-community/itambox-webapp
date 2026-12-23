@@ -121,6 +121,7 @@ in Discussions, without commitment:
 
 ## Related
 
+- [Support FAQ](../operations/support-faq.md)
 - [Security policy](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md)
 - [Compatibility policy](compatibility.md)
 - [Upgrade policy](upgrade.md)
