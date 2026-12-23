@@ -5,17 +5,19 @@ workspace switching items, and live global search results for the modal
 command palette (Ctrl/Cmd+K).
 """
 
+import re
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 from django.views import View
 
+from core.navigation.menu import get_menus
 from core.tenant_scope import accessible_tenant_ids, tenant_model
 
 MAX_SEARCH_ITEMS_PER_MODEL = 5
@@ -206,6 +208,219 @@ def _matches(query, *values):
     return all(token in haystack for token in query.casefold().split())
 
 
+def _menu_visible(user, item, active_tenant):
+    if getattr(item, "auth_required", False) and not user.is_authenticated:
+        return False
+    if item.staff_only and not user.is_staff:
+        return False
+    if not all(_has_permission(user, permission, active_tenant) for permission in item.permissions):
+        return False
+    condition = getattr(item, "condition", None)
+    if condition is not None and not condition(user):
+        return False
+    return True
+
+
+def _button_visible(user, button, active_tenant):
+    if not all(_has_permission(user, permission, active_tenant) for permission in button.permissions):
+        return False
+    condition = getattr(button, "condition", None)
+    return condition is None or bool(condition(user))
+
+
+def _resolve_url(url):
+    try:
+        if not url:
+            return ""
+        return str(url)
+    except NoReverseMatch:
+        return ""
+
+
+def _icon_token(icon_class, default):
+    for token in str(icon_class or "").split():
+        if token.startswith("mdi-"):
+            return token
+    return default
+
+
+def _slugify(value):
+    slug = re.sub(r"[^a-z0-9]+", "-", str(value).casefold()).strip("-")
+    return slug or "item"
+
+
+def _unique_item_id(base, seen_ids):
+    candidate = base
+    suffix = 2
+    while candidate in seen_ids:
+        candidate = f"{base}-{suffix}"
+        suffix += 1
+    seen_ids.add(candidate)
+    return candidate
+
+
+def _stem(value):
+    word = str(value).casefold().strip()
+    if word.endswith("ies") and len(word) > 3:
+        return f"{word[:-3]}y"
+    if word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def _button_title(button_title, item_label):
+    button_title = str(button_title or "").strip()
+    item_label = str(item_label or "").strip()
+    if not button_title:
+        return item_label
+    verb, separator, remainder = button_title.partition(" ")
+    if verb.casefold() in {"add", "create", "import", "new"}:
+        if not separator:
+            return f"{verb} {item_label}" if item_label else verb
+        if remainder and _stem(remainder) == _stem(item_label):
+            return f"{verb} {item_label}"
+    return f"{button_title} {item_label}" if item_label else button_title
+
+
+def _menu_subtitle(menu_label, group_label):
+    return f"{menu_label} / {group_label}" if group_label and group_label != menu_label else menu_label
+
+
+def _collect_navigation_item(
+    menu_label,
+    menu_icon,
+    group_label,
+    subtitle,
+    item,
+    query,
+    navigation_urls,
+    seen_navigation_urls,
+    seen_ids,
+):
+    url = _resolve_url(item.url)
+    if not url or url in navigation_urls or url in seen_navigation_urls:
+        return None
+    seen_navigation_urls.add(url)
+
+    item_label = str(item.link_text)
+    item_link = getattr(item, "link", "") or ""
+    if not _matches(query, item_label, subtitle, item_label, group_label, menu_label, item_link):
+        return None
+    slug = _slugify(item_link or url)
+    return {
+        "id": _unique_item_id(f"nav-menu-{slug}", seen_ids),
+        "title": item_label,
+        "subtitle": subtitle,
+        "icon": menu_icon,
+        "url": url,
+        "action": "navigate",
+    }
+
+
+def _collect_action_items(
+    user,
+    active_tenant,
+    menu_label,
+    group_label,
+    subtitle,
+    item,
+    query,
+    action_urls,
+    seen_action_urls,
+    seen_ids,
+):
+    items = []
+    item_label = str(item.link_text)
+    for button in item.buttons:
+        if not _button_visible(user, button, active_tenant):
+            continue
+        button_link = getattr(button, "link", "") or ""
+        button_url = _resolve_url(button.url)
+        if not button_url or button_url in action_urls or button_url in seen_action_urls:
+            continue
+        seen_action_urls.add(button_url)
+        button_title = str(button.title)
+        title = _button_title(button_title, item_label)
+        if not _matches(
+            query,
+            title,
+            subtitle,
+            button_title,
+            "new",
+            "create",
+            "add",
+            "import",
+            item_label,
+            group_label,
+            menu_label,
+            button_link,
+        ):
+            continue
+        slug = _slugify(button_link or button_url)
+        items.append(
+            {
+                "id": _unique_item_id(f"action-menu-{slug}", seen_ids),
+                "title": title,
+                "subtitle": subtitle,
+                "icon": _icon_token(button.icon_class, "mdi-plus"),
+                "url": button_url,
+                "action": "navigate",
+            }
+        )
+    return items
+
+
+def _build_menu_items(request, query):
+    user = request.user
+    active_tenant = getattr(request, "active_tenant", None)
+    navigation_urls = {reverse(spec["url_name"]) for spec in NAVIGATION_SPECS if spec.get("url_name")}
+    action_urls = {reverse(spec["url_name"]) for spec in QUICK_ACTION_SPECS if spec.get("url_name")}
+    seen_navigation_urls = set()
+    seen_action_urls = set()
+    seen_ids = set()
+    navigation_items = []
+    action_items = []
+
+    for menu in get_menus():
+        menu_label = str(menu.label)
+        menu_icon = _icon_token(getattr(menu, "icon_class", ""), "mdi-chevron-right")
+        for group in menu.groups:
+            group_label = str(group.label)
+            subtitle = _menu_subtitle(menu_label, group_label)
+            for item in group.items:
+                if not _menu_visible(user, item, active_tenant):
+                    continue
+                navigation_item = _collect_navigation_item(
+                    menu_label,
+                    menu_icon,
+                    group_label,
+                    subtitle,
+                    item,
+                    query,
+                    navigation_urls,
+                    seen_navigation_urls,
+                    seen_ids,
+                )
+                if navigation_item is not None:
+                    navigation_items.append(navigation_item)
+                action_items.extend(
+                    _collect_action_items(
+                        user,
+                        active_tenant,
+                        menu_label,
+                        group_label,
+                        subtitle,
+                        item,
+                        query,
+                        action_urls,
+                        seen_action_urls,
+                        seen_ids,
+                    )
+                )
+
+    return navigation_items, action_items
+
+
 def _build_spec_items(request, specs, query):
     user = request.user
     active_tenant = getattr(request, "active_tenant", None)
@@ -312,11 +527,13 @@ class CommandPaletteView(LoginRequiredMixin, View):
         query = request.GET.get("q", "").strip()
         groups = []
 
-        actions = _build_spec_items(request, QUICK_ACTION_SPECS, query)
+        navigation_menu_items, action_menu_items = _build_menu_items(request, query)
+
+        actions = _build_spec_items(request, QUICK_ACTION_SPECS, query) + action_menu_items
         if actions:
             groups.append({"id": "actions", "label": _("Quick Actions"), "items": actions})
 
-        navigation = _build_spec_items(request, NAVIGATION_SPECS, query)
+        navigation = _build_spec_items(request, NAVIGATION_SPECS, query) + navigation_menu_items
         if navigation:
             groups.append({"id": "navigation", "label": _("Navigation"), "items": navigation})
 
