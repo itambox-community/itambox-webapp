@@ -4,7 +4,7 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
@@ -14,6 +14,10 @@ from django.views import View
 from django.views.generic import TemplateView
 
 import extras.dashboard.widgets as dashboard_widgets
+from extras.dashboard.checklist import (
+    FIRST_RUN_CHECKLIST_DISMISSED_KEY,
+    build_first_run_checklist,
+)
 from extras.dashboard.forms import DashboardWidgetAddForm, DashboardWidgetConfigForm
 from extras.dashboard.utils import get_dashboard, get_default_dashboard
 from extras.dashboard.widgets import get_widget
@@ -21,6 +25,7 @@ from extras.models import Dashboard
 from itambox.utils import get_help_url
 from itambox.views.htmx import BaseHTMXView
 from organization.access import accessible_tenant_ids
+from users.models import UserPreference
 
 
 class DashboardWidgetAddView(LoginRequiredMixin, View):
@@ -348,6 +353,24 @@ class DashboardSetDefaultView(LoginRequiredMixin, View):
         return redirect("dashboard")
 
 
+class FirstRunChecklistDismissView(LoginRequiredMixin, View):
+    """Dismiss the first-run setup checklist for the current superuser."""
+
+    def post(self, request):
+        if not request.user.is_superuser:
+            return HttpResponseForbidden()
+
+        preference, _created = UserPreference.objects.get_or_create(user=request.user)
+        data = dict(preference.data) if isinstance(preference.data, dict) else {}
+        data[FIRST_RUN_CHECKLIST_DISMISSED_KEY] = True
+        preference.data = data
+        preference.save(update_fields=["data"])
+
+        if request.headers.get("HX-Request"):
+            return HttpResponse("", status=200)
+        return redirect(reverse("dashboard"))
+
+
 class DashboardView(LoginRequiredMixin, BaseHTMXView, TemplateView):
     template_name = "dashboard.html"
     document_path = "dashboard"
@@ -395,5 +418,6 @@ class DashboardView(LoginRequiredMixin, BaseHTMXView, TemplateView):
         context["active_dashboard"] = dashboard
         context["dashboard_widgets"] = widget_list
         context["dashboards_list"] = self.request.user.dashboards.all()
+        context["first_run_checklist"] = build_first_run_checklist(self.request.user)
         context["disable_history_cache"] = True
         return context

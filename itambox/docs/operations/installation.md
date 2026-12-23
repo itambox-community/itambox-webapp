@@ -1,6 +1,6 @@
 # Installation
 
-This guide covers the source-built Docker Compose production stack. For local development or a disposable evaluation, see the [live demo](https://demo.itambox.dev) or [DEVELOPMENT.md](https://github.com/itambox-community/itambox-webapp/blob/main/DEVELOPMENT.md) instead.
+This guide covers the source-built Docker Compose production stack. For local development or a disposable evaluation, see the [live demo](https://demo.itambox.dev), [DEVELOPMENT.md](https://github.com/itambox-community/itambox-webapp/blob/main/DEVELOPMENT.md), or the non-production `docker-compose.eval.yml` stack (`docker compose -f docker-compose.eval.yml up`, no `.env` required) instead.
 
 ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as an official container image published from each tagged release. Pin every deployment to a tagged release or a reviewed commit; do not deploy a moving branch without reviewing its migrations and changelog.
 

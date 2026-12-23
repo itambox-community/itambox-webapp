@@ -1,0 +1,196 @@
+# ==============================================================================
+# ITAMbox — NON-PRODUCTION evaluation stack.
+# ==============================================================================
+# One-command local evaluation stack (PostgreSQL + Valkey + app + worker).
+# No .env file is required: the `eval-init` service generates a random secret
+# key, runs migrations, and creates an initial superuser on first start.
+#
+#   docker compose -f docker-compose.eval.yml up
+#
+# Then open http://localhost:8000 and log in with the credentials printed by
+# the `eval-init` service.
+#
+# THIS STACK IS FOR EVALUATION ONLY. It disables HTTPS redirect/HSTS/MFA,
+# uses a source-known database password by default, and publishes the app on
+# localhost. Do NOT expose it to untrusted networks or use it in production.
+# Production deployments must use the hardened docker-compose.yml instead.
+# ==============================================================================
+
+x-eval-app-env: &eval-app-env
+  ITAMBOX_ENV: prod
+  ITAMBOX_DEBUG: "False"
+  ITAMBOX_DB_HOST: db
+  ITAMBOX_DB_PORT: "5432"
+  ITAMBOX_DB_USER: ${ITAMBOX_DB_USER:-itambox}
+  ITAMBOX_DB_PASSWORD: ${ITAMBOX_EVAL_DB_PASSWORD:-itambox-eval-not-for-prod}
+  ITAMBOX_DB_NAME: ${ITAMBOX_DB_NAME:-itambox}
+  ITAMBOX_DB_SSLMODE: "disable"
+  ITAMBOX_CACHE_BACKEND: redis
+  ITAMBOX_REDIS_URL: redis://valkey:6379/1
+  RATELIMIT_CACHE: default
+  ITAMBOX_ALLOWED_HOSTS: "localhost,127.0.0.1"
+  ITAMBOX_CSRF_TRUSTED_ORIGINS: "http://localhost:8000,http://127.0.0.1:8000"
+  ITAMBOX_SECURE_SSL_REDIRECT: "False"
+  ITAMBOX_HSTS_SECONDS: "0"
+  ITAMBOX_REQUIRE_MFA: "False"
+  ITAMBOX_EMAIL_BACKEND: "django.core.mail.backends.console.EmailBackend"
+
+services:
+  eval-init:
+    build: .
+    restart: "no"
+    # Runs as root only to initialize the shared secrets volume, then hands the
+    # generated files to the unprivileged runtime user (uid 1001).
+    user: "0:0"
+    environment:
+      <<: *eval-app-env
+      ITAMBOX_EVAL_ADMIN_PASSWORD: ${ITAMBOX_EVAL_ADMIN_PASSWORD:-}
+    volumes:
+      - eval-secrets:/eval-secrets
+      - eval-media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        mkdir -p /eval-secrets /app/media
+        if [ ! -s /eval-secrets/secret_key ]; then
+          python -c 'import secrets; print(secrets.token_urlsafe(64))' > /eval-secrets/secret_key
+        fi
+        if [ -n "$${ITAMBOX_EVAL_ADMIN_PASSWORD:-}" ]; then
+          printf '%s' "$$ITAMBOX_EVAL_ADMIN_PASSWORD" > /eval-secrets/admin_password
+        elif [ ! -s /eval-secrets/admin_password ]; then
+          python -c 'import secrets; print(secrets.token_urlsafe(24))' > /eval-secrets/admin_password
+        fi
+        chmod 600 /eval-secrets/secret_key /eval-secrets/admin_password
+        chown 1001:1001 /eval-secrets /eval-secrets/secret_key /eval-secrets/admin_password /app/media
+        export ITAMBOX_SECRET_KEY="$$(cat /eval-secrets/secret_key)"
+        python manage.py migrate --noinput
+        python - <<'PY'
+        import os
+
+        import django
+
+        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
+        django.setup()
+
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        user, created = User.objects.get_or_create(
+            username="admin",
+            defaults={
+                "email": "admin@eval.local",
+                "is_staff": True,
+                "is_superuser": True,
+                "is_active": True,
+            },
+        )
+        user.email = user.email or "admin@eval.local"
+        user.is_staff = True
+        user.is_superuser = True
+        user.is_active = True
+        with open("/eval-secrets/admin_password", encoding="utf-8") as password_file:
+            user.set_password(password_file.read().strip())
+        user.save()
+        print("Created evaluation superuser admin" if created else "Updated evaluation superuser admin")
+        PY
+        ADMIN_PASSWORD="$$(cat /eval-secrets/admin_password)"
+        echo "======================================================================"
+        echo "  NON-PRODUCTION EVALUATION STACK"
+        echo "  For local evaluation only. Do NOT expose this stack to the internet."
+        echo "  URL:      http://localhost:8000"
+        echo "  Username: admin"
+        echo "  Password: $$ADMIN_PASSWORD"
+        echo "======================================================================"
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment: *eval-app-env
+    volumes:
+      - eval-media:/app/media
+      - eval-secrets:/eval-secrets:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      eval-init:
+        condition: service_completed_successfully
+    command:
+      - sh
+      - -c
+      - |
+        export ITAMBOX_SECRET_KEY="$$(cat /eval-secrets/secret_key)"
+        exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers "$${WEB_CONCURRENCY:-3}" --timeout 120 --max-requests "$${GUNICORN_MAX_REQUESTS:-1000}" --max-requests-jitter "$${GUNICORN_MAX_REQUESTS_JITTER:-100}"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request as u,sys; req=u.Request('http://127.0.0.1:8000/health/', headers={'Host':'127.0.0.1'}); sys.exit(0 if u.urlopen(req, timeout=5).status==200 else 1)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  worker:
+    build: .
+    restart: unless-stopped
+    environment: *eval-app-env
+    volumes:
+      - eval-media:/app/media
+      - eval-secrets:/eval-secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      eval-init:
+        condition: service_completed_successfully
+    command:
+      - sh
+      - -c
+      - |
+        export ITAMBOX_SECRET_KEY="$$(cat /eval-secrets/secret_key)"
+        exec python manage.py qcluster
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys; n='manage.py qclu'+'ster'; sys.exit(0 if any(n in open('/proc/'+p+'/cmdline','rb').read().replace(b'\\0',b' ').decode('utf-8','replace') for p in os.listdir('/proc') if p.isdigit() and int(p)!=os.getpid() and os.access('/proc/'+p+'/cmdline',os.R_OK)) else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  db:
+    image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${ITAMBOX_DB_USER:-itambox}
+      POSTGRES_PASSWORD: ${ITAMBOX_EVAL_DB_PASSWORD:-itambox-eval-not-for-prod}
+      POSTGRES_DB: ${ITAMBOX_DB_NAME:-itambox}
+    volumes:
+      - eval-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ITAMBOX_DB_USER:-itambox} -d ${ITAMBOX_DB_NAME:-itambox}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  valkey:
+    image: valkey/valkey:9-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    restart: unless-stopped
+    command: ["valkey-server", "--maxmemory", "${VALKEY_MAXMEMORY:-256mb}", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  eval-pgdata:
+  eval-media:
+  eval-secrets:

@@ -18,6 +18,11 @@ urlpatterns = [
     ),
     path("<int:dashboard_id>/reset/", dashboard_views.DashboardResetView.as_view(), name="dashboard_reset"),
     path(
+        "checklist/dismiss/",
+        dashboard_views.FirstRunChecklistDismissView.as_view(),
+        name="dashboard_checklist_dismiss",
+    ),
+    path(
         "<int:dashboard_id>/save-layout/",
         dashboard_views.DashboardSaveLayoutView.as_view(),
         name="dashboard_save_layout",

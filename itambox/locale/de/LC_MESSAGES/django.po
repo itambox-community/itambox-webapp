@@ -17210,6 +17210,51 @@ msgstr "Der Rückgabestandort muss zum selben Mandanten wie das Asset gehören."
 msgid "The selected software license is no longer available."
 msgstr "Die ausgewählte Softwarelizenz ist nicht mehr verfügbar."
 
+msgid "%(completed)s of %(total)s required steps completed"
+msgstr "%(completed)s von %(total)s erforderlichen Schritten abgeschlossen"
+
+msgid "Add location"
+msgstr "Lagerort hinzufügen"
+
+msgid "Add your first location"
+msgstr "Fügen Sie Ihren ersten Lagerort hinzu"
+
+msgid "Bring in an existing asset inventory from a CSV file or Snipe-IT."
+msgstr "Importieren Sie einen vorhandenen Asset-Bestand aus einer CSV-Datei oder aus Snipe-IT."
+
+msgid "Confirm the default catalogue entries fit your organization."
+msgstr "Prüfen Sie, ob die Standardeinträge des Katalogs zu Ihrer Organisation passen."
+
+msgid "Create tenant"
+msgstr "Mandant erstellen"
+
+msgid "Create your first tenant"
+msgstr "Erstellen Sie Ihren ersten Mandanten"
+
+msgid "First-run setup checklist"
+msgstr "Checkliste für die Ersteinrichtung"
+
+msgid "Import CSV"
+msgstr "CSV importieren"
+
+msgid "Import existing assets (optional: CSV or Snipe-IT)"
+msgstr "Vorhandene Assets importieren (optional: CSV oder Snipe-IT)"
+
+msgid "Locations track where assets are deployed or stored."
+msgstr "Lagerorte halten fest, wo Assets eingesetzt oder gelagert werden."
+
+msgid "Review base status labels & categories"
+msgstr "Basis-Status-Labels & Kategorien prüfen"
+
+msgid "Snipe-IT guide"
+msgstr "Snipe-IT-Anleitung"
+
+msgid "Status labels"
+msgstr "Status-Labels"
+
+msgid "Tenants separate your IT data and access boundaries."
+msgstr "Mandanten trennen Ihre IT-Daten und Zugriffsgrenzen."
+
 msgid "A flag note is required."
 msgstr "Für eine Markierung ist eine Notiz erforderlich."
 
