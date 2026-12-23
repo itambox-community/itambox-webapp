@@ -54,6 +54,13 @@ from .membership_views import (
     MembershipListView,
     MembershipSendResetView,
 )
+from .offboarding_views import (
+    OffboardingCheckinAssetsView,
+    OffboardingCustodyActionView,
+    OffboardingExportCsvView,
+    OffboardingExportPdfView,
+    OffboardingReclaimSeatsView,
+)
 from .provider_views import (
     TechnicianQuickAddView,
 )
@@ -123,6 +130,11 @@ __all__ = [
     "AssetHolderDetailView",
     "AssetHolderEditView",
     "AssetHolderListView",
+    "OffboardingCheckinAssetsView",
+    "OffboardingCustodyActionView",
+    "OffboardingExportCsvView",
+    "OffboardingExportPdfView",
+    "OffboardingReclaimSeatsView",
     "ContactAssignmentCreateView",
     "ContactAssignmentDeleteView",
     "ContactBulkDeleteView",

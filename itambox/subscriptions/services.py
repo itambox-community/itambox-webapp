@@ -14,7 +14,7 @@ from core.managers import Scope
 from extras.models import JournalEntry
 from users.models import User
 
-from .models import Subscription
+from .models import Subscription, SubscriptionAssignment
 
 Precondition = Callable[[Subscription], None]
 CommentSource = str | Callable[[Subscription], str]
@@ -168,3 +168,38 @@ def expire(
         queryset=queryset,
         precondition=precondition,
     )
+
+
+def reclaim_subscription_assignment(
+    assignment: SubscriptionAssignment,
+    *,
+    user: User | None = None,
+    reason: str = "",
+) -> dict[str, object]:
+    """Reclaim one subscription assignment for a departing holder.
+
+    Soft-deletes the assignment row (audited delete) and records the reclaim on
+    the parent subscription via ``_log_change()`` because the parent row itself
+    did not change and a no-op save would be short-circuited by
+    :class:`ChangeLoggingMixin`.
+    """
+    with transaction.atomic(using=router.db_for_write(SubscriptionAssignment)):
+        locked = (
+            SubscriptionAssignment.objects.for_scope(Scope.current())
+            .select_for_update()
+            .select_related("subscription")
+            .get(pk=assignment.pk)
+        )
+        subscription = locked.subscription
+        target = locked.tenant_safe_assigned_object or f"assignment #{locked.pk}"
+        message = f"Reclaimed subscription assignment for {target}."
+        if reason:
+            message = f"{message} Reason: {reason}"
+        locked._changelog_message = message
+        locked.delete()
+        subscription._log_change(
+            action="update",
+            message=message,
+            user=user,
+        )
+        return {"message": message, "subscription": subscription, "assignment_id": locked.pk}

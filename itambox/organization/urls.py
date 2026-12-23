@@ -64,6 +64,32 @@ urlpatterns = [
     path("asset-holders/<int:pk>/", views.AssetHolderDetailView.as_view(), name="assetholder_detail"),
     path("asset-holders/<int:pk>/edit/", views.AssetHolderEditView.as_view(), name="assetholder_update"),
     path("asset-holders/<int:pk>/delete/", views.AssetHolderDeleteView.as_view(), name="assetholder_delete"),
+    # Actionable offboarding workflow (issue #1255)
+    path(
+        "asset-holders/<int:pk>/offboarding/checkin-assets/",
+        views.OffboardingCheckinAssetsView.as_view(),
+        name="assetholder_offboarding_checkin_assets",
+    ),
+    path(
+        "asset-holders/<int:pk>/offboarding/reclaim-seats/",
+        views.OffboardingReclaimSeatsView.as_view(),
+        name="assetholder_offboarding_reclaim_seats",
+    ),
+    path(
+        "asset-holders/<int:pk>/offboarding/custody/",
+        views.OffboardingCustodyActionView.as_view(),
+        name="assetholder_offboarding_custody",
+    ),
+    path(
+        "asset-holders/<int:pk>/offboarding/export.pdf",
+        views.OffboardingExportPdfView.as_view(),
+        name="assetholder_offboarding_export_pdf",
+    ),
+    path(
+        "asset-holders/<int:pk>/offboarding/export.csv",
+        views.OffboardingExportCsvView.as_view(),
+        name="assetholder_offboarding_export_csv",
+    ),
     # Contacts
     path("contacts/", views.ContactListView.as_view(), name="contact_list"),
     path("contacts/add/", views.ContactEditView.as_view(), name="contact_create"),
