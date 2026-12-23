@@ -112,7 +112,7 @@ The current release is `1.3.0` (stable `1.3.x` line). Upgrade paths and version 
 ## Community & security
 
 - Questions, ideas, and feedback: [GitHub Discussions](https://github.com/itambox-community/itambox-webapp/discussions)
-- Bug reports: [Issue tracker](https://github.com/itambox-community/itambox-webapp/issues/new?template=bug_report.md)
+- Bug reports: [Issue form](https://github.com/itambox-community/itambox-webapp/issues/new?template=bug.yml)
 - Security vulnerabilities: Do not open a public issue. Follow [SECURITY.md](SECURITY.md) or email [security@itambox.dev](mailto:security@itambox.dev).
 
 ## License

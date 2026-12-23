@@ -1,0 +1,56 @@
+name: Feature Request
+description: Propose a new capability or improvement for ITAMbox
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the practical problem before the proposed implementation.
+        A feature request is not a commitment, roadmap item, or assignment.
+        For usage questions, use
+        [GitHub Discussions](https://github.com/itambox-community/itambox-webapp/discussions).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and use case
+      description: What practical asset-management problem or workflow limitation should this address? Who is affected, and what can they not accomplish today?
+      placeholder: As a warehouse operator, I need to ... but currently ...
+    validations:
+      required: true
+  - type: textarea
+    id: current_workflow
+    attributes:
+      label: Current workflow or workaround
+      description: Describe the existing steps, manual work, or workaround and its impact. Include a sanitized example where useful.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the desired user-visible behavior and acceptance criteria without requiring a particular implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: List alternative solutions or workarounds you considered and why they are insufficient.
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and compatibility considerations (optional)
+      description: Identify affected capabilities, APIs, imports/exports, permissions, tenant boundaries, upgrades, or existing data. Do not include secrets or private customer data.
+  - type: textarea
+    id: implementation
+    attributes:
+      label: Database or implementation ideas (optional)
+      description: Suggest models, fields, relationships, or implementation approaches only if useful. This is not required and does not prescribe the accepted design.
+  - type: checkboxes
+    id: volunteer
+    attributes:
+      label: Volunteer
+      description: Optional. Do not submit a pull request until the proposal has been accepted and assigned to you.
+      options:
+        - label: I volunteer to help implement this if it is accepted and assigned to me

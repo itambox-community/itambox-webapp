@@ -252,11 +252,55 @@ class ReleaseAutomationContractTests(unittest.TestCase):
 
     def test_public_guidance_uses_dotted_prerelease_examples(self):
         security_policy = (REPOSITORY_ROOT / "SECURITY.md").read_text(encoding="utf-8")
-        bug_template = (REPOSITORY_ROOT / ".github" / "ISSUE_TEMPLATE" / "bug_report.md").read_text(encoding="utf-8")
+        bug_template = (REPOSITORY_ROOT / ".github" / "ISSUE_TEMPLATE" / "bug.yml").read_text(encoding="utf-8")
 
         self.assertNotIn("1.0.0-alpha1", security_policy)
         self.assertNotIn("1.0.0-alpha1", bug_template)
         self.assertIn("1.0.0-alpha.1", bug_template)
+
+    def test_public_issue_forms_are_complete_and_use_existing_labels(self):
+        template_root = REPOSITORY_ROOT / ".github" / "ISSUE_TEMPLATE"
+        expected = {
+            "bug.yml": (
+                "Bug Report",
+                "labels: [bug]",
+                {"version", "artifact", "installation", "postgresql", "reproduction", "expected", "observed"},
+            ),
+            "feature.yml": (
+                "Feature Request",
+                "labels: [enhancement]",
+                {"problem", "current_workflow", "proposal"},
+            ),
+            "documentation.yml": (
+                "Documentation Change",
+                "labels: [documentation]",
+                {"location", "change_type", "current", "proposed"},
+            ),
+            "performance.yml": (
+                "Performance Report",
+                None,
+                {"operation", "version", "artifact", "dataset", "reproduction", "measurements", "expected"},
+            ),
+        }
+
+        self.assertEqual(
+            {path.name for path in template_root.glob("*.yml")} - {"config.yml"},
+            set(expected),
+        )
+        for filename, (name, labels, required_ids) in expected.items():
+            with self.subTest(filename=filename):
+                form = (template_root / filename).read_text(encoding="utf-8")
+                self.assertIn(f"name: {name}\n", form)
+                if labels is None:
+                    self.assertNotIn("\nlabels:", form)
+                else:
+                    self.assertIn(f"{labels}\n", form)
+                required_pattern = r"(?ms)^    id: (\w+)\n(?:(?!^    id:).)*?^      required: true$"
+                actual_required = set(re.findall(required_pattern, form))
+                self.assertEqual(actual_required, required_ids)
+
+        self.assertFalse((template_root / "bug_report.md").exists())
+        self.assertFalse((template_root / "feature_request.md").exists())
 
     def test_release_workflow_separates_pr_rehearsal_from_draft_preparation(self):
         workflow = (REPOSITORY_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")

@@ -1,0 +1,177 @@
+name: Bug Report
+description: Report a reproducible defect in a supported ITAMbox release
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for a reproducible defect. For installation or usage help,
+        use [GitHub Discussions](https://github.com/itambox-community/itambox-webapp/discussions).
+        Report security vulnerabilities only through the private channel in
+        [SECURITY.md](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md).
+
+        Never include secrets, tokens, credentials, customer or tenant data,
+        database dumps, backups, environment files, or encryption keys. Redact
+        logs and configuration and use synthetic data where possible.
+  - type: input
+    id: version
+    attributes:
+      label: ITAMbox version
+      description: Exact version from `/api/status/`, the login page, or the footer, for example `1.3.0` or `1.0.0-alpha.1`.
+      placeholder: 1.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: artifact
+    attributes:
+      label: Exact artifact
+      description: |
+        Identify the running build, not just its version. For a pulled official
+        image, provide the full `name@sha256:...` reference and inspect the digest
+        with `docker buildx imagetools inspect <image:tag>`. For a local build,
+        provide the local image ID, the full source commit, and "locally built".
+        For a source deployment, provide `git rev-parse HEAD`.
+      placeholder: ghcr.io/itambox-community/itambox-webapp@sha256:...
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation method
+      options:
+        - Official container image
+        - Bundled Docker Compose stack
+        - Source checkout
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: postgresql
+    attributes:
+      label: PostgreSQL deployment
+      description: Major version (16 or 18) and whether this is the bundled database service or an external PostgreSQL instance.
+      placeholder: PostgreSQL 18, bundled Docker Compose service
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: |
+        Start from a known state using synthetic data. List every operation and
+        any objects that must be created first. For an API defect, include the
+        raw HTTP request and response with secrets removed; do not substitute a
+        client-library call. For a UI defect, include the page or URL and the
+        exact controls used.
+      placeholder: |
+        1. Create an asset with synthetic data.
+        2. Open the asset and select "Edit".
+        3. Change the described field and save.
+      render: Text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+      description: What happened instead? Include the sanitized error message or traceback and whether the defect is reproducible.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        **Conditional details:** complete only the sections relevant to this
+        defect. Write "Not applicable" for the others. These fields are not
+        universally required.
+  - type: textarea
+    id: ui
+    attributes:
+      label: UI environment (conditional)
+      description: For a UI defect, provide browser and version, operating system, and any relevant accessibility or display settings. Otherwise write "Not applicable".
+  - type: textarea
+    id: api
+    attributes:
+      label: API details (conditional)
+      description: For an API defect not fully captured above, provide the endpoint, authentication type without the token, raw HTTP request/response, and relevant response headers. Otherwise write "Not applicable".
+  - type: textarea
+    id: background
+    attributes:
+      label: Background-job details (conditional)
+      description: For scheduled work, alerts, reports, webhooks, or other background jobs, provide the task or schedule, relevant queue state, and sanitized output of `docker compose ps` or the equivalent `qcluster` status. Otherwise write "Not applicable".
+  - type: textarea
+    id: capability
+    attributes:
+      label: Capability details (conditional)
+      description: |
+        For a capability-specific defect, provide its key, maturity grade,
+        activation mode, and current state from
+        `python manage.py capabilities --format json`. A UI badge may be added
+        as supporting evidence, but is not available on every surface.
+        Otherwise write "Not applicable".
+  - type: textarea
+    id: source_versions
+    attributes:
+      label: Python and Django versions (optional)
+      description: Include these for a relevant source-built deployment. Otherwise write "Not applicable".
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Relevant configuration and logs (optional)
+      description: Provide only settings and `app`/`worker` logs related to the defect, with all secrets and private data removed. Do not attach environment files, dumps, backups, or keys.
+  - type: markdown
+    attributes:
+      value: |
+        **Upgrade context (conditional):** complete this section only if the
+        defect appeared during an upgrade. Otherwise write "Not applicable" in
+        each field below.
+  - type: input
+    id: upgrade_origin
+    attributes:
+      label: Upgrade source and target revisions
+      description: Exact source and target versions or commits, and whether the source is the target release's declared supported upgrade origin.
+  - type: textarea
+    id: upgrade_preflight
+    attributes:
+      label: Upgrade preflight and first error
+      description: Sanitized output of `python manage.py migration_baseline_preflight --format=json` and the first migration error, if any.
+  - type: markdown
+    attributes:
+      value: |
+        **Restore context (conditional):** complete this section only if the
+        defect appeared during a restore. Otherwise write "Not applicable" in
+        each field below. Never attach the dump, backup, or environment file.
+  - type: textarea
+    id: restore_source
+    attributes:
+      label: Restore source and target
+      description: Source and target application revisions, backup or dump format, and whether the database and media snapshots came from the same backup set.
+  - type: textarea
+    id: restore_error
+    attributes:
+      label: First restore error and verification
+      description: First sanitized `pg_restore`, `psql`, media-restore, decryption, or token error. Include relevant `python manage.py showmigrations --plan` output and the results of checking encrypted fields and an API token created before the backup.
+  - type: textarea
+    id: cause
+    attributes:
+      label: Suspected cause (optional)
+      description: Include findings only if you have investigated the likely root cause.
+  - type: textarea
+    id: fix
+    attributes:
+      label: Proposed fix (optional)
+      description: Describe a specific fix if you have one. A proposal does not create an assignment or commitment.
+  - type: checkboxes
+    id: volunteer
+    attributes:
+      label: Volunteer
+      description: Optional. Do not submit a pull request until the issue has been accepted and assigned to you.
+      options:
+        - label: I volunteer to submit a fix if this issue is accepted and assigned to me
