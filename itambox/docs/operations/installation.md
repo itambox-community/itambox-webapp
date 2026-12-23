@@ -148,6 +148,7 @@ These are only applied when `ITAMBOX_ENV=prod` (or `ITAMBOX_DEBUG=False`). Leave
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `ITAMBOX_SECURE_SSL_REDIRECT` | Optional | `True` | Redirect all HTTP requests to HTTPS. Set to `False` if TLS is terminated at a reverse proxy that already handles the redirect. |
+| `ITAMBOX_TRUST_PROXY_HEADERS` | Optional | `False` | Trust `X-Forwarded-Proto` from a reverse proxy (sets `SECURE_PROXY_SSL_HEADER`). Enable **only** when every request reaches the app through a trusted proxy that sets or overwrites the header; default `False` keeps it untrusted. |
 | `ITAMBOX_HSTS_SECONDS` | Optional | `31536000` (1 year) | `Strict-Transport-Security` max-age in seconds. Browsers will refuse plain HTTP connections for this duration after the first HTTPS visit. |
 | `ITAMBOX_HSTS_INCLUDE_SUBDOMAINS` | Optional | `True` | Apply HSTS policy to all subdomains, not just the apex domain. |
 | `ITAMBOX_HSTS_PRELOAD` | Optional | `True` | Opt into browser HSTS preload lists. Only enable if you are committed to HTTPS permanently and can meet [hstspreload.org](https://hstspreload.org) requirements. |
@@ -159,6 +160,9 @@ These are only applied when `ITAMBOX_ENV=prod` (or `ITAMBOX_DEBUG=False`). Leave
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `ITAMBOX_LOG_LEVEL` | Optional | `INFO` | Application log level. One of `DEBUG`, `INFO`, `WARNING`, `ERROR`. Use `WARNING` in production to reduce noise; `DEBUG` for troubleshooting. |
+| `ITAMBOX_LOG_FORMAT` | Optional | `text` | Log output format: `text` (human-readable default) or `json` (one JSON object per line with UTC timestamp, level, logger, message, `request_id`, `tenant_id`, and `exc_info` when an exception is present). |
+| `ITAMBOX_METRICS_ENABLED` | Optional | `False` | Enable the Prometheus scrape endpoint at `/metrics` (disabled returns 404). |
+| `ITAMBOX_METRICS_TOKEN` | Optional | *(empty)* | Bearer token accepted on `/metrics` (`Authorization: Bearer <token>`). Leave unset to rely on authenticated superuser sessions only; the endpoint fails closed for unauthenticated requests. |
 
 ---
 
@@ -188,7 +192,8 @@ available (see [section 3](#3-build-and-initialize)).
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `ITAMBOX_CACHE_BACKEND` | Recommended (prod) | `locmem` | Cache backend. `locmem` (per-process in-memory, not shared across workers) or `redis`. Use a Redis-protocol server in production (Valkey recommended — BSD-licensed fork of Redis) so throttles and rate-limit counters are shared across gunicorn workers. |
-| `ITAMBOX_REDIS_URL` | Conditional | `redis://127.0.0.1:6379/1` | Redis connection URL. Required when `ITAMBOX_CACHE_BACKEND=redis`. |
+| `ITAMBOX_REDIS_URL` | Conditional | `redis://127.0.0.1:6379/1` | Redis connection URL. Required when `ITAMBOX_CACHE_BACKEND=redis`. The bundled Compose stack builds it from `ITAMBOX_VALKEY_PASSWORD`. |
+| `ITAMBOX_VALKEY_PASSWORD` | Required (bundled Compose) | *(none — explicitly configured)* | Password for the bundled Valkey service. `docker-compose.yml` fails closed before any container starts when it is unset or blank and wires the password into `ITAMBOX_REDIS_URL` and the Valkey health probe. |
 | `ITAMBOX_CACHE_TIMEOUT` | Optional | `300` | Default cache TTL in seconds. |
 | `RATELIMIT_CACHE` | Optional | `default` | Cache alias used for the authentication rate limiter. Keep this set to the defined `default` alias; configure a shared Redis/Valkey backend with `ITAMBOX_CACHE_BACKEND=redis` and `ITAMBOX_REDIS_URL`. |
 
@@ -336,7 +341,7 @@ path but does not make demo seed credentials suitable for production.
 
 ## 4. Terminate TLS at a reverse proxy
 
-Production settings redirect HTTP to HTTPS and set secure-only session and CSRF cookies. Before starting the long-running services, route the external HTTPS host to the app's HTTP upstream on port 8000, preserve the `Host` header, and set `X-Forwarded-Proto: https`. Do not present `http://localhost:8000` as the user-facing URL.
+Production settings redirect HTTP to HTTPS and set secure-only session and CSRF cookies. Before starting the long-running services, route the external HTTPS host to the app's HTTP upstream on port 8000, preserve the `Host` header, set `X-Forwarded-Proto: https`, and set `ITAMBOX_TRUST_PROXY_HEADERS=True` only when every request reaches the app through that trusted proxy. Do not present `http://localhost:8000` as the user-facing URL.
 
 Restrict the published port to the trusted proxy or firewall boundary; `docker-compose.yml` publishes port 8000 on `127.0.0.1` by default (set `ITAMBOX_BIND_ADDRESS=0.0.0.0` when the proxy runs on another host) but does not provide TLS itself.
 

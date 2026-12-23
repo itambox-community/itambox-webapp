@@ -88,7 +88,11 @@ def _load_prod(extra_env):
         for key, value in extra_env.items():
             if value is None:
                 os.environ.pop(key, None)
-        for key in ("ITAMBOX_RATELIMIT_USE_X_FORWARDED_FOR", "ITAMBOX_RATELIMIT_NUM_PROXIES"):
+        for key in (
+            "ITAMBOX_RATELIMIT_USE_X_FORWARDED_FOR",
+            "ITAMBOX_RATELIMIT_NUM_PROXIES",
+            "ITAMBOX_TRUST_PROXY_HEADERS",
+        ):
             if key not in extra_env:
                 os.environ.pop(key, None)
         sys.modules.pop("core.settings.prod", None)
@@ -229,6 +233,23 @@ class TestProdSettingsPosture:
         )
         assert prod.RATELIMIT_USE_X_FORWARDED_FOR is True
         assert prod.RATELIMIT_NUM_PROXIES == 1
+
+    def test_proxy_ssl_header_is_untrusted_by_default(self):
+        prod = _load_prod({})
+        assert prod.TRUST_PROXY_HEADERS is False
+        assert prod.SECURE_PROXY_SSL_HEADER is None
+
+    def test_proxy_ssl_header_enabled_only_by_explicit_toggle(self):
+        for value in ("True", "true", "1", "t"):
+            prod = _load_prod({"ITAMBOX_TRUST_PROXY_HEADERS": value})
+            assert prod.TRUST_PROXY_HEADERS is True, value
+            assert prod.SECURE_PROXY_SSL_HEADER == ("HTTP_X_FORWARDED_PROTO", "https"), value
+
+    def test_proxy_ssl_header_stays_disabled_for_false_values(self):
+        for value in ("False", "false", "0", "f", ""):
+            prod = _load_prod({"ITAMBOX_TRUST_PROXY_HEADERS": value})
+            assert prod.TRUST_PROXY_HEADERS is False, value
+            assert prod.SECURE_PROXY_SSL_HEADER is None, value
 
     def test_forwarded_for_proxy_count_must_be_positive(self):
         with pytest.raises(ValueError, match="ITAMBOX_RATELIMIT_NUM_PROXIES"):

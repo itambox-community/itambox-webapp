@@ -59,6 +59,7 @@ from itambox.views.generic import (
     ObjectRestoreView,
 )
 from itambox.views.jobs import JobCancelView, JobDetailView, JobListView
+from itambox.views.metrics import metrics as metrics_view
 from itambox.views.utility import SearchView, health  # Import core views, aliased to avoid clash
 from users.table_config_views import table_config
 
@@ -268,6 +269,9 @@ urlpatterns = [
     path("labels/<str:app_label>/<str:model_name>/", LabelPrintView.as_view(), name="label_print"),
     # Health Check
     path("health/", health, name="health"),
+    # Optional Prometheus scrape endpoint (disabled unless ITAMBOX_METRICS_ENABLED)
+    path("metrics", metrics_view, name="metrics"),
+    path("metrics/", metrics_view),
 ]
 
 # Mount plugin UI URLconfs (eager: an import or URLconf error aborts startup

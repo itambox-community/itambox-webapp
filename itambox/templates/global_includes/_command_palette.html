@@ -1,0 +1,41 @@
+{% load i18n %}
+<div class="modal fade command-palette-modal"
+     id="command-palette-modal"
+     tabindex="-1"
+     role="dialog"
+     aria-modal="true"
+     aria-label="{% translate 'Command Palette' %}"
+     data-palette-url="{% url 'extras:command_palette' %}">
+  <div class="modal-dialog modal-lg modal-dialog-centered command-palette-dialog">
+    <div class="modal-content command-palette">
+      <div class="command-palette-search">
+        <i class="mdi mdi-magnify command-palette-search-icon"
+           aria-hidden="true"></i>
+        <input type="text"
+               id="command-palette-input"
+               class="form-control command-palette-input"
+               placeholder="{% translate 'Type a command or search…' %}"
+               autocomplete="off"
+               spellcheck="false"
+               role="combobox"
+               aria-expanded="true"
+               aria-controls="command-palette-results"
+               aria-autocomplete="list"
+               aria-label="{% translate 'Command palette search' %}">
+        <button type="button"
+                class="btn-close command-palette-close"
+                data-bs-dismiss="modal"
+                aria-label="{% translate 'Close' %}"></button>
+      </div>
+      <div class="command-palette-results"
+           id="command-palette-results"
+           role="listbox"
+           aria-label="{% translate 'Command palette results' %}"></div>
+      <div class="command-palette-footer" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> {% translate "Navigate" %}</span>
+        <span><kbd>↵</kbd> {% translate "Open" %}</span>
+        <span><kbd>Esc</kbd> {% translate "Close" %}</span>
+      </div>
+    </div>
+  </div>
+</div>

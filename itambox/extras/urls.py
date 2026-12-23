@@ -19,12 +19,14 @@ from extras.webhook_views import (
     WebhookEndpointListView,
     WebhookEndpointTestView,
 )
+from itambox.views.command_palette import CommandPaletteView
 
 from . import definition_views, views
 
 app_name = "extras"
 
 urlpatterns = [
+    path("command-palette/", CommandPaletteView.as_view(), name="command_palette"),
     # Tags
     path("tags/", views.TagListView.as_view(), name="tag_list"),
     path("tags/create/", views.TagCreateView.as_view(), name="tag_create"),

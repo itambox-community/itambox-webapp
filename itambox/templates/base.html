@@ -111,6 +111,9 @@
     {% block modals %}
       <div id="modal-placeholder"></div>
     {% endblock modals %}
+    {% if request.user.is_authenticated %}
+      {% include "global_includes/_command_palette.html" %}
+    {% endif %}
     {# Mobile bottom action bar (hidden on desktop via d-lg-none; includes global scanner modal) #}
     {% include "includes/mobile_action_bar.html" %}
     {# Toast Messages Container #}
