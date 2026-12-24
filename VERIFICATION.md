@@ -39,13 +39,19 @@ last column; base images carry a tag and a SHA-256 digest.
 
 The verification container needs 4 CPUs in practice (`pytest -n auto` spawns
 one worker per visible CPU). On a host that cannot give the container 8 GiB,
-keep the memory limit at 4 GiB and lower the worker count instead —
+keep the memory limit at 4.5 GiB and lower the worker count instead —
 `PYTEST_WORKERS=2` runs the identical test partition (same `-m` selection,
 same `--dist=loadscope` scheduling) with roughly half the worker memory:
 
 ```bash
 PYTEST_WORKERS=2 docker compose -f docker-compose.verify.yml run --rm verify
 ```
+
+Measured on a 4 vCPU / 5.9 GiB host against v1.3.0 (see the verification
+record for logs): 4 GiB with `-n auto` (4 workers) OOM-kills workers, 4.5 GiB
+with `-n 3` OOM-kills all three, and 4.5 GiB with `PYTEST_WORKERS=2` runs both
+lanes to completion with no cgroup OOM (`oom_kill 0`, peak about 3.85 GiB
+including PostgreSQL).
 
 The run also needs roughly 4 GiB of free disk for the image, the Python virtual
 environment, `node_modules` and the production image the Docker checks build.
