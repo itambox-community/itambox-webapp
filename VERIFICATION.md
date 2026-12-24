@@ -38,22 +38,23 @@ last column; base images carry a tag and a SHA-256 digest.
 | `postgres` / `postgres16` | 1 GiB | `ITAMBOX_DB_MEMORY` | One disposable cluster per run; the suite creates and drops its own test databases. |
 
 The verification container needs 4 CPUs in practice (`pytest -n auto` spawns
-one worker per visible CPU). On a host that cannot give the container 8 GiB,
-keep the memory limit at 4.5 GiB and lower the worker count instead —
-`PYTEST_WORKERS=2` runs the identical test partition (same `-m` selection,
-same `--dist=loadscope` scheduling) with roughly half the worker memory, and
-`PYTEST_WORKERS=1` runs that same partition in a single worker when memory or
-runtime trade-offs call for the smallest footprint:
+one worker per visible CPU) and 8 GiB with the default `-n auto`. On a host that
+cannot give the container 8 GiB, use the measured floor instead: a 4.5 GiB
+limit with a reduced worker count. `PYTEST_WORKERS=2` runs the identical test
+partition (same `-m` selection, same `--dist=loadscope` scheduling) with roughly
+half the worker memory, and `PYTEST_WORKERS=1` runs that same partition in a
+single worker when memory or runtime trade-offs call for the smallest footprint:
 
 ```bash
-PYTEST_WORKERS=2 docker compose -f docker-compose.verify.yml run --rm verify
+ITAMBOX_VERIFY_MEMORY=4500m PYTEST_WORKERS=2 \
+  docker compose -f docker-compose.verify.yml run --rm verify
 ```
 
 Measured on a 4 vCPU / 5.9 GiB host against v1.3.0 (see the verification
-record for logs): 4 GiB with `-n auto` (4 workers) OOM-kills workers, 4.5 GiB
-with `-n 3` OOM-kills all three, and 4.5 GiB with `PYTEST_WORKERS=2` runs both
-lanes to completion with no cgroup OOM (`oom_kill 0`, peak about 3.85 GiB
-including PostgreSQL).
+record for logs): 4 GiB with `-n auto` (4 workers) OOM-kills workers mid-run,
+4.5 GiB with `-n 3` OOM-kills all three, and 4.5 GiB with `PYTEST_WORKERS=2`
+runs both lanes to completion with no cgroup OOM (`oom_kill 0`, peak about
+3.85 GiB including PostgreSQL).
 
 The run also needs roughly 4 GiB of free disk for the image, the Python virtual
 environment, `node_modules` and the production image the Docker checks build.
@@ -62,8 +63,8 @@ environment, `node_modules` and the production image the Docker checks build.
 
 ### Docker Compose stack (recommended)
 
-From the repository root, on a Linux host with Docker and at least 5 GiB of
-available memory:
+From the repository root, on a Linux host with Docker, 4 CPUs and at least
+8 GiB of available memory:
 
 ```bash
 docker compose -f docker-compose.verify.yml build
@@ -71,10 +72,30 @@ docker compose -f docker-compose.verify.yml run --rm verify
 docker compose -f docker-compose.verify.yml down -v
 ```
 
+On a host that cannot give the container 8 GiB, use the measured floor from
+"Resource limits": `ITAMBOX_VERIFY_MEMORY=4500m PYTEST_WORKERS=2 docker compose
+-f docker-compose.verify.yml run --rm verify`.
+
 The stack starts PostgreSQL 18 with the same credentials and database name the
 CI test job uses (`itambox_ci`), mounts the checkout at `/workspace`, and runs
 `scripts/canonical-verify.sh`. `docker compose … down -v` removes the
-container-local cluster afterwards.
+container-local cluster afterwards. The whole flow works from a fresh checkout
+without prior local setup: the runner syncs the locked dev dependencies inside
+the verification container.
+
+`GH_TOKEN` is optional. When it is set in the host environment, Compose passes
+it read-only into the verification container for the
+`lint: architecture issue-state refresh` step, which uses the `gh` CLI to read
+the tracking issues referenced by `scripts/architecture_baseline.json`. Without
+it that one step records `UNAVAILABLE` and the rest of the run is unaffected.
+The token is an environment variable only: the runner never prints it and it
+must never be written into a file, committed, or passed on a command line.
+
+The Docker socket is bind-mounted with `create_host_path: false`, so a missing
+`/var/run/docker.sock` on the host fails the mount loudly instead of creating a
+directory at that path. On a host without a Docker daemon, run the stack
+without the socket mount (or omit the `docker` phase) and read the Docker rows
+as unavailable.
 
 The PostgreSQL 16 compatibility lane runs separately and explicitly:
 
@@ -82,12 +103,24 @@ The PostgreSQL 16 compatibility lane runs separately and explicitly:
 docker compose -f docker-compose.verify.yml --profile pg16 run --rm pg16-check
 ```
 
+The `pg16` phase is self-contained on a fresh checkout: it synchronizes the
+locked dev dependencies when `.venv` is not present yet, then migrates a fresh
+database and runs the version, `btree_gist` and reservation overlap checks. The
+compose profile provides the PostgreSQL 16 target on `postgres16:5432`
+(`ITAMBOX_DB_NAME=itambox_compat`); a direct invocation needs `ITAMBOX_DB_*`
+pointing at a reachable PostgreSQL 16 database.
+
 ### Dev container
 
-`.devcontainer/devcontainer.json` uses the same Compose stack and service, so
-"Reopen in Container" produces the identical environment. `postCreateCommand`
-synchronizes the locked Python environment. Docker-dependent checks inside the
-dev container use the host daemon through the mounted `/var/run/docker.sock`.
+`.devcontainer/devcontainer.json` uses the same Compose stack and `verify`
+service with `"overrideCommand": true`, so "Reopen in Container" keeps the
+container alive with the devcontainer keep-alive command instead of executing
+the runner entrypoint once and exiting. `postCreateCommand` synchronizes the
+locked Python environment (`uv lock --check && uv sync --locked --group dev`).
+Docker-dependent checks inside the dev container use the host daemon through the
+mounted `/var/run/docker.sock`. Run the full verification from the dev container
+terminal with `./scripts/canonical-verify.sh` or through `docker compose -f
+docker-compose.verify.yml run --rm verify` on the host.
 
 ### Direct invocation
 
@@ -149,7 +182,19 @@ must be read explicitly from the summary.
 The backend artifacts are the same files CI publishes:
 `junit-parallel.xml`, `junit-serial-only.xml`, `node-ids.txt`,
 `coverage-parallel.json`, `coverage-serial-only.json`, `coverage-lanes.json`,
-`.coverage.*`, `openapi/`, and `security-tools/`.
+`coverage-combined.json`, `.coverage.*`, `openapi/`, and `security-tools/`.
+
+The global coverage ratchet reads `coverage-lanes.json`. The differential
+coverage gate reads `coverage-combined.json`, matching `ci.yml`
+`coverage-gates`: it is the union of both lanes plus
+`.coverage.qualification` when a qualification coverage data file is present in
+the artifacts directory (produced by the `qualification` phase), and the
+ordinary lane report otherwise. The combined report is built after the optional
+qualification phase. Limitation: qualification coverage written by a separate
+runner invocation contributes only if that `--artifacts` directory still holds
+`.coverage.qualification`; a run without the qualification phase measures the
+lanes only, exactly like a CI run whose change set does not require
+qualification.
 
 ## What the runner does not cover
 

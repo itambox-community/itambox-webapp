@@ -147,8 +147,11 @@ run_step() {
   } >"$log"
   printf '[%02d] %-52s ' "$STEP_INDEX" "$name"
   started=$SECONDS
+  # Re-enable fail-fast inside the step subshell: without `set -Eeuo pipefail`
+  # a multi-command step returns only the status of its last command and an
+  # earlier failure would be reported as PASS.
   set +e
-  ( cd "$REPO" && "$fn" ) >>"$log" 2>&1
+  ( set -Eeuo pipefail; cd "$REPO" && "$fn" ) >>"$log" 2>&1
   rc=$?
   set -e
   elapsed=$((SECONDS - started))
@@ -162,7 +165,15 @@ run_step() {
     record FAIL "$name" "$elapsed" "$log"
     printf 'FAIL rc=%s (%ss) -> %s\n' "$rc" "$elapsed" "$log"
   fi
-  return "$rc"
+  # Never return non-zero: call sites run as plain statements so the subshell
+  # keeps fail-fast semantics (bash ignores `set -e` inside a function invoked
+  # as a condition or after `||`). Parse the outcome with step_passed.
+  LAST_STEP_RC="$rc"
+  return 0
+}
+
+step_passed() {
+  [ "${LAST_STEP_RC:-1}" -eq 0 ]
 }
 
 skip_step() {
@@ -346,6 +357,26 @@ step_combine_coverage() {
     -o "$ARTIFACTS/coverage-lanes.json"
 }
 
+step_combined_coverage() {
+  # Mirrors ci.yml `coverage-gates`: coverage-combined.json is the union of the
+  # lanes plus qualification coverage when that data file exists; otherwise it
+  # is the ordinary lane report. The global ratchet keeps reading
+  # coverage-lanes.json, the differential gate reads coverage-combined.json.
+  cd itambox
+  if [ -s "$ARTIFACTS/.coverage.qualification" ]; then
+    uv run --locked --no-sync coverage combine \
+      --rcfile=../pyproject.toml \
+      --data-file="$ARTIFACTS/.coverage.gates" \
+      "$ARTIFACTS/.coverage.combined" "$ARTIFACTS/.coverage.qualification"
+    uv run --locked --no-sync coverage json \
+      --rcfile=../pyproject.toml \
+      --data-file="$ARTIFACTS/.coverage.gates" \
+      -o "$ARTIFACTS/coverage-combined.json"
+  else
+    cp "$ARTIFACTS/coverage-lanes.json" "$ARTIFACTS/coverage-combined.json"
+  fi
+}
+
 step_xdist_matrix() {
   uv run --locked --no-sync python scripts/check_xdist_matrix.py \
     --xdist "$ARTIFACTS/junit-parallel.xml" \
@@ -368,7 +399,7 @@ step_diff_coverage() {
   uv run --locked --no-sync python scripts/check_diff_coverage.py \
     --base-ref "$BASE_REF" \
     --head-ref HEAD \
-    --coverage-json "$ARTIFACTS/coverage-lanes.json"
+    --coverage-json "$ARTIFACTS/coverage-combined.json"
 }
 
 # ---------------------------------------------------------------------------
@@ -532,10 +563,15 @@ step_gitleaks_allowlist() {
 
 step_gitleaks_history() {
   export PATH="$SECURITY_TOOLS:$PATH"
-  gitleaks git . --log-opts="--all" --redact=100 \
+  # Match security.yml: a scanner failure is not an empty report and must fail
+  # the step instead of degrading to `[]` and a passing policy check.
+  if ! gitleaks git . --log-opts="--all" --redact=100 \
     --report-format=json --report-path="$SECURITY_TOOLS/gitleaks.json" \
     --exit-code=0 --no-banner \
-    >"$SECURITY_TOOLS/gitleaks.stdout" 2>"$SECURITY_TOOLS/gitleaks.stderr"
+    >"$SECURITY_TOOLS/gitleaks.stdout" 2>"$SECURITY_TOOLS/gitleaks.stderr"; then
+    echo "Gitleaks history scan failed to complete; its report cannot be trusted" >&2
+    exit 2
+  fi
   if [ ! -s "$SECURITY_TOOLS/gitleaks.json" ]; then
     printf '[]\n' >"$SECURITY_TOOLS/gitleaks.json"
   fi
@@ -573,7 +609,10 @@ step_docker_image_build() {
   local version revision source
   version="$(uv run --locked --no-sync python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
   revision="$(git rev-parse HEAD)"
-  source="$(git config --get remote.origin.url || true)"
+  # Always the canonical repository URL, never `git config remote.origin.url`:
+  # a clone configured with embedded credentials would otherwise bake them into
+  # the image label org.opencontainers.image.source (same value CI passes).
+  source="https://github.com/itambox-community/itambox-webapp"
   docker build \
     --build-arg "ITAMBOX_VERSION=$version" \
     --build-arg "ITAMBOX_REVISION=$revision" \
@@ -664,61 +703,63 @@ printf 'canonical-verify: phases=%s\n' "$PHASES"
 printf 'canonical-verify: database=%s@%s:%s/%s\n' "$ITAMBOX_DB_USER" "$ITAMBOX_DB_HOST" "$ITAMBOX_DB_PORT" "$ITAMBOX_DB_NAME"
 echo
 
-run_step "environment: record toolchain and checkout" step_environment || true
+run_step "environment: record toolchain and checkout" step_environment
 
 if has_phase gates; then
-  run_step "gates: scripts/tests discovery suite" step_gates_tests || true
-  run_step "gates: static migration audit" step_gates_migration_audit || true
+  run_step "gates: scripts/tests discovery suite" step_gates_tests
+  run_step "gates: static migration audit" step_gates_migration_audit
 fi
 
 DEPS_OK=0
+COVERAGE_OK=0
+PARALLEL_OK=0
+SERIAL_OK=0
+NODE_IDS_OK=0
 if has_phase backend; then
-  if run_step "deps: uv lock --check" step_deps_lock; then
-    if run_step "deps: uv sync --locked --group dev" step_deps_sync; then
+  run_step "deps: uv lock --check" step_deps_lock
+  if step_passed; then
+    run_step "deps: uv sync --locked --group dev" step_deps_sync
+    if step_passed; then
       DEPS_OK=1
     fi
   fi
   if [ "$DEPS_OK" = 1 ]; then
-    run_step "backend: native runtime bindings" step_native_bindings || true
-    run_step "backend: static typing policy gate" step_typing || true
-    run_step "backend: deterministic OpenAPI schema and diagnostics" step_openapi || true
-    run_step "backend: missing migrations check" step_makemigrations || true
-    run_step "backend: migrate fresh database" step_migrate || true
-    run_step "backend: migration baseline preflight" step_migration_preflight || true
-    run_step "backend: Django system checks" step_django_check || true
-    run_step "backend: collect serial node IDs" step_collect_node_ids || NODE_IDS_OK=0
-    NODE_IDS_OK=${NODE_IDS_OK:-1}
-    if run_step "backend: test lane (parallel)" step_pytest_parallel; then PARALLEL_OK=1; else PARALLEL_OK=0; fi
-    if run_step "backend: test lane (serial_only)" step_pytest_serial; then SERIAL_OK=1; else SERIAL_OK=0; fi
+    run_step "backend: native runtime bindings" step_native_bindings
+    run_step "backend: static typing policy gate" step_typing
+    run_step "backend: deterministic OpenAPI schema and diagnostics" step_openapi
+    run_step "backend: missing migrations check" step_makemigrations
+    run_step "backend: migrate fresh database" step_migrate
+    run_step "backend: migration baseline preflight" step_migration_preflight
+    run_step "backend: Django system checks" step_django_check
+    run_step "backend: collect serial node IDs" step_collect_node_ids
+    if step_passed; then NODE_IDS_OK=1; else NODE_IDS_OK=0; fi
+    run_step "backend: test lane (parallel)" step_pytest_parallel
+    if step_passed; then PARALLEL_OK=1; else PARALLEL_OK=0; fi
+    run_step "backend: test lane (serial_only)" step_pytest_serial
+    if step_passed; then SERIAL_OK=1; else SERIAL_OK=0; fi
     if [ "$PARALLEL_OK" = 1 ] && [ "$SERIAL_OK" = 1 ]; then
-      if run_step "backend: combine lane coverage" step_combine_coverage; then
+      run_step "backend: combine lane coverage" step_combine_coverage
+      if step_passed; then
         COVERAGE_OK=1
       else
         COVERAGE_OK=0
       fi
-      run_step "backend: xdist lane matrix gate" step_xdist_matrix || true
-      if [ "${NODE_IDS_OK:-0}" = 1 ]; then
-        run_step "backend: certify test run (no skips, manifest parity)" step_test_report || true
+      run_step "backend: xdist lane matrix gate" step_xdist_matrix
+      if [ "$NODE_IDS_OK" = 1 ]; then
+        run_step "backend: certify test run (no skips, manifest parity)" step_test_report
       else
         skip_step "backend: certify test run (no skips, manifest parity)" "node ID collection failed"
       fi
       if [ "$COVERAGE_OK" = 1 ]; then
-        run_step "backend: global coverage ratchet" step_coverage_baseline || true
-        if [ -n "$BASE_REF" ]; then
-          run_step "backend: differential coverage vs $BASE_REF" step_diff_coverage || true
-        else
-          skip_step "backend: differential coverage" "no --base-ref supplied (release tags have no change set)"
-        fi
+        run_step "backend: global coverage ratchet" step_coverage_baseline
       else
         skip_step "backend: global coverage ratchet" "coverage combine failed"
-        skip_step "backend: differential coverage" "coverage combine failed"
       fi
     else
       skip_step "backend: combine lane coverage" "at least one test lane failed"
       skip_step "backend: xdist lane matrix gate" "at least one test lane failed"
       skip_step "backend: certify test run (no skips, manifest parity)" "at least one test lane failed"
       skip_step "backend: global coverage ratchet" "at least one test lane failed"
-      skip_step "backend: differential coverage" "at least one test lane failed"
     fi
   else
     skip_step "backend: full backend verification" "dependency synchronization failed"
@@ -732,18 +773,18 @@ if has_phase lint; then
     LINT_ENV_OK=0
   fi
   if [ "$LINT_ENV_OK" = 1 ]; then
-    run_step "lint: ruff check" step_ruff_check || true
-    run_step "lint: ruff format --check" step_ruff_format_check || true
-    run_step "lint: localization catalog and product language" step_localization || true
-    run_step "lint: flake8 complexity baseline gate" step_flake8_baseline || true
-    run_step "lint: local-import policy gate" step_local_imports || true
-    run_step "lint: escape-hatch policy gate" step_escape_hatches || true
-    run_step "lint: release image pinning policy" step_image_pins || true
-    run_step "lint: architecture boundary gate" step_architecture || true
-    run_step "lint: architecture issue-state refresh" step_architecture_issue_states || true
-    run_step "lint: exception policy gate" step_exception_policy || true
-    run_step "lint: authored template lint" step_template_lint || true
-    run_step "lint: CSP inline-style policy" step_inline_styles || true
+    run_step "lint: ruff check" step_ruff_check
+    run_step "lint: ruff format --check" step_ruff_format_check
+    run_step "lint: localization catalog and product language" step_localization
+    run_step "lint: flake8 complexity baseline gate" step_flake8_baseline
+    run_step "lint: local-import policy gate" step_local_imports
+    run_step "lint: escape-hatch policy gate" step_escape_hatches
+    run_step "lint: release image pinning policy" step_image_pins
+    run_step "lint: architecture boundary gate" step_architecture
+    run_step "lint: architecture issue-state refresh" step_architecture_issue_states
+    run_step "lint: exception policy gate" step_exception_policy
+    run_step "lint: authored template lint" step_template_lint
+    run_step "lint: CSP inline-style policy" step_inline_styles
   else
     skip_step "lint: static gates" "development environment is not synchronized (run the backend phase first)"
   fi
@@ -751,19 +792,20 @@ fi
 
 if has_phase docs; then
   if [ "$DEPS_OK" = 1 ] || uv run --locked --no-sync python -c 'import django' >/dev/null 2>&1; then
-    run_step "docs: mkdocs build --strict" step_docs_build || true
+    run_step "docs: mkdocs build --strict" step_docs_build
   else
     skip_step "docs: mkdocs build --strict" "development environment is not synchronized"
   fi
 fi
 
 if has_phase frontend; then
-  if run_step "frontend: npm ci" step_frontend_install; then
-    run_step "frontend: unit tests" step_frontend_unit_tests || true
-    run_step "frontend: build assets" step_frontend_build || true
-    run_step "frontend: tsc --noEmit" step_frontend_typecheck || true
-    run_step "frontend: eslint" step_frontend_eslint || true
-    run_step "frontend: stylelint" step_frontend_stylelint || true
+  run_step "frontend: npm ci" step_frontend_install
+  if step_passed; then
+    run_step "frontend: unit tests" step_frontend_unit_tests
+    run_step "frontend: build assets" step_frontend_build
+    run_step "frontend: tsc --noEmit" step_frontend_typecheck
+    run_step "frontend: eslint" step_frontend_eslint
+    run_step "frontend: stylelint" step_frontend_stylelint
   else
     skip_step "frontend: unit tests" "npm ci failed"
     skip_step "frontend: build assets" "npm ci failed"
@@ -774,11 +816,13 @@ if has_phase frontend; then
 fi
 
 if has_phase security; then
-  if run_step "security: policy validation and contract tests" step_security_policy; then
-    if run_step "security: install checksum-verified Trivy and Gitleaks" step_security_install; then
-      run_step "security: Trivy dependency scan and threshold gate" step_trivy_dependencies || true
-      run_step "security: Gitleaks content allowlist" step_gitleaks_allowlist || true
-      run_step "security: Gitleaks commit history scan" step_gitleaks_history || true
+  run_step "security: policy validation and contract tests" step_security_policy
+  if step_passed; then
+    run_step "security: install checksum-verified Trivy and Gitleaks" step_security_install
+    if step_passed; then
+      run_step "security: Trivy dependency scan and threshold gate" step_trivy_dependencies
+      run_step "security: Gitleaks content allowlist" step_gitleaks_allowlist
+      run_step "security: Gitleaks commit history scan" step_gitleaks_history
     else
       skip_step "security: Trivy dependency scan and threshold gate" "security tool installation failed"
       skip_step "security: Gitleaks content allowlist" "security tool installation failed"
@@ -791,10 +835,11 @@ fi
 
 if has_phase docker; then
   if docker_available; then
-    run_step "docker: client and compose versions" step_docker_versions || true
-    run_step "docker: smoke helpers, syntax and YAML validation" step_docker_helpers || true
-    if run_step "docker: production image build" step_docker_image_build; then
-      run_step "docker: production compose smoke test" step_docker_smoke || true
+    run_step "docker: client and compose versions" step_docker_versions
+    run_step "docker: smoke helpers, syntax and YAML validation" step_docker_helpers
+    run_step "docker: production image build" step_docker_image_build
+    if step_passed; then
+      run_step "docker: production compose smoke test" step_docker_smoke
     else
       skip_step "docker: production compose smoke test" "image build failed"
     fi
@@ -807,18 +852,66 @@ if has_phase docker; then
 fi
 
 if has_phase pg16; then
-  if [ "$ITAMBOX_DB_NAME" = "" ]; then
-    unavailable_step "pg16: migration and reservation overlap suite" "no PostgreSQL 16 target configured"
+  # Self-contained on a fresh checkout: the pg16 phase syncs the locked dev
+  # dependencies itself when the environment is not synchronized yet (the
+  # backend phase does the same in the `deps` steps when it runs first).
+  PG16_DEPS_OK=0
+  if [ "$DEPS_OK" = 1 ] || uv run --locked --no-sync python -c 'import django' >/dev/null 2>&1; then
+    PG16_DEPS_OK=1
   else
-    run_step "pg16: migrate and migration baseline preflight" step_pg16_migrate || true
-    run_step "pg16: server version and btree_gist extension" step_pg16_version || true
-    run_step "pg16: reservation overlap constraint suite" step_pg16_reservation_tests || true
+    run_step "pg16: uv sync --locked --group dev" step_deps_sync
+    if step_passed; then PG16_DEPS_OK=1; fi
+  fi
+  if [ "$PG16_DEPS_OK" = 1 ]; then
+    run_step "pg16: migrate and migration baseline preflight" step_pg16_migrate
+    run_step "pg16: server version and btree_gist extension" step_pg16_version
+    run_step "pg16: reservation overlap constraint suite" step_pg16_reservation_tests
+  else
+    skip_step "pg16: migrate and migration baseline preflight" "locked dev dependencies could not be synchronized"
+    skip_step "pg16: server version and btree_gist extension" "locked dev dependencies could not be synchronized"
+    skip_step "pg16: reservation overlap constraint suite" "locked dev dependencies could not be synchronized"
   fi
 fi
 
 if has_phase qualification; then
-  run_step "qualification: migration rehearsals" step_qualification_migrations || true
-  run_step "qualification: full demo-seed qualification" step_qualification_seed || true
+  QUALIFICATION_DEPS_OK=0
+  if [ "$DEPS_OK" = 1 ] || uv run --locked --no-sync python -c 'import django' >/dev/null 2>&1; then
+    QUALIFICATION_DEPS_OK=1
+  else
+    run_step "qualification: uv sync --locked --group dev" step_deps_sync
+    if step_passed; then QUALIFICATION_DEPS_OK=1; fi
+  fi
+  if [ "$QUALIFICATION_DEPS_OK" = 1 ]; then
+    run_step "qualification: migration rehearsals" step_qualification_migrations
+    run_step "qualification: full demo-seed qualification" step_qualification_seed
+  else
+    skip_step "qualification: migration rehearsals" "locked dev dependencies could not be synchronized"
+    skip_step "qualification: full demo-seed qualification" "locked dev dependencies could not be synchronized"
+  fi
+fi
+
+# Built after the optional qualification phase so its coverage data file is
+# included exactly like the CI `coverage-gates` job combines the qualification
+# artifact when the change set requires it.
+if [ "$COVERAGE_OK" = 1 ]; then
+  run_step "backend: combined coverage report (lanes and qualification)" step_combined_coverage
+  if step_passed; then
+    if [ -n "$BASE_REF" ]; then
+      run_step "backend: differential coverage vs $BASE_REF" step_diff_coverage
+    else
+      skip_step "backend: differential coverage" "no --base-ref supplied (release tags have no change set)"
+    fi
+  else
+    skip_step "backend: differential coverage" "combined coverage report failed"
+  fi
+elif has_phase backend; then
+  if [ "$PARALLEL_OK" = 1 ] && [ "$SERIAL_OK" = 1 ]; then
+    skip_step "backend: combined coverage report (lanes and qualification)" "coverage combine failed"
+    skip_step "backend: differential coverage" "coverage combine failed"
+  else
+    skip_step "backend: combined coverage report (lanes and qualification)" "at least one test lane failed"
+    skip_step "backend: differential coverage" "at least one test lane failed"
+  fi
 fi
 
 # ---------------------------------------------------------------------------

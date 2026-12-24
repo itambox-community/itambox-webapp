@@ -5,6 +5,7 @@
   "runServices": ["postgres"],
   "workspaceFolder": "/workspace",
   "remoteUser": "root",
+  "overrideCommand": true,
   "postCreateCommand": "uv lock --check && uv sync --locked --group dev",
   "customizations": {
     "vscode": {

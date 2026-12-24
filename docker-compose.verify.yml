@@ -12,13 +12,20 @@
 #   docker compose -f docker-compose.verify.yml down -v
 #
 # Memory: the complete backend suite plus coverage certification needs well
-# over 2.5 GiB; the default is 8 GiB for the verification container and 1 GiB
-# for PostgreSQL. Override with ITAMBOX_VERIFY_MEMORY / ITAMBOX_DB_MEMORY on
-# smaller hosts (never below the documented 4 GiB verification minimum).
+# over 2.5 GiB; the default is 8 GiB for the verification container (the
+# measured requirement with `-n auto` on 4 CPUs) and 1 GiB for PostgreSQL.
+# On a host that cannot give the container 8 GiB, lower the limit only together
+# with the worker count: the measured floor is 4.5 GiB with PYTEST_WORKERS=2
+# (see VERIFICATION.md "Resource limits").
 #
-# Docker-dependent checks use the host daemon through the mounted socket. When
-# the socket is absent or unreachable, the runner records those checks as
-# unavailable instead of failing them.
+# GH_TOKEN is optional: when set in the host environment it is passed through
+# to the verification container read-only for the architecture issue-state
+# refresh step (`gh` reads the tracking issues); when unset that step records
+# UNAVAILABLE. The value is never printed and must not be committed.
+#
+# Docker-dependent checks use the host daemon through the mounted socket. The
+# bind mount sets create_host_path: false so a missing socket fails the mount
+# instead of creating a directory at /var/run/docker.sock on the host.
 
 name: itambox-verify
 
@@ -56,9 +63,16 @@ services:
     environment:
       <<: *db-env
       PYTEST_WORKERS: ${PYTEST_WORKERS:-auto}
+      # Optional read-only token for the architecture issue-state refresh step;
+      # empty/unset means that step records UNAVAILABLE. Never printed.
+      GH_TOKEN: ${GH_TOKEN:-}
     volumes:
       - .:/workspace
-      - /var/run/docker.sock:/var/run/docker.sock
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
     working_dir: /workspace
     mem_limit: ${ITAMBOX_VERIFY_MEMORY:-8g}
     entrypoint: ["./scripts/canonical-verify.sh"]
