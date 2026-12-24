@@ -6,7 +6,7 @@ ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as the official cont
 
 `v1.2.1` declares `v1.2.0` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.2.0 remain valid, but no restored-database run from `v1.2.0` to `v1.2.1` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet. This patch hardens `tenant_lookup` authorization, SCIM bearer auth, rate limiting, `WebhookDelivery.target_secret` key rotation, and form scoping, and fixes GraphQL read-only tokens, PWA precache keys, `Asset` N+1 properties, and frontend bundle splitting.
 
-`v1.2.0` declares `v1.1.3` as its supported upgrade origin. It introduces two reversible schema migrations (`assets.0009_remove_library_management_kind` and `extras.0008_remove_library_management_kind`) that retire the obsolete `MANAGEMENT_LIBRARY` choice and update the PostgreSQL Asset Type identity guard function. Run `python manage.py migrate` during upgrade. `platform.plugins` is now Stable and always-on.
+`v1.2.0` declares `v1.1.3` as its supported upgrade origin. It introduces two reversible schema migrations (`assets.0009_remove_library_management_kind` and `extras.0008_remove_library_management_kind`) that retire the obsolete `MANAGEMENT_LIBRARY` choice and update the PostgreSQL Asset Type identity guard function. Run `python manage.py migrate` during upgrade. No restored-database qualification run of the published `v1.1.3` to `v1.2.0` pair is recorded in the [upgrade qualification record](upgrade-qualification.md): the recorded `v1.2.0` plugin qualification used a `1.1.3` candidate and is not a published-pair run. The path is declared but not recorded as qualified, which is an open release-process finding against the [upgrade policy](../policies/upgrade.md). `platform.plugins` is now Stable and always-on.
 
 `v1.1.3` declares `v1.1.2` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.1.2 remain valid, but no restored-database run from `v1.1.2` to `v1.1.3` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet. This patch fixes `core.E003`/`core.E004` archive checks for plugin models referencing core roots and renders plugin template panels on asset and asset request detail pages.
 
@@ -722,6 +722,10 @@ git checkout --detach "$TARGET_REVISION"
 
 # Build the new application and frontend assets from source.
 docker compose build --pull
+
+# Recognize the migration baseline before any migration work; a non-zero exit
+# is a stop condition.
+docker compose run --rm app python manage.py migration_baseline_preflight --format=json
 
 # Stop writers, migrate with the new image, and restart.
 writers_stopped=true

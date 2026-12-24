@@ -11,6 +11,13 @@ target release through the ordinary commands and serves requests afterwards. It
 does not replace the [recovery drill](recovery-drill.md), and it is not a test
 against a copy of a specific production database.
 
+`v1.2.0` declares `v1.1.3` as its supported upgrade origin. No restored-database
+qualification run of that published pair is recorded here. The `v1.2.0` plugin
+qualification below was run from a `1.1.3` candidate to a `1.2.0` candidate, not
+from the published pair, and does not qualify the declared origin. The missing
+recorded run is an open release-process finding against the
+[upgrade policy](../policies/upgrade.md).
+
 ## Qualified paths
 
 | Target | Origin | Qualified on | Result |
@@ -18,13 +25,16 @@ against a copy of a specific production database.
 | `v1.0.0` | `v1.0.0-rc.2` | 2026-11-13 | Passed |
 | `v1.0.2` | `v1.0.1` | 2026-11-16 | Passed (restored-dump drill) |
 | `v1.0.3` | `v1.0.2` | 2026-11-18 | Passed (final-candidate restored-dump check) |
-| `v1.2.0` (plugin qualification) | `release/1.1` (`1.1.3` candidate) | 2026-12-21 | Passed (reference plugin `0.2.0` install, upgrade, disable/re-enable, `plugins --check` skip/abort, and restore-first rollback) |
 
 `v1.0.3` introduces no database migrations. Its supported origin is `v1.0.2`;
 the final candidate restored the v1.0.2 dump and served requests, and the run is
 recorded below. The earlier `v1.0.2` run remains the migration-pair evidence.
 
 ## `v1.2.0` plugin qualification from `release/1.1` (`#873`, `#874`, `#877`)
+
+**Scope:** This run exercises plugin lifecycle behavior on release candidates.
+It is not a migration-and-restore qualification of the published `v1.1.3` to
+`v1.2.0` pair and does not qualify that declared origin.
 
 - **Target:** `1.2.0` candidate built from revision `72baa9ddd34d9bb67102fca0270714af8c0cf7f6` with `itambox-plugin-reference==0.2.0` (`itambox_range=">=1.1,<1.3"`, wheel sha256 `141f56166cde8b787ad65c0621a795af9a819af6a96b5df193a68204942761df`) and `0.1.0` (`itambox_range=">=1.0,<1.1"`, wheel sha256 `957f7be37ebbdd1841969e7398d25eb59a8541b034e056d7a412641bb55e16ea`).
 - **Origin:** `1.1.3` candidate built from revision `1ad9e63f` with `itambox-plugin-reference==0.2.0`; pre-upgrade dump `pre-upgrade-1.1.2.dump` (897,436 bytes, sha256 `a4abf2b9231abf329a1392d091a8d116a87aff3802bdf87ea89a8cb28c33ee21`).

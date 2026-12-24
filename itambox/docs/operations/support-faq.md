@@ -174,8 +174,8 @@ unmuted, and still matching the current condition. An unclaimed pending marker
 (no claim or notification timestamp) is recoverable immediately, while a
 claimed dispatch is recoverable only once its 15-minute lease has expired.
 Recovery starts a fresh dispatch independently of the re-notification interval.
-**Run now** uses the same evaluation path against the current state and is not
-an unconditional retry of a completed failed attempt. See
+**Run now** queues that same evaluation against the current state for a worker
+and is not an unconditional retry of a completed failed attempt. See
 [Alerts & Notifications](../usage/alerts-and-notifications.md#delivery-semantics-single-attempt-policy).
 
 ### Why don't I receive email notifications or password resets?
@@ -189,9 +189,12 @@ require a working SMTP connection; email is sent only when a flow triggers it:
   setting, and sender from the database-backed **SMTP Outbound Email** settings
   (`EmailSettings`); the global `ITAMBOX_EMAIL_TIMEOUT` and
   `ITAMBOX_EMAIL_USE_SSL` defaults still apply to that SMTP backend.
-  Scheduled-report email requires those outbound settings to be enabled and
-  uses their sender address, while its transport uses the global Django email
-  connection.
+  Scheduled reports have two email paths: direct **Recipients** email requires
+  those outbound settings to be enabled and uses their sender address, while
+  its transport uses the global Django email connection; email channels
+  attached to a scheduled report use the notification-channel path
+  (`send_notification_to_channel`) and therefore the same `EmailSettings`
+  primary SMTP backend as alert-channel email.
 
 Check both paths and the outbound timeout behavior in
 [Reports, webhooks, and notifications](../operations/troubleshooting.md#5-reports-webhooks-and-notifications).

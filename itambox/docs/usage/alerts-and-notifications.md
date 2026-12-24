@@ -207,12 +207,15 @@ with a terminal failed state — there is **no automatic retry**:
 - **No manual redelivery** exists: there is no UI action and no API endpoint to
   re-send a failed delivery, and nothing in the UI advertises one.
 - Re-notification is a *separate, deliberate* feature, not a retry: an alert
-  whose delivery failed stays in the inbox, and if the rule's renotification
-  interval is configured and due, a **fresh** dispatch attempt with a new
-  delivery identifier starts on the next evaluation. **Run now** uses the same
-  evaluation path immediately against the current state; it is not an
-  unconditional retry of a completed failed attempt and does not bypass the
-  renotification interval.
+  whose completed delivery failed stays in the inbox, and if the rule's
+  renotification interval is configured and due, a **fresh** dispatch attempt
+  with a new delivery identifier starts on the next evaluation. **Run now**
+  enqueues that same evaluation as a background task for a worker rather than
+  running it inline in the request; it is not an unconditional retry of a
+  completed failed attempt and does not bypass the renotification interval for
+  completed failures. A recovery-capable `pending` dispatch is different: the
+  same evaluation path recovers and re-dispatches it independently of the
+  renotification interval, as described above.
 
 #### Filtering on delivery outcome
 
