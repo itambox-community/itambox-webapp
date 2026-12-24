@@ -174,9 +174,15 @@ remain represented only by the information that was already available.
 
 Manual redelivery always creates a new delivery record and leaves the original
 status, attempt count, and error unchanged. It is allowed for successful
-deliveries as well as failed or dead deliveries, but is refused while a
-delivery is pending or has a retry scheduled for the future. A redelivered test
-send remains marked as a test send.
+deliveries as well as failed or dead deliveries, and is refused while a retry
+is scheduled for the future. For a `pending` delivery the surfaces differ: the
+web UI **Redeliver** action refuses every `pending` delivery, while the service
+and REST API refuse a `pending` delivery only while its claim is active — a
+`pending` row with a missing `claim_token` or `claim_expires_at`, or with an
+unexpired `claim_expires_at`. A `pending` delivery whose claim lease has
+expired may be redelivered. Leftover claim fields on a `failed`, `dead`, or
+`success` delivery do not block redelivery. A redelivered test send remains
+marked as a test send.
 
 Operators can send a test webhook from an endpoint. A test delivery has no
 event record and sends the normal v1 envelope with the reserved `event` value

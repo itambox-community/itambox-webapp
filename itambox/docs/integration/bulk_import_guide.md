@@ -241,6 +241,22 @@ from local custom fields or fieldsets.
 
 > **Note**: The `qty` (current quantity in stock) field is managed through the **ConsumableStock** model and is **not** directly importable on the catalogue item. `ConsumableStock` is not supported by the generic bulk importer. Use the stock-management workflow or `POST/PATCH /api/inventory/consumable-stocks/`, with the required permissions.
 
+### Component
+
+| Column | Required | Type | Description |
+|--------|----------|------|-------------|
+| `name` | Yes | String | Component name |
+| `manufacturer` | Yes | Relational | Manufacturer name or slug |
+| `category` | No | Relational | Component category that applies to components |
+| `supplier` | No | Relational | Supplier |
+| `part_number` | No | String | Manufacturer part number |
+| `ean` | No | String | EAN/barcode |
+| `min_qty` | No | Integer | Minimum quantity threshold |
+| `allow_overallocate` | No | Boolean | Whether allocations may exceed on-hand stock |
+| `notes` | No | Text | Additional notes |
+
+> **Note**: Component imports write catalogue fields only; stock and allocations are never written by an import. The columns `qty`, `quantity`, `location`, and `stock` are rejected for the whole file. Record stock movements on the component instead. A `tenant` column is also rejected: rows always land in the active tenant. Shared component entries are never created, matched, or changed, and references resolve by natural key only.
+
 ### License
 
 | Column | Required | Type | Description |
@@ -279,6 +295,7 @@ from local custom fields or fieldsets.
 | **Location** | `name`, `site` | `slug`, `status`, `parent`, `facility`, `description` |
 | **Accessory** | `name`, `manufacturer` | `category`, `slug`, `part_number`, `min_qty`, `notes` |
 | **Consumable** | `name`, `manufacturer` | `category`, `slug`, `part_number`, `min_qty`, `notes` |
+| **Component** | `name`, `manufacturer` | `category`, `supplier`, `part_number`, `ean`, `min_qty`, `allow_overallocate`, `notes` |
 | **License** | `name`, `software` | `license_type`, `product_key`, `seats`, `purchase_date`, `purchase_cost`, `order_number`, `expiration_date`, `notes` |
 | **Asset Holder** | `first_name`, `last_name`, `upn` | `email`, `description`, `comments` |
 
@@ -309,6 +326,7 @@ Examples of supported routes (the allowlist can differ by revision):
 - `/import/assets/assettype/` — Asset Types
 - `/import/assets/manufacturer/` — Manufacturers
 - `/import/inventory/accessory/` — Accessories
+- `/import/inventory/component/` — Components
 - `/import/inventory/consumable/` — Consumables
 - `/import/organization/location/` — Locations
 - `/import/organization/assetholder/` — Asset Holders
@@ -317,6 +335,6 @@ Examples of supported routes (the allowlist can differ by revision):
 
 ### Allowlist
 
-Import is an **allowlist**. A model is importable only when it is declared importable in `core/data_transfer.py` and has a curated import form registered with `@register_import_form`; a contract test keeps both in lockstep and fails for any model without an explicit declaration. Every other model, including everything not listed above, answers **404** on the import route.
+Import is an **allowlist**. A model is importable only when it is declared importable in `core/data_transfer.py` and has a curated import form registered with `@register_import_form`; a contract test keeps both in lockstep and fails for any model without an explicit declaration. The routes above are examples of supported models, not an exhaustive list. Every model that does not meet the allowlist conditions — including any model not shown above — answers **404** on the import route.
 
 Records that a workflow owns (assignments, custody receipts, signing sessions, disposals, seat and stock assignments), authentication and access-control data, and system or generated records are never importable. Create them through their screens or the API so their lifecycle rules apply.

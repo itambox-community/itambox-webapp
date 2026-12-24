@@ -1,26 +1,26 @@
 # Updating a deployment
 
-ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as the official container image published with each tagged release (`ghcr.io/itambox-community/itambox-webapp:<version>`). Starting with `v1.0.0-beta.2`, each tagged release declares a supported upgrade origin — the previously tagged release — and the upgrade path from that origin is verified on the qualification stack. Upgrades from earlier prereleases (`v1.0.0-alpha.*`, `v1.0.0-beta.1`) and version skipping remain unsupported; treat any target revision outside the declared origin as a potentially breaking change and test it against a restored copy of production first.
+ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as the official container image published with each tagged release (`ghcr.io/itambox-community/itambox-webapp:<version>`). Starting with `v1.0.0-beta.2`, each tagged release declares a supported upgrade origin, and that declaration is authoritative rather than tag order; restored-database qualification runs are recorded in the [upgrade qualification record](upgrade-qualification.md). Upgrades from earlier prereleases (`v1.0.0-alpha.*`, `v1.0.0-beta.1`) and version skipping remain unsupported; treat any target revision outside the declared origin as a potentially breaking change and test it against a restored copy of production first.
 
-`v1.3.0` declares `v1.2.1` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.2.1 remain valid, so the restore check and migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification. Before upgrading a Compose or reverse-proxy deployment, review two operational defaults introduced in `1.3.0`: set `ITAMBOX_VALKEY_PASSWORD` in `.env` (required by the bundled `docker-compose.yml`, which now fails closed without it), and set `ITAMBOX_TRUST_PROXY_HEADERS=True` if your deployment terminates TLS at a trusted reverse proxy (`SECURE_PROXY_SSL_HEADER` is now disabled by default).
+`v1.3.0` declares `v1.2.1` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.2.1 remain valid, but no `v1.2.1` to `v1.3.0` restored-database run is recorded in the [upgrade qualification record](upgrade-qualification.md) yet, so the path is declared but not recorded as qualified. The missing recorded run is an open release-process finding against the [upgrade policy](../policies/upgrade.md), which requires the origin upgrade to be verified before the release is published, not only a documentation gap. Before upgrading a Compose or reverse-proxy deployment, review two operational defaults introduced in `1.3.0`: set `ITAMBOX_VALKEY_PASSWORD` in `.env` (required by the bundled `docker-compose.yml`, which now fails closed without it), and set `ITAMBOX_TRUST_PROXY_HEADERS=True` only when every request reaches the app through a trusted proxy that sets or overwrites `X-Forwarded-Proto` (`https` when TLS terminates at the proxy, and `SECURE_PROXY_SSL_HEADER` is now disabled by default).
 
-`v1.2.1` declares `v1.2.0` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.2.0 remain valid, so the restore check and migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification. This patch hardens `tenant_lookup` authorization, SCIM bearer auth, rate limiting, `WebhookDelivery.target_secret` key rotation, and form scoping, and fixes GraphQL read-only tokens, PWA precache keys, `Asset` N+1 properties, and frontend bundle splitting.
+`v1.2.1` declares `v1.2.0` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.2.0 remain valid, but no restored-database run from `v1.2.0` to `v1.2.1` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet. This patch hardens `tenant_lookup` authorization, SCIM bearer auth, rate limiting, `WebhookDelivery.target_secret` key rotation, and form scoping, and fixes GraphQL read-only tokens, PWA precache keys, `Asset` N+1 properties, and frontend bundle splitting.
 
-`v1.2.0` declares `v1.1.3` as its supported upgrade origin. It introduces two reversible schema migrations (`assets.0009_remove_library_management_kind` and `extras.0008_remove_library_management_kind`) that retire the obsolete `MANAGEMENT_LIBRARY` choice and update the PostgreSQL Asset Type identity guard function. Run `python manage.py migrate` during upgrade. `platform.plugins` is now Stable and always-on.
+`v1.2.0` declares `v1.1.3` as its supported upgrade origin. It introduces two reversible schema migrations (`assets.0009_remove_library_management_kind` and `extras.0008_remove_library_management_kind`) that retire the obsolete `MANAGEMENT_LIBRARY` choice and update the PostgreSQL Asset Type identity guard function. Run `python manage.py migrate` during upgrade. No restored-database qualification run of the published `v1.1.3` to `v1.2.0` pair is recorded in the [upgrade qualification record](upgrade-qualification.md): the recorded plugin rehearsal used pre-release revisions (`1ad9e63f`, runtime version `1.1.2`, and `72baa9dd`, runtime version `1.1.1`) that are not the published tags and is not a published-pair run. The path is declared but not recorded as qualified, which is an open release-process finding against the [upgrade policy](../policies/upgrade.md). `platform.plugins` is now Stable and always-on.
 
-`v1.1.3` declares `v1.1.2` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.1.2 remain valid, so the restore check and migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification. This patch fixes `core.E003`/`core.E004` archive checks for plugin models referencing core roots and renders plugin template panels on asset and asset request detail pages.
+`v1.1.3` declares `v1.1.2` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.1.2 remain valid, but no restored-database run from `v1.1.2` to `v1.1.3` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet. This patch fixes `core.E003`/`core.E004` archive checks for plugin models referencing core roots and renders plugin template panels on asset and asset request detail pages.
 
-`v1.1.2` declares `v1.1.1` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.1.1 remain valid, so the restore check and migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification. This patch closes generic-FK tenant-scope validation gaps and returns HTTP 400 for invalid webhook URL ports instead of HTTP 500.
+`v1.1.2` declares `v1.1.1` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.1.1 remain valid, but no restored-database run from `v1.1.1` to `v1.1.2` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet. This patch closes generic-FK tenant-scope validation gaps and returns HTTP 400 for invalid webhook URL ports instead of HTTP 500.
 
-`v1.1.1` declares `v1.1.0` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.1.0 remain valid, so the 1.0.3 to 1.0.4 restore check and the earlier migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification. The PostgreSQL driver is now `psycopg` v3; container images include `libpq5` automatically, while source checkouts on Linux need `libpq-dev` installed before `uv sync --locked` so `psycopg[c]` can compile.
+`v1.1.1` declares `v1.1.0` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.1.0 remain valid, but no restored-database run from `v1.1.0` to `v1.1.1` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet. The PostgreSQL driver is now `psycopg` v3; container images include `libpq5` automatically, while source checkouts on Linux need `libpq-dev` installed before `uv sync --locked` so `psycopg[c]` can compile.
 
-`v1.1.0` declares `v1.0.6` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.6 remain valid, so the 1.0.3 to 1.0.4 restore check and the earlier migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification. Review the operational Compose and container image defaults in [1.0.6 to 1.1.0](#106-to-110) before deploying.
+`v1.1.0` declares `v1.0.6` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.6 remain valid, but no restored-database run from `v1.0.6` to `v1.1.0` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet. Review the operational Compose and container image defaults in [1.0.6 to 1.1.0](#106-to-110) before deploying.
 
-`v1.0.6` declares `v1.0.5` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.5 remain valid, so the 1.0.3 to 1.0.4 restore check and the earlier migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification.
+`v1.0.6` declares `v1.0.5` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.5 remain valid, but no restored-database run from `v1.0.5` to `v1.0.6` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet.
 
-`v1.0.5` declares `v1.0.4` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.4 remain valid, so the 1.0.3 to 1.0.4 restore check and the earlier migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification.
+`v1.0.5` declares `v1.0.4` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.4 remain valid, but no restored-database run from `v1.0.4` to `v1.0.5` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet.
 
-`v1.0.4` declares `v1.0.3` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.3 remain valid, so the 1.0.2 to 1.0.3 restore check and the earlier 1.0.1 to 1.0.2 migration-pair evidence recorded in the [upgrade qualification record](upgrade-qualification.md) remain the applicable qualification.
+`v1.0.4` declares `v1.0.3` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.3 remain valid, but no restored-database run from `v1.0.3` to `v1.0.4` is recorded in the [upgrade qualification record](upgrade-qualification.md) yet.
 
 `v1.0.3` declares `v1.0.2` as its supported upgrade origin. It introduces no new database migrations; the preflight and event-outbox state from 1.0.2 remain valid. The final-candidate 1.0.2 to 1.0.3 restore check and the earlier 1.0.1 to 1.0.2 migration-pair evidence are recorded in the [upgrade qualification record](upgrade-qualification.md).
 
@@ -631,11 +631,13 @@ back. Collapsed duplicate rows are not resurrected.
 2. Review the repository-root `CHANGELOG.md`, migrations, and configuration changes between the deployed and target commits.
 3. Capture the current revision with `git rev-parse HEAD` and retain or export the currently running application image; rebuilding an old commit later may resolve newer base images or dependency versions.
 4. Take a complete [database, media, and secret backup](backup-restore.md) and verify that it can be read.
-5. Plan a maintenance window; prerelease migrations are not guaranteed to be compatible with the old application.
+5. Plan a maintenance window; migrations are not guaranteed to be compatible with the old application.
 
-6. If the target changes the migration baseline, run the read-only recognition
-   preflight described below before allowing the candidate to perform any
-   migration work.
+6. Run the read-only recognition preflight described below against the intended
+   database before allowing the candidate to perform any migration work,
+   regardless of whether the target changes the migration baseline, and rerun it
+   after `migrate`; the post-migration result must be
+   `current-normalized-baseline`.
 
 ## Migration baseline recognition preflight
 
@@ -651,30 +653,42 @@ uv run --locked --no-sync python manage.py migration_baseline_preflight --format
 ```
 
 The command reads only first-party migration-recorder rows and the checked
-runtime manifest. Exit code `0` attests recorder-row recognition only: it does
-not prove schema or data parity and cannot detect rows created with `migrate
---fake`, `--fake-initial`, or direct recorder SQL. Exit code `0` covers two
-recognized shapes:
+runtime manifest. It attests to recorder-row recognition only: it does not prove
+schema or data parity and cannot detect rows created with `migrate --fake`,
+`--fake-initial`, or direct recorder SQL.
 
-- `current-normalized-baseline`: every replaced prerelease identity, every
-  migration of the named baseline and every current app leaf is recorded; no
-  migration action is required. A fresh install and a finished upgrade of the
-  declared origin end in this same recorder state.
-- A supported predecessor state declared in the checked manifest: the named
-  `supported-predecessor-beta5` state, the recorder of a database that has not
-  yet applied the post-transition migrations. The declared upgrade origin for
-  this release is `v1.0.0-beta.6`; a beta.6 database already records those
-  migrations and reports `current-normalized-baseline`. A database at the named
-  predecessor state is recognized and safe to upgrade with the ordinary
-  migration executor; the migration itself is still required.
+**Before migration.** The expected result depends on whether the target release
+adds migrations:
 
-A non-zero result is a stop condition. It distinguishes a partial normalized
-baseline (for example a database that never ran the replacement layer, or only
-part of it), an incomplete or interrupted post-transition state, empty/unmigrated
-databases, and unknown or mixed first-party rows — including the states of every
-earlier prerelease, which are not supported origins. Remediation is to restore
-the verified predecessor and investigate the schema/data evidence as directed by
-the state.
+- **Target adds no migrations:** require exit code `0` with
+  `current-normalized-baseline`. Any non-zero result is a stop condition: do not
+  run migrations or admit the candidate; restore the verified predecessor and
+  investigate.
+- **Target adds migrations:** a database at a supported origin on the normalized
+  baseline that has not yet run the candidate's migration executor reports
+  `partial-post-transition-state` with exit code `1`, and the set of
+  `missing_ids` is exactly the migrations added between the origin and the
+  target. A database at the manifest's named `supported-predecessor-beta5`
+  state instead reports exit code `0` with that state. Both are expected
+  predecessor shapes and still require the ordinary migration executor; proceed
+  only for one of them, or for exit code `0` with `current-normalized-baseline`
+  where no migrations remain to apply.
+- **Stop conditions:** every other non-zero result before migration is a stop
+  condition. This includes a partial normalized baseline (for example a
+  database that never ran the replacement layer, or only part of it), an
+  incomplete or interrupted post-transition state whose `missing_ids` are not
+  exactly the migrations added by the target, empty/unmigrated databases, and
+  unknown or mixed first-party rows — including the states of every earlier
+  prerelease, which are not supported origins. Remediation is to restore the
+  verified predecessor and investigate the schema/data evidence as directed by
+  the state. The `partial-post-transition-state` allowance applies only to a
+  database at the declared origin that has not yet run the candidate's migration
+  executor. After any failed or interrupted migration attempt, restore first as
+  described below; do not treat a recorder mismatch as permission to proceed.
+
+**After migration.** Require exit code `0` with
+`current-normalized-baseline`. Any other result is a stop condition: do not
+admit traffic, inspect the stack, and follow the rollback plan.
 
 The command does not validate that an image or running process matches a
 caller-declared revision. Bind the exact full Git SHA to the immutable image or
@@ -683,19 +697,18 @@ non-atomic operations before its recorder row commits; a missing row therefore
 never proves that no schema/data change occurred. Use restore-first rollback and
 fresh schema/protected-canary comparisons before retrying.
 
-This prerelease still supports no arbitrary version skipping. The supported
-starting points for a release are the previously tagged release — the supported
+ITAMbox supports no arbitrary version skipping. The supported starting points
+for a release are the origin each release declares — the supported
 upgrade-origin chain begins at `v1.0.0-beta.2`, and each release's changelog
-states its declared origin — and, in addition, the predecessor revision
-recorded in the checked manifest (`recognized_states`): the declared upgrade
-origin is currently `v1.0.0-beta.6`, and the named `supported-predecessor-beta5`
-state remains recognized for a database that has not yet applied the
-post-transition migrations. The stable baseline replaces the whole prerelease
-migration history, so a database from `v1.0.0-beta.4` or earlier must first be
-upgraded to `v1.0.0-beta.5`; the preflight rejects it. Databases
-created by transitional development states are explicitly not supported; the
-executor fails closed with a clear recorder inconsistency instead of rewriting
-their history.
+states its declared origin (for `v1.3.0`, that is `v1.2.1`) — and, in addition,
+the predecessor revision recorded in the checked manifest
+(`recognized_states`): the named `supported-predecessor-beta5` state remains
+recognized for a database that has not yet applied the post-transition
+migrations. The stable baseline replaces the whole prerelease migration history,
+so a database from `v1.0.0-beta.4` or earlier must first be upgraded to
+`v1.0.0-beta.5`; the preflight rejects it. Databases created by transitional
+development states are explicitly not supported; the executor fails closed with
+a clear recorder inconsistency instead of rewriting their history.
 
 ## Source-built Compose update
 
@@ -725,10 +738,64 @@ git checkout --detach "$TARGET_REVISION"
 # Build the new application and frontend assets from source.
 docker compose build --pull
 
-# Stop writers, migrate with the new image, and restart.
+# Set to the sorted, comma-separated migration IDs added by the target release,
+# for example:
+# EXPECTED_PENDING_IDS='assets.0009_remove_library_management_kind, extras.0008_remove_library_management_kind'
+# Leave empty when the target introduces no migrations. Derive the IDs from the
+# target release's notes or the added migration files.
+EXPECTED_PENDING_IDS=''
+
+# Recognize the migration baseline before any migration work. Interpret both the
+# exit code and the reported state:
+# - No expected migrations: accept only exit 0 with current-normalized-baseline.
+# - Expected migrations: accept exit 0 with current-normalized-baseline or
+#   supported-predecessor-beta5, and exit 1 with partial-post-transition-state
+#   whose missing_ids are exactly EXPECTED_PENDING_IDS.
+# Every other result is a stop condition.
+set +e
+PREFLIGHT_OUTPUT=$(docker compose run --rm -T app python manage.py migration_baseline_preflight)
+PREFLIGHT_STATUS=$?
+set -e
+printf '%s\n' "$PREFLIGHT_OUTPUT"
+PREFLIGHT_STATE=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^state: //p')
+PREFLIGHT_MISSING=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^missing_ids: //p')
+preflight_ok=false
+if ((PREFLIGHT_STATUS == 0)); then
+  if [[ "$PREFLIGHT_STATE" == "current-normalized-baseline" ]]; then
+    preflight_ok=true
+  elif [[ -n "$EXPECTED_PENDING_IDS" && "$PREFLIGHT_STATE" == "supported-predecessor-beta5" ]]; then
+    preflight_ok=true
+  fi
+elif ((PREFLIGHT_STATUS == 1)) && [[ -n "$EXPECTED_PENDING_IDS" && "$PREFLIGHT_STATE" == "partial-post-transition-state" && "$PREFLIGHT_MISSING" == "$EXPECTED_PENDING_IDS" ]]; then
+  preflight_ok=true
+fi
+if [[ "$preflight_ok" != true ]]; then
+  echo "Migration preflight is not a recognized pre-migration state for this target; stop and restore the verified predecessor." >&2
+  if ((PREFLIGHT_STATUS != 0)); then exit "$PREFLIGHT_STATUS"; fi
+  exit 1
+fi
+
+# Stop writers and migrate with the new image. Keep the writers stopped and the
+# failure guard active until the post-migration preflight has verified the state.
 writers_stopped=true
 docker compose stop app worker
 docker compose run --rm app python manage.py migrate
+
+# Require exit 0 with the normalized baseline after migration before admitting
+# traffic. Any other exit or state is a stop condition: the writers stay stopped
+# and the failure trap directs the operator to the rollback plan.
+set +e
+POSTFLIGHT_OUTPUT=$(docker compose run --rm -T app python manage.py migration_baseline_preflight)
+POSTFLIGHT_STATUS=$?
+set -e
+printf '%s\n' "$POSTFLIGHT_OUTPUT"
+POSTFLIGHT_STATE=$(printf '%s\n' "$POSTFLIGHT_OUTPUT" | sed -n 's/^state: //p')
+if ((POSTFLIGHT_STATUS != 0)) || [[ "$POSTFLIGHT_STATE" != "current-normalized-baseline" ]]; then
+  echo "Post-migration preflight did not report exit 0 with current-normalized-baseline; stop and follow the rollback plan." >&2
+  exit 1
+fi
+
+# Admit traffic only after the post-migration state is verified.
 docker compose up -d
 writers_stopped=false
 
@@ -737,7 +804,9 @@ docker compose ps
 docker compose logs --tail=100 app worker
 ```
 
-`collectstatic` runs while the application image is built, so the included stack does not need a separate post-deployment collection step.
+The Compose script uses the table output so it can compare the `state` and
+`missing_ids` lines for both preflight runs; `--format=json` returns the same
+result in machine-readable form. `collectstatic` runs while the application image is built, so the included stack does not need a separate post-deployment collection step.
 
 ## Post-upgrade notes
 

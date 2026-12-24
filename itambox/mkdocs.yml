@@ -194,4 +194,5 @@ nav:
   - API Reference:
       - REST & GraphQL: 'integration/developer_guide.md'
       - Plugin API Reference: 'plugins/api_reference.md'
+  - Support FAQ: 'operations/support-faq.md'
   - Troubleshooting: 'operations/troubleshooting.md'
