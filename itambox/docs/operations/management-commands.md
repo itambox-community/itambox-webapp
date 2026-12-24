@@ -278,12 +278,14 @@ baseline and the recognized supported predecessor states return exit code
 `0`; predecessor states are recognized as safe to upgrade and still require the
 ordinary migration executor, and every other state returns a non-zero status
 with a safe reason code and remediation text. During a migration-bearing upgrade,
-a database at a supported origin that has not yet applied the target release's
-new migrations reports `partial-post-transition-state` (exit `1`) with exactly
-those migrations in `missing_ids`; the
-[upgrade guide](upgrades.md#migration-baseline-recognition-preflight) defines
-when that expected predecessor shape may proceed and requires
-`current-normalized-baseline` after `migrate`.
+a database at a supported origin **on the normalized baseline** that has not yet
+applied the target release's new migrations reports
+`partial-post-transition-state` (exit `1`) with exactly those migrations in
+`missing_ids`; a database in the named `supported-predecessor-beta5` state
+instead reports exit `0` with that state. Both are expected predecessor shapes.
+The [upgrade guide](upgrades.md#migration-baseline-recognition-preflight) defines
+when they may proceed and requires `current-normalized-baseline` after
+`migrate`.
 
 A successful preflight is not crash-recovery evidence and it is not schema or data-semantic parity evidence. It attests only to the completeness of the rows recorded in `django_migrations`; it cannot detect rows created through `migrate --fake`, `--fake-initial`, or direct recorder SQL. If a migration was
 interrupted or failed after database operations began, restore the verified

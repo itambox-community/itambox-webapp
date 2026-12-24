@@ -745,33 +745,59 @@ docker compose build --pull
 # target release's notes or the added migration files.
 EXPECTED_PENDING_IDS=''
 
-# Recognize the migration baseline before any migration work. Exit 0 is
-# accepted; exit 1 is accepted only for partial-post-transition-state whose
-# missing_ids are exactly EXPECTED_PENDING_IDS. Every other result is a stop.
+# Recognize the migration baseline before any migration work. Interpret both the
+# exit code and the reported state:
+# - No expected migrations: accept only exit 0 with current-normalized-baseline.
+# - Expected migrations: accept exit 0 with current-normalized-baseline or
+#   supported-predecessor-beta5, and exit 1 with partial-post-transition-state
+#   whose missing_ids are exactly EXPECTED_PENDING_IDS.
+# Every other result is a stop condition.
 set +e
 PREFLIGHT_OUTPUT=$(docker compose run --rm -T app python manage.py migration_baseline_preflight)
 PREFLIGHT_STATUS=$?
 set -e
 printf '%s\n' "$PREFLIGHT_OUTPUT"
-if ((PREFLIGHT_STATUS != 0)); then
-  PREFLIGHT_STATE=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^state: //p')
-  PREFLIGHT_MISSING=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^missing_ids: //p')
-  if [[ "$PREFLIGHT_STATE" != "partial-post-transition-state" || -z "$EXPECTED_PENDING_IDS" || "$PREFLIGHT_MISSING" != "$EXPECTED_PENDING_IDS" ]]; then
-    echo "Migration preflight is not a recognized pre-migration state for this target; stop and restore the verified predecessor." >&2
-    exit "$PREFLIGHT_STATUS"
+PREFLIGHT_STATE=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^state: //p')
+PREFLIGHT_MISSING=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^missing_ids: //p')
+preflight_ok=false
+if ((PREFLIGHT_STATUS == 0)); then
+  if [[ "$PREFLIGHT_STATE" == "current-normalized-baseline" ]]; then
+    preflight_ok=true
+  elif [[ -n "$EXPECTED_PENDING_IDS" && "$PREFLIGHT_STATE" == "supported-predecessor-beta5" ]]; then
+    preflight_ok=true
   fi
+elif ((PREFLIGHT_STATUS == 1)) && [[ -n "$EXPECTED_PENDING_IDS" && "$PREFLIGHT_STATE" == "partial-post-transition-state" && "$PREFLIGHT_MISSING" == "$EXPECTED_PENDING_IDS" ]]; then
+  preflight_ok=true
+fi
+if [[ "$preflight_ok" != true ]]; then
+  echo "Migration preflight is not a recognized pre-migration state for this target; stop and restore the verified predecessor." >&2
+  if ((PREFLIGHT_STATUS != 0)); then exit "$PREFLIGHT_STATUS"; fi
+  exit 1
 fi
 
-# Stop writers, migrate with the new image, and restart.
+# Stop writers and migrate with the new image. Keep the writers stopped and the
+# failure guard active until the post-migration preflight has verified the state.
 writers_stopped=true
 docker compose stop app worker
 docker compose run --rm app python manage.py migrate
+
+# Require exit 0 with the normalized baseline after migration before admitting
+# traffic. Any other exit or state is a stop condition: the writers stay stopped
+# and the failure trap directs the operator to the rollback plan.
+set +e
+POSTFLIGHT_OUTPUT=$(docker compose run --rm -T app python manage.py migration_baseline_preflight)
+POSTFLIGHT_STATUS=$?
+set -e
+printf '%s\n' "$POSTFLIGHT_OUTPUT"
+POSTFLIGHT_STATE=$(printf '%s\n' "$POSTFLIGHT_OUTPUT" | sed -n 's/^state: //p')
+if ((POSTFLIGHT_STATUS != 0)) || [[ "$POSTFLIGHT_STATE" != "current-normalized-baseline" ]]; then
+  echo "Post-migration preflight did not report exit 0 with current-normalized-baseline; stop and follow the rollback plan." >&2
+  exit 1
+fi
+
+# Admit traffic only after the post-migration state is verified.
 docker compose up -d
 writers_stopped=false
-
-# Require the normalized baseline after migration; any non-zero exit is a stop
-# condition and the failure trap keeps traffic off the candidate.
-docker compose run --rm -T app python manage.py migration_baseline_preflight
 
 # Inspect startup after the deployment.
 docker compose ps
@@ -779,8 +805,8 @@ docker compose logs --tail=100 app worker
 ```
 
 The Compose script uses the table output so it can compare the `state` and
-`missing_ids` lines; `--format=json` returns the same result in machine-readable
-form. `collectstatic` runs while the application image is built, so the included stack does not need a separate post-deployment collection step.
+`missing_ids` lines for both preflight runs; `--format=json` returns the same
+result in machine-readable form. `collectstatic` runs while the application image is built, so the included stack does not need a separate post-deployment collection step.
 
 ## Post-upgrade notes
 
