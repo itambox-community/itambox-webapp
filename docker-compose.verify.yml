@@ -61,7 +61,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     working_dir: /workspace
     mem_limit: ${ITAMBOX_VERIFY_MEMORY:-8g}
-    command: ["./scripts/canonical-verify.sh"]
+    entrypoint: ["./scripts/canonical-verify.sh"]
+    command: []
 
   # PostgreSQL 16 compatibility lane (dispatch-only in CI): the same schema and
   # reservation-overlap suite against the older major existing installations
@@ -101,4 +102,5 @@ services:
       - .:/workspace
     working_dir: /workspace
     mem_limit: ${ITAMBOX_VERIFY_MEMORY:-8g}
-    command: ["./scripts/canonical-verify.sh", "--phases", "pg16"]
+    entrypoint: ["./scripts/canonical-verify.sh"]
+    command: ["--phases", "pg16"]
