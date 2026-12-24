@@ -2,6 +2,10 @@
 
 This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
 
+## Public GitHub artifacts
+
+This repository is public, so its issues, pull-request titles and descriptions, review comments, and commit messages are public artifacts. Reference work items only through GitHub issues and pull requests (`#123`, `owner/repo#123`, `Closes #123`, `Fixes #123`). Do not include internal issue-tracker identifiers, private issue keys, or links to internal tools in these artifacts. If no public GitHub issue exists, describe the problem or change directly instead of citing an internal reference.
+
 ## Project layout
 
 All Python/Django code lives in `itambox/`. Commands below assume you `cd itambox` first (or prefix paths accordingly). `manage.py` is at `itambox/manage.py`.
