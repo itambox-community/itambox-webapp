@@ -12,10 +12,12 @@ does not replace the [recovery drill](recovery-drill.md), and it is not a test
 against a copy of a specific production database.
 
 `v1.2.0` declares `v1.1.3` as its supported upgrade origin. No restored-database
-qualification run of that published pair is recorded here. The `v1.2.0` plugin
-qualification below was run from a `1.1.3` candidate to a `1.2.0` candidate, not
-from the published pair, and does not qualify the declared origin. The missing
-recorded run is an open release-process finding against the
+qualification run of that published pair is recorded here. The plugin lifecycle
+rehearsal below was not run from the published pair: it used pre-release
+revisions that report runtime versions `1.1.2` and `1.1.1` and are not ancestors
+of the published tags (`v1.1.3` is `b890d211`, `v1.2.0` is `d126b759`). It
+therefore does not qualify the declared origin. The missing recorded run is an
+open release-process finding against the
 [upgrade policy](../policies/upgrade.md).
 
 ## Qualified paths
@@ -30,23 +32,30 @@ recorded run is an open release-process finding against the
 the final candidate restored the v1.0.2 dump and served requests, and the run is
 recorded below. The earlier `v1.0.2` run remains the migration-pair evidence.
 
-## `v1.2.0` plugin qualification from `release/1.1` (`#873`, `#874`, `#877`)
+## Plugin lifecycle rehearsal on pre-release revisions (`#873`, `#874`, `#877`)
 
-**Scope:** This run exercises plugin lifecycle behavior on release candidates.
-It is not a migration-and-restore qualification of the published `v1.1.3` to
-`v1.2.0` pair and does not qualify that declared origin.
+**Scope:** This run exercises plugin lifecycle behavior on two pre-release
+revisions. It is not a migration-and-restore qualification of the published
+`v1.1.3` to `v1.2.0` pair and does not qualify that declared origin. The
+original evidence notes labelled `1ad9e63f` as a `1.1.3` candidate and
+`72baa9dd` as a `1.2.0` candidate, but those labels do not match the revisions:
+both are pull-request heads, `itambox/itambox/release.py` and `pyproject.toml`
+report runtime version `1.1.2` for `1ad9e63f` and `1.1.1` for `72baa9dd`, and
+neither revision is an ancestor of the corresponding released tag. The
+Dockerfile build argument `ITAMBOX_VERSION` only sets the OCI image label;
+plugin range checks read the runtime version from `release.py`.
 
-- **Target:** `1.2.0` candidate built from revision `72baa9ddd34d9bb67102fca0270714af8c0cf7f6` with `itambox-plugin-reference==0.2.0` (`itambox_range=">=1.1,<1.3"`, wheel sha256 `141f56166cde8b787ad65c0621a795af9a819af6a96b5df193a68204942761df`) and `0.1.0` (`itambox_range=">=1.0,<1.1"`, wheel sha256 `957f7be37ebbdd1841969e7398d25eb59a8541b034e056d7a412641bb55e16ea`).
-- **Origin:** `1.1.3` candidate built from revision `1ad9e63f` with `itambox-plugin-reference==0.2.0`; pre-upgrade dump `pre-upgrade-1.1.2.dump` (897,436 bytes, sha256 `a4abf2b9231abf329a1392d091a8d116a87aff3802bdf87ea89a8cb28c33ee21`).
+- **Recorded as origin:** built from revision `1ad9e63f6e9d71cb5c4e0e74d6c830b6718d4737` (runtime version `1.1.2`) with `itambox-plugin-reference==0.2.0`; pre-upgrade dump `pre-upgrade-1.1.2.dump` (897,436 bytes, sha256 `a4abf2b9231abf329a1392d091a8d116a87aff3802bdf87ea89a8cb28c33ee21`).
+- **Recorded as target:** built from revision `72baa9ddd34d9bb67102fca0270714af8c0cf7f6` (runtime version `1.1.1`) with `itambox-plugin-reference==0.2.0` (`itambox_range=">=1.1,<1.3"`, wheel sha256 `141f56166cde8b787ad65c0621a795af9a819af6a96b5df193a68204942761df`) and `0.1.0` (`itambox_range=">=1.0,<1.1"`, wheel sha256 `957f7be37ebbdd1841969e7398d25eb59a8541b034e056d7a412641bb55e16ea`).
 - **Environment:** development host `hel-lb-tyr-1`, isolated Compose project `itambox-qual-plugins-12`, PostgreSQL 18, Valkey 9, loopback `127.0.0.1:18084`.
 
 | Phase | Verification | Result |
 |---|---|---|
-| Pre-flight skip (`#874`) | `plugins --check --format json` with `0.1.0` (`>=1.0,<1.1`) in target image | exit `0`, `outcome: skipped`; subsequent start succeeded with `/health/` `plugins: skipped` |
+| Pre-flight skip (`#874`) | `plugins --check --format json` with `0.1.0` (`>=1.0,<1.1`) in the target-revision image (`72baa9dd`) | exit `0`, `outcome: skipped`; subsequent start succeeded with `/health/` `plugins: skipped` |
 | Pre-flight abort (`#874`) | `plugins --check` with missing required `display_label` | exit `1`, `would abort startup` (`resolve`), no secret leaked; subsequent start aborted with exit `1` |
-| Install & upgrade (`#873`) | Install `0.2.0` on origin (`0001_initial`, `0002_referenceentry_notes`), upgrade to target | `plugins --check` exit `0`, `/health/` `plugins: ok`, REST, GraphQL, UI route, navigation item, asset detail panel (`Reference panel` + `plugin.css`), row count `2` |
+| Install & upgrade (`#873`) | Install `0.2.0` on the origin revision (`1ad9e63f`, `0001_initial`, `0002_referenceentry_notes`), move to the target revision (`72baa9dd`) | `plugins --check` exit `0`, `/health/` `plugins: ok`, REST, GraphQL, UI route, navigation item, asset detail panel (`Reference panel` + `plugin.css`), row count `2` |
 | Disable & re-enable (`#873`) | Clear `ITAMBOX_PLUGINS`, restart, then restore `ITAMBOX_PLUGINS` | clean start with orphan report (`tables`, `content_types`, `migrations`), row count stayed `2`; re-enable restored all extension points and data |
-| Restore-first rollback (`#877`) | `pg_restore --no-owner --no-privileges` into clean DB, start origin image | `plugins --check` exit `0`, `manage.py check` clean, `/health/` `plugins: ok`, all extension points and row count `2` verified |
+| Restore-first rollback (`#877`) | `pg_restore --no-owner --no-privileges` into clean DB, start the origin-revision image (`1ad9e63f`) | `plugins --check` exit `0`, `manage.py check` clean, `/health/` `plugins: ok`, all extension points and row count `2` verified |
 
 ## `v1.0.3` from `v1.0.2`
 
