@@ -41,7 +41,9 @@ The verification container needs 4 CPUs in practice (`pytest -n auto` spawns
 one worker per visible CPU). On a host that cannot give the container 8 GiB,
 keep the memory limit at 4.5 GiB and lower the worker count instead —
 `PYTEST_WORKERS=2` runs the identical test partition (same `-m` selection,
-same `--dist=loadscope` scheduling) with roughly half the worker memory:
+same `--dist=loadscope` scheduling) with roughly half the worker memory, and
+`PYTEST_WORKERS=1` runs that same partition in a single worker when memory or
+runtime trade-offs call for the smallest footprint:
 
 ```bash
 PYTEST_WORKERS=2 docker compose -f docker-compose.verify.yml run --rm verify
