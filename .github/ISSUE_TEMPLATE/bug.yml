@@ -112,9 +112,10 @@ body:
       label: Capability details (conditional)
       description: |
         For a capability-specific defect, provide its key, maturity grade,
-        activation mode, and current state from
-        `python manage.py capabilities --format json`. A UI badge may be added
-        as supporting evidence, but is not available on every surface.
+        activation mode, and the `active` state and `probe_error` values from
+        `python manage.py capabilities --format json` (the JSON reports
+        `probe_error` as an exception type, not error text). A UI badge may be
+        added as supporting evidence, but is not available on every surface.
         Otherwise write "Not applicable".
   - type: textarea
     id: source_versions

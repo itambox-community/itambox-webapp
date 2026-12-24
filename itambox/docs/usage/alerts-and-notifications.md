@@ -160,9 +160,11 @@ The `Daily Alert Rule Evaluation` schedule row is registered by the `extras` app
 from `post_migrate` (idempotently — repeated `migrate` runs or restarts never
 create duplicates), so a standard `qcluster` deployment needs no manual cron
 entry. Failed evaluation runs surface in the queue's failed-task list; a failed
-run is never silently swallowed. Runs that are delayed or missed (worker down,
-deployment window) are **not backfilled**: the next successful run evaluates the
-full current state.
+run is never silently swallowed. The registered schedule uses django-q2
+catch-up: after downtime, missed task occurrences are replayed (the oldest
+missed occurrence, one per scheduling pass). Each execution still evaluates the
+full **current** state, not the state at the missed time, so historical alerts
+are not backfilled.
 
 > [!IMPORTANT]
 > Because evaluation runs in a background worker context (no request user), the
@@ -182,8 +184,12 @@ with a terminal failed state — there is **no automatic retry**:
   duplicate delivery for the same alert. A claimed dispatch owns its alert for
   a claim lease (15 minutes): a parallel evaluation never re-dispatches an
   in-flight attempt, while a crashed run's claim is recovered by a later
-  evaluation once the lease has expired. Completion metadata is fenced to the
-  owning delivery id, so a superseded run cannot overwrite a newer result.
+  evaluation once the lease has expired. An unclaimed pending marker without a
+  claim or notification timestamp is recoverable immediately. Recovery still
+  requires the rule to be active, unmuted, and currently matching, and starts a
+  fresh dispatch independent of the re-notification interval. Completion
+  metadata is fenced to the owning delivery id, so a superseded run cannot
+  overwrite a newer result.
 - The per-channel outcome is recorded as a typed result:
   `success`, `retryable` (transient-class failure, e.g. SMTP timeout or HTTP 5xx),
   or `terminal` (permanent failure, e.g. rejected credentials or 4xx response),
@@ -201,7 +207,9 @@ with a terminal failed state — there is **no automatic retry**:
 - Re-notification is a *separate, deliberate* feature, not a retry: an alert
   whose delivery failed stays in the inbox, and if the rule's renotification
   interval is configured (or you use **Run now**), a **fresh** dispatch attempt
-  with a new delivery identifier starts on the next evaluation.
+  with a new delivery identifier starts on the next evaluation. **Run now** uses
+  the same evaluation path against the current state and is not an unconditional
+  retry of a completed failed attempt.
 
 #### Filtering on delivery outcome
 

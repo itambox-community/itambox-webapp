@@ -12,7 +12,7 @@ ITAMbox publishes tagged releases on GitHub. The **latest published release is t
 |---|---|
 | `1.3.0` (latest stable) | Current supported target for security reports |
 | `main` | Development state, not a published release; may contain unreleased or unfinished changes |
-| `1.2.x`, `1.1.x`, `1.0.x`, and prereleases (`1.0.0-rc.N` and older) | Superseded by `1.3.0`; no backport guarantee |
+| `1.2.x`, `1.1.x`, `1.0.x`, and prereleases (`1.0.0-rc.N` and older) | Superseded by `1.3.0`; no dedicated fixes and no backport guarantee |
 
 Reports against the latest published release and against current `main` are both welcome. Reports about superseded prereleases are acknowledged, though any fix targets the supported line. Capability maturity grades — Stable, Beta, and Experimental in the [capability maturity guide](itambox/docs/operations/capability-maturity.md) — describe compatibility expectations only. They never waive tenant isolation or any other security requirement.
 

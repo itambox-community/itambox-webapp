@@ -27,7 +27,10 @@ fix is scheduled, dated, or guaranteed.
   release of that line.
 - **A previous minor line may receive a time-boxed window for critical fixes.**
   The window is announced when it opens and does not cover regular defects. No
-  such window is announced for this release.
+  such window is announced for this release. This window covers non-security
+  critical defects; security support is governed separately by the
+  [security policy](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md)
+  and targets only the latest published release.
 - **Fixes on a maintained line ship as patch releases**; the changelog records
   what each patch contains.
 - **Security support is governed separately by the [security policy](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md).**
@@ -97,7 +100,8 @@ Conditional or optional, when relevant:
 - **Background-job defects**: task or schedule, queue state, and sanitized
   worker status.
 - **Capability-specific defects**: capability key, maturity grade, activation
-  mode, and state from `python manage.py capabilities --format json`.
+  mode, and the `active` state and `probe_error` values from
+  `python manage.py capabilities --format json`.
 - **Logs and configuration**: sanitized `app` and `worker` logs around the
   failure and relevant settings such as caching, proxy, and SSO, without secret
   values.
@@ -137,18 +141,20 @@ in Discussions, without commitment:
 - backup tooling, storage, and scheduling, and disaster recovery of the host;
 - custom integrations, scripts, and third-party plugins;
 - importing or cleaning your own data;
-- releases other than the current stable line, forks, and modified builds,
-  except defects covered by an explicitly announced critical-fix window for a
-  previous minor line;
+- releases other than the current stable line (except non-security critical
+  defects covered by an explicitly announced previous-line critical-fix
+  window), forks, and modified builds;
 - any deployment not following the documented production configuration.
 
 ## What this policy does not promise
 
 - No response or fix time, no on-call coverage, no weekend or holiday availability.
-- No fix for a version outside the current stable line, except through an
-  explicitly announced previous-line critical-fix window.
-- No dedicated security fix for a superseded release; security support follows
-  the security policy.
+- No fix for a version outside the current stable line, except non-security
+  critical defects covered by an explicitly announced previous-line
+  critical-fix window.
+- No dedicated security fix for a superseded release; the latest published
+  release is the security-supported target and security support follows the
+  security policy.
 - No assistance recovering a deployment that has no verified backup.
 - No support for Experimental surfaces beyond security fixes.
 

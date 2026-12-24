@@ -23,10 +23,14 @@ availability time is promised.
 ### Which versions are supported, and where do I report a problem?
 
 The current stable minor line receives regular fixes as patch releases. A
-previous minor line receives a time-boxed window for critical fixes only when
+previous minor line may receive a time-boxed window for critical fixes only when
 one is explicitly announced; the [support policy](../policies/support.md)
-currently announces no such window. `main` is the development state, not a
-release, and is not supported for production use. Security support follows
+currently announces no such window. Such a window covers non-security critical
+defects; security support follows
+[SECURITY.md](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md)
+separately and targets only the latest published release. `main` is the
+development state, not a release, and is not supported for production use.
+Security support is governed by
 [SECURITY.md](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md):
 the latest published release is the supported target, and older releases and
 prereleases are superseded. See the [support policy](../policies/support.md) for
@@ -52,7 +56,9 @@ details a useful report includes.
 A feature request is not a commitment. Operating and tuning your deployment
 (including reverse proxy, TLS, worker, cache, and database topology), identity
 provider setup beyond the documented configuration keys, backup tooling, custom
-integrations, data cleanup, and non-latest or modified builds are community-only.
+integrations, data cleanup, modified builds, and releases other than the
+current stable line (except non-security critical defects covered by an
+explicitly announced previous-line critical-fix window) are community-only.
 See [What is community-only](../policies/support.md#what-is-community-only) and
 [What response to expect](../policies/support.md#what-response-to-expect).
 
@@ -76,8 +82,8 @@ A non-responsive SSO button has separate causes. A non-empty
 unmapped tenants, deployment-wide OIDC, and a `default` SAML entry; see
 [Login-page discovery from email domains](../usage/sso-and-mfa.md#login-page-discovery-from-email-domains).
 Provider-specific failures, such as an Authentik OIDC provider with an empty
-`grant_types` list, are listed under
-[SSO & MFA](../usage/sso-and-mfa.md#sso-button-does-nothing-login-returns-429).
+`grant_types` list, are described under
+[SSO & MFA](../usage/sso-and-mfa.md#sso-button-does-nothing-authentik-oidc).
 
 ### Why can't I see or assign records across tenants?
 
@@ -89,20 +95,25 @@ managed); see [RBAC basics](../usage/api-tokens-and-scim.md#rbac-basics).
 Resource Grants are separate: they share one inventory stock pool (component,
 accessory, or consumable stock) with another tenant and grant resource access
 only, never additional user permissions; see
-[Resource Grants](../usage/resource-grants.md). An unbound platform superuser
-operates in system scope without a tenant, while a tenant- or group-bound
-superuser remains limited to that tenant or group container.
+[Resource Grants](../usage/resource-grants.md). Superuser permission checks
+bypass ordinary role grants. In the Resource Grant audit path, an unbound
+platform superuser receives global scope while other superuser bindings are
+limited to their container; that special case is not a general guarantee for
+superuser access in other code paths. Policy wording and actual superuser
+scopes remain subject to maintainer reconciliation.
 
 ### Why is a capability inactive, or why is its maturity badge missing?
 
 Capability state is declared per capability, not per module. Run
 `python manage.py capabilities --format json` for the authoritative capability
-key, grade, activation mode, current state, and deciding source; a probe that
-cannot run is reported as `error` with only the exception type. The compact
-maturity badge is supplementary evidence, not the source of truth: it is
-intentionally absent for Stable capabilities and for surfaces the capability
-registry does not own, so a missing badge does not mean the capability is
-inactive. See [Capability Maturity](../operations/capability-maturity.md) and
+key, maturity grade, activation mode, activation source, boolean `active` state,
+and `probe_error`; a probe that cannot run reports `active: false` with
+`probe_error` set to the exception type, which the table renderer displays as
+`error (<ExceptionType>)`. The compact maturity badge is supplementary evidence,
+not the source of truth: it is intentionally absent for Stable capabilities and
+for surfaces the capability registry does not own, so a missing badge does not
+mean the capability is inactive. See
+[Capability Maturity](../operations/capability-maturity.md) and
 [Capability troubleshooting](../operations/troubleshooting.md#3-a-capability-is-off-or-a-betaexperimental-badge-is-missing).
 
 ## Automation, reports, and notifications
@@ -118,10 +129,18 @@ behavior differ:
   missed occurrence once until the backlog is worked off. Catch-up applies only
   to registered schedules; other tasks are not replayed from a missed occurrence.
   Inspect the failed-task list for errors.
-- **Alerts** need an active rule with attached, enabled channels in the rule's
-  scope. Evaluation runs daily and is state-based; a missed evaluation is not
-  replayed, and the next successful run evaluates the full current state.
-- **Webhooks** need an enabled event rule and endpoint when a new event is
+- **Alerts** are evaluated daily for every active rule, and each evaluation creates
+  or updates `AlertLog` entries from the full current state. Channel notification
+  additionally requires the rule to be unmuted and to have at least one attached,
+  enabled channel in the rule's scope. The registered daily django-q2 schedule
+  uses catch-up: after downtime, missed task occurrences are replayed (oldest
+  missed occurrence, one per scheduling pass). Each execution still evaluates the
+  current state, not the state at the missed time, so historical alerts are not
+  backfilled.
+- **Webhooks** create a delivery when a pending event is processed against an
+  enabled event rule with a usable target: either an attached endpoint or, for a
+  legacy rule, an `action_config.url`. Endpoint state and tenant scope are
+  checked when the pending event is processed, not only when the event is
   recorded. Once a delivery exists, it executes from its stored target snapshot
   (URL, method, headers, secret, and `target_enabled`), so later endpoint or
   rule changes affect new events only.
@@ -136,19 +155,24 @@ then the delivery-specific guidance in
 
 ### How do I redeliver a webhook, or retry an alert notification?
 
-Webhook delivery history offers **Redeliver** for `failed`, `dead`, and
-`success` deliveries. Redelivery creates a new delivery and is allowed while no
-pending claim is live and no future retry is scheduled; a `pending` delivery
-whose claim lease has expired is eligible, while a live claim or scheduled retry
-is refused. The source event must still be retained, or the delivery must be a
-test send. See
+**Webhook delivery history** offers **Redeliver** for `failed`, `dead`, and
+`success` deliveries; its POST action rejects every `pending` delivery. The
+service and REST API accept a `pending` delivery only when its claim lease has
+actually expired; a missing `claim_token` or `claim_expires_at` is treated as an
+active claim, fail-closed. Redelivery creates a new delivery and is refused
+while a live claim or future retry is scheduled. The source event must still be
+retained, or the delivery must be a test send. See
 [Webhooks & Automation](../usage/webhooks-and-automation.md#delivery-tracking-retries-and-redelivery).
 
 Alert channel delivery is single-attempt: a completed failed attempt is final
-and is not retried automatically. A dispatch left `pending` by a crashed run is
-recovered by a later evaluation once its 15-minute claim lease expires; a fresh
-dispatch is started only by a rule's re-notification interval or **Run now**.
-See
+and is not retried automatically. Recovery of a dispatch left `pending` by a
+crashed run is part of a later evaluation and requires the rule to be active,
+unmuted, and still matching the current condition. An unclaimed pending marker
+(no claim or notification timestamp) is recoverable immediately, while a
+claimed dispatch is recoverable only once its 15-minute lease has expired.
+Recovery starts a fresh dispatch independently of the re-notification interval.
+**Run now** uses the same evaluation path against the current state and is not
+an unconditional retry of a completed failed attempt. See
 [Alerts & Notifications](../usage/alerts-and-notifications.md#delivery-semantics-single-attempt-policy).
 
 ### Why don't I receive email notifications or password resets?
