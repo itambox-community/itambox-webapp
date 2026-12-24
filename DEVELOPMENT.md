@@ -11,16 +11,21 @@
 python -m pip install "uv==0.14.0"
 uv sync --locked --group dev
 
-# Run migrations
+# Select development settings before loading .env, then run migrations
 cd itambox
+export ITAMBOX_ENV=dev
 uv run --locked --group dev python manage.py migrate
 
 # Seed sample data (400+ records across all models)
 uv run --locked --group dev python manage.py seed_data
 
-# Start dev server
-ITAMBOX_DEBUG=true uv run --locked --group dev python manage.py runserver
+# Start dev server with the explicitly selected development settings
+uv run --locked --group dev python manage.py runserver
 ```
+
+The settings module is selected from the process environment before `.env` is
+read. Export `ITAMBOX_ENV=dev` in the shell (or prefix each command with it);
+setting it only in `.env` is too late and otherwise falls back to production.
 
 `pyproject.toml` is the sole direct dependency source and `uv.lock` is the
 canonical exact resolution for contributors, CI, and Docker. The `dev` group
@@ -211,9 +216,11 @@ PATCH  /api/subscriptions/subscriptions/{id}/status/  # Status-only update
 
 The suite uses `pytest` (pytest-django). Run all commands from `itambox/`.
 
-> **PostgreSQL is required.** Tests need a running PostgreSQL instance on port
-> `5433` — the project uses a disposable Postgres container for local testing.
-> SQLite is rejected at settings load, so the suite will not run without it.
+> **PostgreSQL is required.** Tests use the `ITAMBOX_DB_*` connection from `.env`;
+> the supplied configuration and local Docker example use port `5432`. PostgreSQL
+> 16 or 18 is supported, and the database user must be able to create test databases
+> and install the required extensions. SQLite is rejected at settings load, so the
+> suite will not run without PostgreSQL.
 
 ```bash
 # Run all tests
