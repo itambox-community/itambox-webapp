@@ -4,7 +4,7 @@
 
 ## Related issue
 
-<!-- Use `Closes #123`, `Fixes #123`, or link the relevant discussion. -->
+<!-- Reference a public GitHub issue or pull request only (`Closes #123`, `Fixes #123`, `#123`). Do not include internal issue-tracker identifiers, private issue keys, or links to internal tools. Leave blank when no public GitHub issue exists. -->
 
 ## Change type
 
