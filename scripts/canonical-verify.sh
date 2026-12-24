@@ -59,7 +59,7 @@ BASE_REF=""
 PY_BIN="${PYTHON:-python3.12}"
 
 usage() {
-  sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,47p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -583,7 +583,20 @@ step_docker_image_build() {
 }
 
 step_docker_smoke() {
-  ./scripts/docker-smoke-test.sh
+  # The smoke test generates ephemeral secrets and passes them to Compose via
+  # --env-file. Compose interpolates ${VAR} from the shell environment before
+  # the env file, so the runner's own ITAMBOX_DB_* values would override the
+  # generated smoke database password and make the app fail authentication.
+  # CI runs this script in a job with no ITAMBOX_* environment; reproduce that.
+  env \
+    -u ITAMBOX_ENV \
+    -u ITAMBOX_DB_NAME \
+    -u ITAMBOX_DB_USER \
+    -u ITAMBOX_DB_PASSWORD \
+    -u ITAMBOX_DB_HOST \
+    -u ITAMBOX_DB_PORT \
+    -u ITAMBOX_DB_SSLMODE \
+    ./scripts/docker-smoke-test.sh
 }
 
 # ---------------------------------------------------------------------------
