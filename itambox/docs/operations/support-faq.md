@@ -236,7 +236,8 @@ recorded in the [upgrade qualification record](../operations/upgrade-qualificati
 yet. Follow [Updating a deployment](../operations/upgrades.md) for the 1.3.0
 configuration defaults, and run
 `python manage.py migration_baseline_preflight --format=json` against the
-intended database before proceeding; see the
+intended database before proceeding and again after `migrate`, where
+`current-normalized-baseline` is required; see the
 [upgrade policy](../policies/upgrade.md) and
 [Upgrade or restore troubleshooting](../operations/troubleshooting.md#7-after-an-upgrade-or-restore).
 

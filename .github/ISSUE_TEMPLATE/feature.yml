@@ -10,6 +10,10 @@ body:
         A feature request is not a commitment, roadmap item, or assignment.
         For usage questions, use
         [GitHub Discussions](https://github.com/itambox-community/itambox-webapp/discussions).
+
+        Never include secrets, tokens, credentials, customer or tenant data,
+        database dumps, backups, environment files, or encryption keys. Use
+        synthetic or redacted data in examples.
   - type: textarea
     id: problem
     attributes:

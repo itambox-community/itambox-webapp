@@ -50,14 +50,33 @@ Do all of the following before changing the running deployment:
    taken together, as defined in [Backup and restore](../operations/backup-restore.md).
    A database dump without the matching secrets and media is not a rollback source.
 5. **Run the preflight** from the candidate against the intended database:
-   `manage.py migration_baseline_preflight --format=json`. A non-zero exit is a
-   stop condition. The database is not at a recognized state: restore the
-   verified predecessor and investigate. Do not proceed.
-6. **Rehearse on a restored copy** of production when the release changes
+   `manage.py migration_baseline_preflight --format=json`. Interpret the result
+   against whether the target adds migrations:
+    - If the target adds no migrations, require exit `0` with
+      `current-normalized-baseline`. Any non-zero result is a stop condition:
+      restore the verified predecessor and investigate; do not proceed.
+    - If the target adds migrations, a database at a supported origin on the
+      normalized baseline that has not yet run the candidate's migration
+      executor reports `partial-post-transition-state` (exit `1`) with the set
+      of `missing_ids` exactly equal to the migrations added by the target; a
+      database at the manifest's named `supported-predecessor-beta5` state
+      reports exit `0`. Those expected predecessor shapes, and exit `0` with
+      `current-normalized-baseline` where no migrations remain, are safe to
+      migrate through the ordinary migration executor. The
+      `partial-post-transition-state` case is the only non-zero result that
+      permits proceeding. Any other non-zero result is a stop condition: restore
+      the verified predecessor and investigate; do not proceed. That allowance
+      applies only to a database at a supported origin that has not yet run the
+      candidate's migration executor; after a failed or interrupted migration
+      attempt, restore first.
+6. **Verify after migration.** After `migrate`, rerun the preflight and require
+   `current-normalized-baseline` (exit `0`) before admitting traffic. Any other
+   result is a stop condition; follow the rollback plan below.
+7. **Rehearse on a restored copy** of production when the release changes
    migrations, storage, or encryption. The
    [recovery qualification drill](../operations/recovery-drill.md) is the
    procedure the project uses; you may follow it on your own copy.
-7. **Plan a maintenance window.** The application and worker are stopped during
+8. **Plan a maintenance window.** The application and worker are stopped during
    migration. Migrations are not guaranteed to be compatible with the old
    application.
 

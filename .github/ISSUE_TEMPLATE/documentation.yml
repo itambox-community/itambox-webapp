@@ -3,6 +3,12 @@ description: Suggest a correction or improvement to ITAMbox documentation
 title: "[Docs]: "
 labels: [documentation]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Never include secrets, tokens, credentials, customer or tenant data,
+        database dumps, backups, environment files, or encryption keys. Use
+        synthetic or redacted data in quotes and examples.
   - type: input
     id: location
     attributes:

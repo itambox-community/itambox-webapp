@@ -635,7 +635,9 @@ back. Collapsed duplicate rows are not resurrected.
 
 6. Run the read-only recognition preflight described below against the intended
    database before allowing the candidate to perform any migration work,
-   regardless of whether the target changes the migration baseline.
+   regardless of whether the target changes the migration baseline, and rerun it
+   after `migrate`; the post-migration result must be
+   `current-normalized-baseline`.
 
 ## Migration baseline recognition preflight
 
@@ -651,29 +653,42 @@ uv run --locked --no-sync python manage.py migration_baseline_preflight --format
 ```
 
 The command reads only first-party migration-recorder rows and the checked
-runtime manifest. Exit code `0` attests recorder-row recognition only: it does
-not prove schema or data parity and cannot detect rows created with `migrate
---fake`, `--fake-initial`, or direct recorder SQL. Exit code `0` covers two
-recognized shapes:
+runtime manifest. It attests to recorder-row recognition only: it does not prove
+schema or data parity and cannot detect rows created with `migrate --fake`,
+`--fake-initial`, or direct recorder SQL.
 
-- `current-normalized-baseline`: every replaced prerelease identity, every
-  migration of the named baseline and every current app leaf is recorded; no
-  migration action is required. A fresh install and a finished upgrade of the
-  declared origin end in this same recorder state.
-- A supported predecessor state declared in the checked manifest: the named
-  `supported-predecessor-beta5` state, the recorder of a database that has not
-  yet applied the post-transition migrations. A database that already records
-  those migrations reports `current-normalized-baseline`. A database at the
-  named predecessor state is recognized and safe to upgrade with the ordinary
-  migration executor; the migration itself is still required.
+**Before migration.** The expected result depends on whether the target release
+adds migrations:
 
-A non-zero result is a stop condition. It distinguishes a partial normalized
-baseline (for example a database that never ran the replacement layer, or only
-part of it), an incomplete or interrupted post-transition state, empty/unmigrated
-databases, and unknown or mixed first-party rows — including the states of every
-earlier prerelease, which are not supported origins. Remediation is to restore
-the verified predecessor and investigate the schema/data evidence as directed by
-the state.
+- **Target adds no migrations:** require exit code `0` with
+  `current-normalized-baseline`. Any non-zero result is a stop condition: do not
+  run migrations or admit the candidate; restore the verified predecessor and
+  investigate.
+- **Target adds migrations:** a database at a supported origin on the normalized
+  baseline that has not yet run the candidate's migration executor reports
+  `partial-post-transition-state` with exit code `1`, and the set of
+  `missing_ids` is exactly the migrations added between the origin and the
+  target. A database at the manifest's named `supported-predecessor-beta5`
+  state instead reports exit code `0` with that state. Both are expected
+  predecessor shapes and still require the ordinary migration executor; proceed
+  only for one of them, or for exit code `0` with `current-normalized-baseline`
+  where no migrations remain to apply.
+- **Stop conditions:** every other non-zero result before migration is a stop
+  condition. This includes a partial normalized baseline (for example a
+  database that never ran the replacement layer, or only part of it), an
+  incomplete or interrupted post-transition state whose `missing_ids` are not
+  exactly the migrations added by the target, empty/unmigrated databases, and
+  unknown or mixed first-party rows — including the states of every earlier
+  prerelease, which are not supported origins. Remediation is to restore the
+  verified predecessor and investigate the schema/data evidence as directed by
+  the state. The `partial-post-transition-state` allowance applies only to a
+  database at the declared origin that has not yet run the candidate's migration
+  executor. After any failed or interrupted migration attempt, restore first as
+  described below; do not treat a recorder mismatch as permission to proceed.
+
+**After migration.** Require exit code `0` with
+`current-normalized-baseline`. Any other result is a stop condition: do not
+admit traffic, inspect the stack, and follow the rollback plan.
 
 The command does not validate that an image or running process matches a
 caller-declared revision. Bind the exact full Git SHA to the immutable image or
@@ -723,9 +738,29 @@ git checkout --detach "$TARGET_REVISION"
 # Build the new application and frontend assets from source.
 docker compose build --pull
 
-# Recognize the migration baseline before any migration work; a non-zero exit
-# is a stop condition.
-docker compose run --rm app python manage.py migration_baseline_preflight --format=json
+# Set to the sorted, comma-separated migration IDs added by the target release,
+# for example:
+# EXPECTED_PENDING_IDS='assets.0009_remove_library_management_kind, extras.0008_remove_library_management_kind'
+# Leave empty when the target introduces no migrations. Derive the IDs from the
+# target release's notes or the added migration files.
+EXPECTED_PENDING_IDS=''
+
+# Recognize the migration baseline before any migration work. Exit 0 is
+# accepted; exit 1 is accepted only for partial-post-transition-state whose
+# missing_ids are exactly EXPECTED_PENDING_IDS. Every other result is a stop.
+set +e
+PREFLIGHT_OUTPUT=$(docker compose run --rm -T app python manage.py migration_baseline_preflight)
+PREFLIGHT_STATUS=$?
+set -e
+printf '%s\n' "$PREFLIGHT_OUTPUT"
+if ((PREFLIGHT_STATUS != 0)); then
+  PREFLIGHT_STATE=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^state: //p')
+  PREFLIGHT_MISSING=$(printf '%s\n' "$PREFLIGHT_OUTPUT" | sed -n 's/^missing_ids: //p')
+  if [[ "$PREFLIGHT_STATE" != "partial-post-transition-state" || -z "$EXPECTED_PENDING_IDS" || "$PREFLIGHT_MISSING" != "$EXPECTED_PENDING_IDS" ]]; then
+    echo "Migration preflight is not a recognized pre-migration state for this target; stop and restore the verified predecessor." >&2
+    exit "$PREFLIGHT_STATUS"
+  fi
+fi
 
 # Stop writers, migrate with the new image, and restart.
 writers_stopped=true
@@ -734,12 +769,18 @@ docker compose run --rm app python manage.py migrate
 docker compose up -d
 writers_stopped=false
 
+# Require the normalized baseline after migration; any non-zero exit is a stop
+# condition and the failure trap keeps traffic off the candidate.
+docker compose run --rm -T app python manage.py migration_baseline_preflight
+
 # Inspect startup after the deployment.
 docker compose ps
 docker compose logs --tail=100 app worker
 ```
 
-`collectstatic` runs while the application image is built, so the included stack does not need a separate post-deployment collection step.
+The Compose script uses the table output so it can compare the `state` and
+`missing_ids` lines; `--format=json` returns the same result in machine-readable
+form. `collectstatic` runs while the application image is built, so the included stack does not need a separate post-deployment collection step.
 
 ## Post-upgrade notes
 

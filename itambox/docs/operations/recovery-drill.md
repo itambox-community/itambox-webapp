@@ -82,7 +82,11 @@ predecessor is expected to report `supported-predecessor-beta5` (zero:
 recognized supported starting point, migration required)
 before the normal candidate migration; after that migration completes, rerun the
 gate and require `current-normalized-baseline` (zero). Every future release must
-run the gate before any migration writes and stop on every non-zero result. The command only reads `django_migrations` and cannot detect a
+run the gate before any migration writes and treat a non-zero result as a stop,
+except the documented pending-migration predecessor state for a target that adds
+migrations; see
+[Updating a deployment](upgrades.md#migration-baseline-recognition-preflight)
+for that distinction and the post-migration requirement. The command only reads `django_migrations` and cannot detect a
 failed non-atomic migration whose operations ran before its recorder row committed.
 For any interrupted or failed run, restore first and compare schema, data, and
 protected-canary evidence; do not infer safety from a missing recorder row.

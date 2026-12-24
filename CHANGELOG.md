@@ -8,7 +8,7 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
-- **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and all forms prohibit sharing secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
+- **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and every issue form warns reporters not to include secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
 
 ## [1.3.0] - 2026-12-23
 

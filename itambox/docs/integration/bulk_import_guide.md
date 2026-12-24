@@ -326,6 +326,7 @@ Examples of supported routes (the allowlist can differ by revision):
 - `/import/assets/assettype/` — Asset Types
 - `/import/assets/manufacturer/` — Manufacturers
 - `/import/inventory/accessory/` — Accessories
+- `/import/inventory/component/` — Components
 - `/import/inventory/consumable/` — Consumables
 - `/import/organization/location/` — Locations
 - `/import/organization/assetholder/` — Asset Holders
@@ -334,6 +335,6 @@ Examples of supported routes (the allowlist can differ by revision):
 
 ### Allowlist
 
-Import is an **allowlist**. A model is importable only when it is declared importable in `core/data_transfer.py` and has a curated import form registered with `@register_import_form`; a contract test keeps both in lockstep and fails for any model without an explicit declaration. Every other model, including everything not listed above, answers **404** on the import route.
+Import is an **allowlist**. A model is importable only when it is declared importable in `core/data_transfer.py` and has a curated import form registered with `@register_import_form`; a contract test keeps both in lockstep and fails for any model without an explicit declaration. The routes above are examples of supported models, not an exhaustive list. Every model that does not meet the allowlist conditions — including any model not shown above — answers **404** on the import route.
 
 Records that a workflow owns (assignments, custody receipts, signing sessions, disposals, seat and stock assignments), authentication and access-control data, and system or generated records are never importable. Create them through their screens or the API so their lifecycle rules apply.

@@ -72,7 +72,9 @@ optional fields apply only when relevant; write "Not applicable" where a
 conditional field does not apply. A report that omits required information
 cannot be assessed and may be closed until it is supplied.
 
-Required:
+### Bug reports
+
+Required for the bug report form:
 
 1. **The exact version**, from `/api/status/`, the login page, or the footer.
 2. **The exact artifact**: for a pulled official image, the full
@@ -86,7 +88,7 @@ Required:
 4. **Reproduction steps** from a known state, the **expected behavior**, and the
    **observed behavior**.
 
-Conditional or optional, when relevant:
+Conditional or optional for bug reports, when relevant:
 
 - **UI defects**: browser and version, operating system, and relevant display
   or accessibility settings.
@@ -107,6 +109,20 @@ Conditional or optional, when relevant:
   database and media snapshots came from the same backup set, the first restore
   error, `python manage.py showmigrations --plan` output, and whether an
   encrypted field and an API token created before the backup still verify.
+
+### Other issue forms
+
+- **Feature requests** require the practical problem and use case, the current
+  workflow or workaround, and the proposed behavior; alternatives considered and
+  implementation ideas are optional.
+- **Documentation changes** require the page and section or anchor, the type of
+  change, the current text or behavior, and the proposed correction or addition;
+  the affected audience or workflow and the documentation version are optional.
+- **Performance reports** require the operation or endpoint, the exact version,
+  the exact artifact and installation, the dataset and environment, the
+  reproduction and measurement method, the observed measurements, and the
+  expected or comparison measurement; conditional diagnostics and hypotheses are
+  optional.
 
 Use synthetic or redacted data. Never attach a database dump, a backup, an `.env`
 file, an encryption key, or a token to an issue.
