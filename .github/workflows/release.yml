@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/release.yml"
-      - ".github/ISSUE_TEMPLATE/bug_report.md"
+      - ".github/ISSUE_TEMPLATE/*.yml"
       - "CHANGELOG.md"
       - "Dockerfile"
       - "docker-compose.yml"

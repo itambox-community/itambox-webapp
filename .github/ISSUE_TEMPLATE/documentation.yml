@@ -1,0 +1,55 @@
+name: Documentation Change
+description: Suggest a correction or improvement to ITAMbox documentation
+title: "[Docs]: "
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never include secrets, tokens, credentials, customer or tenant data,
+        database dumps, backups, environment files, or encryption keys. Use
+        synthetic or redacted data in quotes and examples.
+  - type: input
+    id: location
+    attributes:
+      label: Page and section or anchor
+      description: Provide the documentation URL or repository path plus the section heading or anchor.
+      placeholder: itambox/docs/operations/installation.md#configuration
+    validations:
+      required: true
+  - type: dropdown
+    id: change_type
+    attributes:
+      label: Type of change
+      options:
+        - Incorrect or outdated technical information
+        - Missing information
+        - Unclear wording or structure
+        - Broken link or example
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text or behavior
+      description: Quote the relevant text or describe the missing content and link/example problem. Remove any private data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed correction or addition
+      description: Provide replacement wording, the missing explanation, or a corrected example. Include the source or command output that supports technical claims where available.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Affected audience or workflow (optional)
+      description: Explain who could be misled or blocked and which installation, upgrade, restore, or usage workflow is affected.
+  - type: textarea
+    id: version
+    attributes:
+      label: Documentation version or commit (optional)
+      description: Identify the release, branch, or full commit you reviewed if it matters for the correction.

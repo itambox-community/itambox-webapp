@@ -88,9 +88,10 @@ users.scim_provisioning             stable   always-on  active    always        
 (* marks security-critical capabilities, which cannot be deactivated.)
 
 A capability whose probe cannot run (for example because the database is
-unreachable) is reported as `error` with the exception *type* only — never the
-exception message, so a failing probe cannot leak a credential into a terminal
-or log shipper.
+unreachable) reports `active: false` with `probe_error` set to the exception
+*type* in JSON output, which the table renders as `error (<ExceptionType>)` —
+never the exception message, so a failing probe cannot leak a credential into a
+terminal or log shipper.
 
 ## What this page does not cover
 

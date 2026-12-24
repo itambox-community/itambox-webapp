@@ -3,7 +3,7 @@
 ## Quick Start
 
 1. **Python Requirements**: ITAMbox requires Python 3.12; 3.13 is not yet supported, and 3.12 is the canonical interpreter for CI, Docker, lint, and native Windows development (see the [Python version policy](CONTRIBUTING.md#python-version-policy)).
-2. **Database Requirements**: ITAMbox requires PostgreSQL 16 or newer. Primary CI lanes run PostgreSQL 18, with a PostgreSQL 16 compatibility lane. Ensure a server is active locally or accessible.
+2. **Database Requirements**: ITAMbox strictly requires a running PostgreSQL 16 or 18 database; the bundled Compose stack and primary test lanes run 18, with a compatibility lane on 16. Ensure a server is active locally or accessible.
 3. **Environment Variables**: Copy `.env.example` to `.env` and configure the PostgreSQL connection credentials (e.g., `ITAMBOX_DB_ENGINE=django.db.backends.postgresql`, `ITAMBOX_DB_NAME`, `ITAMBOX_DB_USER`, `ITAMBOX_DB_PASSWORD`, `ITAMBOX_DB_HOST`, `ITAMBOX_DB_PORT`).
 
 ```bash
@@ -218,7 +218,7 @@ The suite uses `pytest` (pytest-django). Run all commands from `itambox/`.
 
 > **PostgreSQL is required.** Tests use the `ITAMBOX_DB_*` connection from `.env`;
 > the supplied configuration and local Docker example use port `5432`. PostgreSQL
-> 16 or newer is supported, and the database user must be able to create test databases
+> 16 or 18 is supported, and the database user must be able to create test databases
 > and install the required extensions. SQLite is rejected at settings load, so the
 > suite will not run without PostgreSQL.
 

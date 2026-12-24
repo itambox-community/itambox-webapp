@@ -168,7 +168,7 @@ These are only applied when `ITAMBOX_ENV=prod` (or `ITAMBOX_DEBUG=False`). Leave
 
 #### 2.2.6 Database ⚠️ prod-critical
 
-PostgreSQL 16 or newer is required. The bundled Compose stack and the primary test
+PostgreSQL 16 or 18 is required. The bundled Compose stack and the primary test
 lanes run PostgreSQL 18; a PostgreSQL 16 compatibility lane keeps the major
 version existing installations run under test. Older major versions (15 and
 below) are not supported. The `btree_gist` and `pg_trgm` extensions must be

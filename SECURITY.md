@@ -6,13 +6,13 @@ ITAMbox is an open-source, self-hosted IT asset management application. `1.0.0` 
 
 ## Supported versions
 
-ITAMbox publishes tagged releases on GitHub. The **latest published release is the current supported target**; older releases and prereleases are superseded by it and do not receive dedicated fixes.
+ITAMbox publishes tagged releases on GitHub. The **latest published release is the current supported target** for security reports; older releases and prereleases are superseded by it and do not receive dedicated security fixes.
 
 | Target | Status |
 |---|---|
 | `1.3.0` (latest stable) | Current supported target for security reports |
 | `main` | Development state, not a published release; may contain unreleased or unfinished changes |
-| `1.2.x`, `1.1.x`, `1.0.x`, and prereleases (`1.0.0-rc.N` and older) | Superseded by `1.3.0`; no backport guarantee |
+| `1.2.x`, `1.1.x`, `1.0.x`, and prereleases (`1.0.0-rc.N` and older) | Superseded by `1.3.0`; no dedicated security fixes and no backport guarantee |
 
 Reports against the latest published release and against current `main` are both welcome. Reports about superseded prereleases are acknowledged, though any fix targets the supported line. Capability maturity grades — Stable, Beta, and Experimental in the [capability maturity guide](itambox/docs/operations/capability-maturity.md) — describe compatibility expectations only. They never waive tenant isolation or any other security requirement.
 
@@ -50,4 +50,4 @@ Report privately and give maintainers a reasonable opportunity to assess and fix
 
 Deployment hardening is the operator's responsibility and is documented separately: secret and key management, TLS termination, proxy and rate-limit configuration, backup protection, and shared-cache requirements live in the [deployment security guide](itambox/docs/security/deployment-security.md) and the [installation guide](itambox/docs/operations/installation.md). Findings are assessed against that documented deployment model.
 
-Maintainers assess reproducibility, impact, and next steps as availability permits. Response and remediation times are not guaranteed during the prerelease period.
+Maintainers assess reproducibility, impact, and next steps as availability permits. Response and remediation times are not guaranteed.

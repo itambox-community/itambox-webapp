@@ -23,7 +23,7 @@
   <a href="https://github.com/itambox-community/itambox-webapp/actions/workflows/ci.yml"><img src="https://github.com/itambox-community/itambox-webapp/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <img src="https://img.shields.io/badge/status-stable-2ea44f.svg" alt="Stable release">
   <img src="https://img.shields.io/badge/python-3.12-3776ab.svg" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/database-PostgreSQL%2016%2B-4169e1.svg" alt="PostgreSQL 16 or newer">
+  <img src="https://img.shields.io/badge/database-PostgreSQL%2016%20or%2018-4169e1.svg" alt="PostgreSQL 16 or 18">
 </p>
 
 <p align="center">
@@ -100,7 +100,7 @@ Images include build-provenance and SPDX SBOM attestations. You can also run ITA
 
 ## Tech stack
 
-- **Backend:** Django 5.2, Python 3.12, PostgreSQL 16+
+- **Backend:** Django 5.2, Python 3.12, PostgreSQL 16 or 18
 - **Frontend:** Server-rendered Tabler UI with HTMX, TypeScript, and SCSS
 - **APIs:** Django REST Framework + drf-spectacular (OpenAPI) and Strawberry GraphQL (read-only)
 - **Async & caching:** django-q2 (PostgreSQL ORM broker) and Valkey/Redis
@@ -112,7 +112,7 @@ The current release is `1.3.0` (stable `1.3.x` line). Upgrade paths and version 
 ## Community & security
 
 - Questions, ideas, and feedback: [GitHub Discussions](https://github.com/itambox-community/itambox-webapp/discussions)
-- Bug reports: [Issue tracker](https://github.com/itambox-community/itambox-webapp/issues/new?template=bug_report.md)
+- Bug reports: [Issue form](https://github.com/itambox-community/itambox-webapp/issues/new?template=bug.yml)
 - Security vulnerabilities: Do not open a public issue. Follow [SECURITY.md](SECURITY.md) or email [security@itambox.dev](mailto:security@itambox.dev).
 
 ## License

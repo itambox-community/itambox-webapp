@@ -1,0 +1,76 @@
+name: Performance Report
+description: Report a reproducible performance problem with measurements
+title: "[Performance]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Provide comparable measurements and a reproducible workload. Do not
+        include secrets, customer or tenant data, database dumps, backups,
+        environment files, or encryption keys. Use synthetic or redacted data.
+  - type: textarea
+    id: operation
+    attributes:
+      label: Operation or endpoint
+      description: Identify the exact UI workflow, URL, HTTP method and endpoint, management command, or background task being measured.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ITAMbox version
+      description: Exact version from `/api/status/`, the login page, or the footer.
+      placeholder: 1.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: artifact
+    attributes:
+      label: Exact artifact and installation
+      description: Provide the full image `name@sha256:...` digest, or local image ID plus full source commit and "locally built", or `git rev-parse HEAD` for source. Include the installation method.
+    validations:
+      required: true
+  - type: textarea
+    id: dataset
+    attributes:
+      label: Dataset and environment
+      description: Describe record counts, relevant data shape, PostgreSQL major version and bundled/external deployment, worker/cache configuration, and available compute resources. Use approximate or synthetic figures where appropriate.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction and measurement method
+      description: List the exact steps, warm-up and repeated-run method, measurement tool, and relevant sanitized query or profile output. Include raw HTTP requests for API measurements.
+      render: Text
+    validations:
+      required: true
+  - type: textarea
+    id: measurements
+    attributes:
+      label: Observed measurements
+      description: Provide observed latency, duration, memory, queue, or resource measurements with units, sample count, and variability. Include timestamps or percentiles where relevant.
+      placeholder: |
+        10 runs after 2 warm-up runs:
+        - median: ... ms
+        - p95: ... ms
+        - min/max: ... / ... ms
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected or comparison measurement
+      description: Provide the expected budget or a measurement from a comparable version, dataset, and environment. Explain why the difference is significant.
+    validations:
+      required: true
+  - type: textarea
+    id: conditions
+    attributes:
+      label: Conditional diagnostics (optional)
+      description: For relevant cases, include browser/OS, Python/Django versions, capability details from `python manage.py capabilities --format json`, or `qcluster`/queue state. Write "Not applicable" for unused categories.
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Suspected cause or proposed experiment (optional)
+      description: Include only evidence-backed hypotheses or a useful comparison experiment. A finished solution is not required.
