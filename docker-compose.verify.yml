@@ -55,6 +55,7 @@ services:
         condition: service_healthy
     environment:
       <<: *db-env
+      PYTEST_WORKERS: ${PYTEST_WORKERS:-auto}
     volumes:
       - .:/workspace
       - /var/run/docker.sock:/var/run/docker.sock

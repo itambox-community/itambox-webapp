@@ -27,6 +27,17 @@
 #   --list-phases     Print the available phases and exit
 #   -h, --help        Print this help and exit
 #
+# Environment:
+#   ITAMBOX_DB_NAME, ITAMBOX_DB_USER, ITAMBOX_DB_PASSWORD, ITAMBOX_DB_HOST,
+#   ITAMBOX_DB_PORT, ITAMBOX_DB_SSLMODE  PostgreSQL target (CI uses
+#                     itambox_ci / itambox_ci / itambox_ci / postgres:5432).
+#   PYTEST_WORKERS    xdist worker count for the parallel lane (default: auto,
+#                     which is what CI runs). Lower it on a host below the
+#                     documented 8 GiB so branch coverage measurement stays
+#                     inside the memory limit; the test partition is unchanged.
+#   GH_TOKEN          Optional read access for the architecture issue-state
+#                     refresh; without it that one step records UNAVAILABLE.
+#
 # Exit status: 0 when every executed check passed, 1 when at least one check
 # failed, 2 when the environment does not satisfy the canonical requirements.
 #
@@ -38,7 +49,8 @@ set -Eeuo pipefail
 
 ALL_PHASES="gates backend lint docs frontend security docker pg16 qualification"
 DEFAULT_PHASES="gates backend lint docs frontend security docker"
-UNAVAILABLE_RC=3
+# Distinct from any tool exit code: pytest itself exits 3 on an internal error.
+UNAVAILABLE_RC=42
 
 REPO=""
 ARTIFACTS=""
@@ -298,7 +310,7 @@ step_pytest_parallel() {
   uv run --locked --no-sync pytest \
     -o addopts="--tb=short -p no:warnings" \
     --create-db \
-    -n auto --dist=loadscope -m 'not serial_only' \
+    -n "${PYTEST_WORKERS:-auto}" --dist=loadscope -m 'not serial_only' \
     --cov=. --cov-fail-under=0 \
     --cov-config=../pyproject.toml \
     --cov-report=term-missing:skip-covered \

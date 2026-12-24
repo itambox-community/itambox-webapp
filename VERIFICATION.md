@@ -34,13 +34,21 @@ last column; base images carry a tag and a SHA-256 digest.
 
 | Container | Default limit | Override | Notes |
 |---|---|---|---|
-| `verify` | 8 GiB | `ITAMBOX_VERIFY_MEMORY` | The verified floor is the 8 GiB default; 4 GiB is the tested minimum on a 4 vCPU host with a 4 GiB pytest fan-out. Below that the coverage lanes can be OOM-killed again. |
+| `verify` | 8 GiB | `ITAMBOX_VERIFY_MEMORY` | The default matches what the parallel lane needs with `-n auto` on 4 CPUs: the four xdist workers each import Django and measure branch coverage, and a 4 GiB limit OOM-kills workers mid-run. |
 | `postgres` / `postgres16` | 1 GiB | `ITAMBOX_DB_MEMORY` | One disposable cluster per run; the suite creates and drops its own test databases. |
 
 The verification container needs 4 CPUs in practice (`pytest -n auto` spawns
-one worker per visible CPU). The run also needs roughly 4 GiB of free disk for
-the image, the Python virtual environment, `node_modules` and the production
-image the Docker checks build.
+one worker per visible CPU). On a host that cannot give the container 8 GiB,
+keep the memory limit at 4 GiB and lower the worker count instead —
+`PYTEST_WORKERS=2` runs the identical test partition (same `-m` selection,
+same `--dist=loadscope` scheduling) with roughly half the worker memory:
+
+```bash
+PYTEST_WORKERS=2 docker compose -f docker-compose.verify.yml run --rm verify
+```
+
+The run also needs roughly 4 GiB of free disk for the image, the Python virtual
+environment, `node_modules` and the production image the Docker checks build.
 
 ## Provisioning
 

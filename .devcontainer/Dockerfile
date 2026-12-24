@@ -44,11 +44,13 @@ RUN apt-get update \
       libpq-dev \
       libsasl2-dev \
       libssl-dev \
+      python3 \
       python3.12 \
       python3.12-dev \
       python3.12-venv \
       xmlsec1 \
       xz-utils \
+ && ln -sf /usr/bin/python3.12 /usr/local/bin/python \
  && rm -rf /var/lib/apt/lists/*
 
 # Node.js 26, verified against the published SHA-256.
