@@ -89,9 +89,9 @@ users.scim_provisioning             stable   always-on  active    always        
 
 A capability whose probe cannot run (for example because the database is
 unreachable) reports `active: false` with `probe_error` set to the exception
-*type* in JSON output, which the table renders as `error` — never the exception
-message, so a failing probe cannot leak a credential into a terminal or log
-shipper.
+*type* in JSON output, which the table renders as `error (<ExceptionType>)` —
+never the exception message, so a failing probe cannot leak a credential into a
+terminal or log shipper.
 
 ## What this page does not cover
 

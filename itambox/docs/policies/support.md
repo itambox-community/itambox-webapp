@@ -10,11 +10,6 @@ availability is promised. Vulnerability reporting has its own channel and rules
 in the [security policy](https://github.com/itambox-community/itambox-webapp/blob/main/SECURITY.md), which this page does not
 replace.
 
-!!! note "Pre-release status"
-    Until `v1.0.0` is published, the security policy governs prerelease support:
-    the latest published prerelease is the supported target. This policy takes
-    effect with `v1.0.0`.
-
 ## What "supported" means
 
 A supported release is one for which a defect report is accepted as a regression

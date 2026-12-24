@@ -246,7 +246,7 @@ from local custom fields or fieldsets.
 | Column | Required | Type | Description |
 |--------|----------|------|-------------|
 | `name` | Yes | String | Component name |
-| `manufacturer` | Yes | Relational | Manufacturer name, slug, or ID |
+| `manufacturer` | Yes | Relational | Manufacturer name or slug |
 | `category` | No | Relational | Component category that applies to components |
 | `supplier` | No | Relational | Supplier |
 | `part_number` | No | String | Manufacturer part number |

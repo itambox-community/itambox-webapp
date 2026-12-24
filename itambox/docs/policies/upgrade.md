@@ -28,8 +28,11 @@ those procedures serve.
 
 Migrations are written and rehearsed against one predecessor. A migration may
 assume the data shape its predecessor left, may be irreversible, and may be
-replaced by a later squash. The project tests the one pair it declares and does
-not imply the rest.
+replaced by a later squash. Where a qualification run is recorded in the
+[qualification record](../operations/upgrade-qualification.md), the project
+tests the declared pair and does not imply the rest. A declared origin without
+a recorded run is an open release-process finding, not evidence of
+qualification.
 
 ## Before you upgrade
 

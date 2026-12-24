@@ -109,12 +109,16 @@ proposed for repair as `TenantResourceGrant` payloads via `--proposals`.
   `extras.change_webhookendpoint`). Also check the `EventRule.enabled` flag,
   the `WebhookEndpoint` URL/secret, and the worker.
 - **No alert emails** — alert-rule evaluation is daily, not continuous, and
-  channel delivery failures are logged, not retried. Alert-channel email uses
+  channel delivery failures are logged, not retried. Alert-channel email takes
+  its primary SMTP host, port, credentials, STARTTLS setting, and sender from
   the database-backed **SMTP Outbound Email** settings (`EmailSettings`), not
-  the global `ITAMBOX_EMAIL_*` settings. Check that the rule is unmuted and has
-  an attached, enabled email channel in its own scope, verify those settings,
-  and inspect the logs for the channel delivery attempt. Password-reset and
-  other Django mail use `ITAMBOX_EMAIL_*` (see **Email generally broken**).
+  from the global `ITAMBOX_EMAIL_*` connection values. The SMTP backend still
+  uses the global timeout and implicit-SSL defaults, so `ITAMBOX_EMAIL_TIMEOUT`
+  and `ITAMBOX_EMAIL_USE_SSL` remain relevant to this path. Check that the rule
+  is unmuted and has an attached, enabled email channel in its own scope, verify
+  those settings, and inspect the logs for the channel delivery attempt.
+  Password-reset and other Django mail use the full `ITAMBOX_EMAIL_*`
+  configuration (see **Email generally broken**).
 - **Email generally broken** — outbound SMTP is bounded by
   `ITAMBOX_EMAIL_TIMEOUT` (default 10 s). Verify host/port/TLS settings, then
   send a test reset/invite email. Raise `ITAMBOX_LOG_LEVEL` to `DEBUG` to

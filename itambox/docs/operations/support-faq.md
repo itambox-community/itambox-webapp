@@ -156,12 +156,15 @@ then the delivery-specific guidance in
 ### How do I redeliver a webhook, or retry an alert notification?
 
 **Webhook delivery history** offers **Redeliver** for `failed`, `dead`, and
-`success` deliveries; its POST action rejects every `pending` delivery. The
-service and REST API accept a `pending` delivery only when its claim lease has
-actually expired; a missing `claim_token` or `claim_expires_at` is treated as an
-active claim, fail-closed. Redelivery creates a new delivery and is refused
-while a live claim or future retry is scheduled. The source event must still be
-retained, or the delivery must be a test send. See
+`success` deliveries; its POST action rejects every `pending` delivery and any
+delivery with a future retry scheduled. The service and REST API allow a
+`pending` delivery only when its claim lease has actually expired; a `pending`
+row with a missing `claim_token` or `claim_expires_at` is treated as an active
+claim, fail-closed. The redelivery guard checks claims only on `pending` rows:
+leftover claim fields on a `failed`, `dead`, or `success` delivery do not block
+redelivery, and redelivery enqueues a new delivery record. Redelivery is
+refused while a retry is scheduled for the future. The source event must still
+be retained, or the delivery must be a test send. See
 [Webhooks & Automation](../usage/webhooks-and-automation.md#delivery-tracking-retries-and-redelivery).
 
 Alert channel delivery is single-attempt: a completed failed attempt is final
@@ -182,10 +185,13 @@ require a working SMTP connection; email is sent only when a flow triggers it:
 
 - Password-reset and other Django mail use the global `ITAMBOX_EMAIL_*`
   settings described in the [Installation guide](../operations/installation.md).
-- Alert-channel email uses the database-backed **SMTP Outbound Email** settings
-  (`EmailSettings`). Scheduled-report email requires those settings to be
-  enabled and uses their sender address, while its transport uses the global
-  Django email connection.
+- Alert-channel email takes its primary SMTP host, port, credentials, STARTTLS
+  setting, and sender from the database-backed **SMTP Outbound Email** settings
+  (`EmailSettings`); the global `ITAMBOX_EMAIL_TIMEOUT` and
+  `ITAMBOX_EMAIL_USE_SSL` defaults still apply to that SMTP backend.
+  Scheduled-report email requires those outbound settings to be enabled and
+  uses their sender address, while its transport uses the global Django email
+  connection.
 
 Check both paths and the outbound timeout behavior in
 [Reports, webhooks, and notifications](../operations/troubleshooting.md#5-reports-webhooks-and-notifications).

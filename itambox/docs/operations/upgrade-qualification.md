@@ -1,8 +1,10 @@
 # Upgrade qualification record
 
 Each release declares one supported upgrade origin. This page records the
-restored-database run behind that declaration, so operators can see what was
-actually exercised instead of inferring it from a green build.
+restored-database qualification runs that have been completed, so operators can
+see what was actually exercised instead of inferring it from a green build. A
+declared origin that does not appear in the table has no recorded run yet and is
+not qualified by implication.
 
 A qualification proves that a **restored predecessor database** moves to the
 target release through the ordinary commands and serves requests afterwards. It

@@ -631,11 +631,11 @@ back. Collapsed duplicate rows are not resurrected.
 2. Review the repository-root `CHANGELOG.md`, migrations, and configuration changes between the deployed and target commits.
 3. Capture the current revision with `git rev-parse HEAD` and retain or export the currently running application image; rebuilding an old commit later may resolve newer base images or dependency versions.
 4. Take a complete [database, media, and secret backup](backup-restore.md) and verify that it can be read.
-5. Plan a maintenance window; prerelease migrations are not guaranteed to be compatible with the old application.
+5. Plan a maintenance window; migrations are not guaranteed to be compatible with the old application.
 
-6. If the target changes the migration baseline, run the read-only recognition
-   preflight described below before allowing the candidate to perform any
-   migration work.
+6. Run the read-only recognition preflight described below against the intended
+   database before allowing the candidate to perform any migration work,
+   regardless of whether the target changes the migration baseline.
 
 ## Migration baseline recognition preflight
 
@@ -662,10 +662,9 @@ recognized shapes:
   declared origin end in this same recorder state.
 - A supported predecessor state declared in the checked manifest: the named
   `supported-predecessor-beta5` state, the recorder of a database that has not
-  yet applied the post-transition migrations. The declared upgrade origin for
-  this release is `v1.0.0-beta.6`; a beta.6 database already records those
-  migrations and reports `current-normalized-baseline`. A database at the named
-  predecessor state is recognized and safe to upgrade with the ordinary
+  yet applied the post-transition migrations. A database that already records
+  those migrations reports `current-normalized-baseline`. A database at the
+  named predecessor state is recognized and safe to upgrade with the ordinary
   migration executor; the migration itself is still required.
 
 A non-zero result is a stop condition. It distinguishes a partial normalized
@@ -683,19 +682,18 @@ non-atomic operations before its recorder row commits; a missing row therefore
 never proves that no schema/data change occurred. Use restore-first rollback and
 fresh schema/protected-canary comparisons before retrying.
 
-This prerelease still supports no arbitrary version skipping. The supported
-starting points for a release are the origin each release declares — the
-supported upgrade-origin chain begins at `v1.0.0-beta.2`, and each release's
-changelog states its declared origin — and, in addition, the predecessor revision
-recorded in the checked manifest (`recognized_states`): the declared upgrade
-origin is currently `v1.0.0-beta.6`, and the named `supported-predecessor-beta5`
-state remains recognized for a database that has not yet applied the
-post-transition migrations. The stable baseline replaces the whole prerelease
-migration history, so a database from `v1.0.0-beta.4` or earlier must first be
-upgraded to `v1.0.0-beta.5`; the preflight rejects it. Databases
-created by transitional development states are explicitly not supported; the
-executor fails closed with a clear recorder inconsistency instead of rewriting
-their history.
+ITAMbox supports no arbitrary version skipping. The supported starting points
+for a release are the origin each release declares — the supported
+upgrade-origin chain begins at `v1.0.0-beta.2`, and each release's changelog
+states its declared origin (for `v1.3.0`, that is `v1.2.1`) — and, in addition,
+the predecessor revision recorded in the checked manifest
+(`recognized_states`): the named `supported-predecessor-beta5` state remains
+recognized for a database that has not yet applied the post-transition
+migrations. The stable baseline replaces the whole prerelease migration history,
+so a database from `v1.0.0-beta.4` or earlier must first be upgraded to
+`v1.0.0-beta.5`; the preflight rejects it. Databases created by transitional
+development states are explicitly not supported; the executor fails closed with
+a clear recorder inconsistency instead of rewriting their history.
 
 ## Source-built Compose update
 

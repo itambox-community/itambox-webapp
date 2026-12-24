@@ -8,8 +8,9 @@ end-of-life dates, and overdue audits — without having to check dashboards man
 > **Disclaimer:** Alerts are evaluated once per day by background workers
 > (`django-q2`). They are not real-time; the worst-case delay between a condition
 > being met and a notification being sent is the next daily evaluation run.
-> Evaluation is state-based, not event-based: a delayed or missed run is not
-> replayed, and the next successful run evaluates the full current state.
+> Evaluation is state-based, not event-based: registered schedule occurrences
+> missed during downtime are replayed by django-q2 catch-up, but historical
+> alert state is not backfilled — every run evaluates the full current state.
 
 ---
 
@@ -44,8 +45,9 @@ graph TD
 The whole pipeline lives in `extras/models.py` (models `AlertRule`,
 `NotificationChannel`, and `AlertLog`), `extras/tasks/alerts.py` (evaluation,
 dispatch scheduling, and pending-dispatch recovery) and `core/events.py` (the
-channel boundaries and typed delivery results). Evaluation is triggered by a
-`django-q2` schedule, not by user actions.
+channel boundaries and typed delivery results). Evaluation runs on a `django-q2`
+schedule; users can also trigger an on-demand evaluation of one rule with
+**Run now**.
 
 ---
 
@@ -206,10 +208,11 @@ with a terminal failed state — there is **no automatic retry**:
   re-send a failed delivery, and nothing in the UI advertises one.
 - Re-notification is a *separate, deliberate* feature, not a retry: an alert
   whose delivery failed stays in the inbox, and if the rule's renotification
-  interval is configured (or you use **Run now**), a **fresh** dispatch attempt
-  with a new delivery identifier starts on the next evaluation. **Run now** uses
-  the same evaluation path against the current state and is not an unconditional
-  retry of a completed failed attempt.
+  interval is configured and due, a **fresh** dispatch attempt with a new
+  delivery identifier starts on the next evaluation. **Run now** uses the same
+  evaluation path immediately against the current state; it is not an
+  unconditional retry of a completed failed attempt and does not bypass the
+  renotification interval.
 
 #### Filtering on delivery outcome
 
