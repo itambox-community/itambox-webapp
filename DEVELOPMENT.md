@@ -23,6 +23,17 @@ uv run --locked --group dev python manage.py seed_data
 uv run --locked --group dev python manage.py runserver
 ```
 
+## Canonical verification environment
+
+To reproduce the blocking CI checks — including the complete backend suite and
+the coverage certification, which need more memory than a small workspace
+cgroup provides — use the canonical Docker stack described in
+[VERIFICATION.md](VERIFICATION.md):
+
+```bash
+docker compose -f docker-compose.verify.yml run --rm verify
+```
+
 The settings module is selected from the process environment before `.env` is
 read. Export `ITAMBOX_ENV=dev` in the shell (or prefix each command with it);
 setting it only in `.env` is too late and otherwise falls back to production.

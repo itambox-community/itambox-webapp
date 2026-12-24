@@ -1,0 +1,103 @@
+# Canonical ITAMbox verification stack.
+#
+# Local, ephemeral and read-only towards everything outside the checkout: it
+# starts the same pinned PostgreSQL image the blocking CI workflows use, builds
+# the verification image from .devcontainer/Dockerfile and runs
+# scripts/canonical-verify.sh against the mounted checkout. It deploys and
+# publishes nothing.
+#
+# Usage (from the repository root):
+#   docker compose -f docker-compose.verify.yml run --rm verify
+#   docker compose -f docker-compose.verify.yml --profile pg16 run --rm pg16-check
+#   docker compose -f docker-compose.verify.yml down -v
+#
+# Memory: the complete backend suite plus coverage certification needs well
+# over 2.5 GiB; the default is 8 GiB for the verification container and 1 GiB
+# for PostgreSQL. Override with ITAMBOX_VERIFY_MEMORY / ITAMBOX_DB_MEMORY on
+# smaller hosts (never below the documented 4 GiB verification minimum).
+#
+# Docker-dependent checks use the host daemon through the mounted socket. When
+# the socket is absent or unreachable, the runner records those checks as
+# unavailable instead of failing them.
+
+name: itambox-verify
+
+x-db-env: &db-env
+  ITAMBOX_ENV: dev
+  ITAMBOX_DB_NAME: itambox_ci
+  ITAMBOX_DB_USER: itambox_ci
+  ITAMBOX_DB_PASSWORD: itambox_ci
+  ITAMBOX_DB_HOST: postgres
+  ITAMBOX_DB_PORT: "5432"
+  ITAMBOX_DB_SSLMODE: disable
+
+services:
+  postgres:
+    image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    environment:
+      POSTGRES_DB: itambox_ci
+      POSTGRES_USER: itambox_ci
+      POSTGRES_PASSWORD: itambox_ci
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itambox_ci -d itambox_ci"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    mem_limit: ${ITAMBOX_DB_MEMORY:-1g}
+
+  verify:
+    build:
+      context: .
+      dockerfile: .devcontainer/Dockerfile
+    image: itambox-verify:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *db-env
+    volumes:
+      - .:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+    working_dir: /workspace
+    mem_limit: ${ITAMBOX_VERIFY_MEMORY:-8g}
+    command: ["./scripts/canonical-verify.sh"]
+
+  # PostgreSQL 16 compatibility lane (dispatch-only in CI): the same schema and
+  # reservation-overlap suite against the older major existing installations
+  # still run.
+  postgres16:
+    profiles: ["pg16"]
+    image: postgres:16@sha256:1a6ab3f5345eb6dbe04a1349529caabdb0ab09293a09590fad07b2246bfa4b54
+    environment:
+      POSTGRES_DB: itambox_compat
+      POSTGRES_USER: itambox_ci
+      POSTGRES_PASSWORD: itambox_ci
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itambox_ci -d itambox_compat"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    mem_limit: ${ITAMBOX_DB_MEMORY:-1g}
+
+  pg16-check:
+    profiles: ["pg16"]
+    build:
+      context: .
+      dockerfile: .devcontainer/Dockerfile
+    image: itambox-verify:local
+    depends_on:
+      postgres16:
+        condition: service_healthy
+    environment:
+      ITAMBOX_ENV: dev
+      ITAMBOX_DB_NAME: itambox_compat
+      ITAMBOX_DB_USER: itambox_ci
+      ITAMBOX_DB_PASSWORD: itambox_ci
+      ITAMBOX_DB_HOST: postgres16
+      ITAMBOX_DB_PORT: "5432"
+      ITAMBOX_DB_SSLMODE: disable
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    mem_limit: ${ITAMBOX_VERIFY_MEMORY:-8g}
+    command: ["./scripts/canonical-verify.sh", "--phases", "pg16"]

@@ -1,0 +1,18 @@
+{
+  "name": "ITAMbox canonical verification",
+  "dockerComposeFile": "../docker-compose.verify.yml",
+  "service": "verify",
+  "runServices": ["postgres"],
+  "workspaceFolder": "/workspace",
+  "remoteUser": "root",
+  "postCreateCommand": "uv lock --check && uv sync --locked --group dev",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "charliermarsh.ruff",
+        "dbaeumer.vscode-eslint",
+        "ms-python.python"
+      ]
+    }
+  }
+}

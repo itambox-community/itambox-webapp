@@ -1,0 +1,147 @@
+# Canonical verification environment
+
+The blocking CI workflows define what "verified" means for this repository.
+This document defines the reproducible environment that runs the same checks
+outside GitHub Actions, on Linux, with enough memory for the complete backend
+suite and the coverage certification.
+
+An ad-hoc workspace is not that environment. The two pytest lanes
+(`-n auto --dist=loadscope -m 'not serial_only'` and `-m serial_only`) with
+branch coverage create and migrate a fresh test database and fan out to one
+worker per CPU; a 2.5 GiB cgroup limit kills them with SIGKILL during database
+creation and leaves no coverage report at all. Use the stack below instead.
+
+## Pinned toolchain
+
+The verification image and stack mirror the toolchain the workflows at v1.3.0
+assume on `ubuntu-latest`. Every version is pinned in the files named in the
+last column; base images carry a tag and a SHA-256 digest.
+
+| Component | Version | Defined in |
+|---|---|---|
+| Base OS | Ubuntu 24.04, pinned by digest | `.devcontainer/Dockerfile` |
+| Python | 3.12 (`>=3.12,<3.13`) | `pyproject.toml`, `.python-version` |
+| uv | 0.14.0 (`required-version`) | `pyproject.toml`, `.devcontainer/Dockerfile` |
+| Node.js / npm | 26.15.1 / 11.21.3 (Node 26 line) | `.devcontainer/Dockerfile` |
+| PostgreSQL (primary) | 18, `postgres:18@sha256:74935e72…` | `docker-compose.verify.yml` (same digest as `ci.yml`) |
+| PostgreSQL (compatibility) | 16, `postgres:16@sha256:1a6ab3f5…` | `docker-compose.verify.yml` `pg16` profile (same digest as `runner-validation.yml`) |
+| Docker CLI / Compose | 29.10.2 / 5.8.1 | `.devcontainer/Dockerfile` |
+| Native build deps | gcc, libldap2-dev, libsasl2-dev, libssl-dev, libpq-dev, libmagic1, xmlsec1 | `.devcontainer/Dockerfile` (same list `ci.yml` installs) |
+| Python dependencies | exact lock, `uv sync --locked --group dev` | `uv.lock` |
+| Frontend dependencies | exact lock, `npm ci` | `itambox/package-lock.json` |
+
+## Resource limits
+
+| Container | Default limit | Override | Notes |
+|---|---|---|---|
+| `verify` | 8 GiB | `ITAMBOX_VERIFY_MEMORY` | The verified floor is the 8 GiB default; 4 GiB is the tested minimum on a 4 vCPU host with a 4 GiB pytest fan-out. Below that the coverage lanes can be OOM-killed again. |
+| `postgres` / `postgres16` | 1 GiB | `ITAMBOX_DB_MEMORY` | One disposable cluster per run; the suite creates and drops its own test databases. |
+
+The verification container needs 4 CPUs in practice (`pytest -n auto` spawns
+one worker per visible CPU). The run also needs roughly 4 GiB of free disk for
+the image, the Python virtual environment, `node_modules` and the production
+image the Docker checks build.
+
+## Provisioning
+
+### Docker Compose stack (recommended)
+
+From the repository root, on a Linux host with Docker and at least 5 GiB of
+available memory:
+
+```bash
+docker compose -f docker-compose.verify.yml build
+docker compose -f docker-compose.verify.yml run --rm verify
+docker compose -f docker-compose.verify.yml down -v
+```
+
+The stack starts PostgreSQL 18 with the same credentials and database name the
+CI test job uses (`itambox_ci`), mounts the checkout at `/workspace`, and runs
+`scripts/canonical-verify.sh`. `docker compose … down -v` removes the
+container-local cluster afterwards.
+
+The PostgreSQL 16 compatibility lane runs separately and explicitly:
+
+```bash
+docker compose -f docker-compose.verify.yml --profile pg16 run --rm pg16-check
+```
+
+### Dev container
+
+`.devcontainer/devcontainer.json` uses the same Compose stack and service, so
+"Reopen in Container" produces the identical environment. `postCreateCommand`
+synchronizes the locked Python environment. Docker-dependent checks inside the
+dev container use the host daemon through the mounted `/var/run/docker.sock`.
+
+### Direct invocation
+
+On a Linux host that already has Python 3.12, uv 0.14.0, Node.js 26 and a
+reachable PostgreSQL 18 through `ITAMBOX_DB_*`:
+
+```bash
+scripts/canonical-verify.sh --repo . --artifacts artifacts/canonical
+```
+
+`scripts/canonical-verify.sh --help` lists the options. Useful variants:
+
+```bash
+# Only the backend gates and both test lanes
+scripts/canonical-verify.sh --phases backend
+
+# Differential coverage gate against a base ref (pull requests only)
+scripts/canonical-verify.sh --phases backend --base-ref origin/main
+
+# Migration rehearsals and the full demo-seed qualification (CI runs these
+# only when the change set requires them)
+scripts/canonical-verify.sh --phases qualification
+```
+
+The runner refuses to start unless the interpreter is Python 3.12 and uv is
+0.14.0. It writes only to `--artifacts` (default `artifacts/canonical/`) plus
+the git-ignored local state the checks create (`.venv`, `node_modules`, build
+output). Application code, baselines, workflows and secrets are never modified.
+
+## Phases and the CI jobs they mirror
+
+| Phase | Checks | CI counterpart |
+|---|---|---|
+| `gates` | `scripts/tests` discovery suite, static migration audit | `ci.yml` `test` job, bare-interpreter steps |
+| `backend` | `uv lock --check`, `uv sync --locked --group dev`, native bindings, typing policy gate, OpenAPI schema/diagnostics, missing-migrations, fresh-database migrate, migration baseline preflight, Django system checks, node-ID manifest, parallel lane, serial-only lane, coverage combine, lane-matrix gate, run certification, global coverage ratchet, optional differential coverage | `ci.yml` `test` + `coverage-gates` |
+| `lint` | Ruff check/format, localization, product language, Flake8 baseline, local imports, escape hatches, image pinning, architecture boundary, architecture issue-state refresh, exception policy, template lint, inline-style policy | `ci.yml` `lint`, `template-lint`, `inline-style` |
+| `docs` | `mkdocs build --strict` | `ci.yml` `docs` |
+| `frontend` | `npm ci`, unit tests, `build:all`, `tsc --noEmit`, ESLint, Stylelint | `ci.yml` `frontend`, `stylelint` |
+| `security` | `security_gate.py validate`, security-gate tests, checksum-verified Trivy + Gitleaks, Trivy dependency scan with the medium threshold, Gitleaks allowlist and history scan | `security.yml` |
+| `docker` | Docker CLI/Compose versions, smoke helper tests and YAML validation, production image build, `scripts/docker-smoke-test.sh` | `docker-smoke.yml`, `image-drift.yml` build step |
+| `pg16` | migrate, migration baseline preflight, server version + `btree_gist`, reservation overlap suite | `runner-validation.yml` `postgresql-16-compatibility` |
+| `qualification` | migration rehearsals, full demo-seed qualification | `ci.yml` `migration-qualification` (relevant change sets only) |
+
+## Reading the result
+
+Each step prints one line and records one row in `summary.tsv` /
+`summary.md`; the full output of every step is in `logs/NN-<step>.log`.
+
+| Status | Meaning |
+|---|---|
+| `PASS` | The command exited 0. |
+| `FAIL` | The command exited non-zero. The run continues so every finding is recorded. |
+| `SKIPPED` | A prerequisite of this step failed (for example a test lane failed, so the coverage gates have nothing to read). |
+| `UNAVAILABLE` | The capability is genuinely missing, with the reason: Docker daemon unreachable, or `gh` unauthenticated for the architecture issue-state refresh. It is never reported as passing. |
+
+Exit status is 0 only when no step is `FAIL`; `SKIPPED` and `UNAVAILABLE` rows
+must be read explicitly from the summary.
+
+The backend artifacts are the same files CI publishes:
+`junit-parallel.xml`, `junit-serial-only.xml`, `node-ids.txt`,
+`coverage-parallel.json`, `coverage-serial-only.json`, `coverage-lanes.json`,
+`.coverage.*`, `openapi/`, and `security-tools/`.
+
+## What the runner does not cover
+
+- **E2E (Playwright)** — `.github/workflows/e2e.yml` needs a Chromium browser
+  runtime plus the `mock-oauth2-server` OIDC provider. Neither is provisioned
+  by this image; the runner does not execute E2E and never reports it as
+  passed.
+- **Release workflow** — `release.yml` publishes images, SBOMs and release
+  metadata; it is a release action, not a verification check.
+- **Hosted-runner provisioning** — GitHub Actions images and hosted caches are
+  out of scope; the stack reproduces the repository-side toolchain they use.
