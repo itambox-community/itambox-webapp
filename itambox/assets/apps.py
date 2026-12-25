@@ -46,6 +46,11 @@ class AssetsConfig(AppConfig):
                 ),
                 ArchiveRelation("assets.assetdisposal.asset", ArchiveBehaviour.KEEP, "disposals stay as evidence"),
                 ArchiveRelation(
+                    "assets.assetdiscoverylink.asset",
+                    ArchiveBehaviour.ARCHIVE,
+                    "discovery links are archived with the asset",
+                ),
+                ArchiveRelation(
                     "assets.assetmaintenance.asset",
                     ArchiveBehaviour.REFUSE,
                     "while scheduled or in progress; finished records are archived with the asset",

@@ -43,6 +43,9 @@ from assets.models.asset import (
     Asset,
 )
 
+# ── 3b. Discovery identity links ─────────────────────────────────────────────
+from assets.models.discovery import AssetDiscoveryLink
+
 # ── 4. Tag sequencing ────────────────────────────────────────────────────────
 from assets.models.tagsequence import AssetTagSequence
 
@@ -86,6 +89,8 @@ __all__ = [
     # asset
     "AssetStateMachine",
     "Asset",
+    # discovery
+    "AssetDiscoveryLink",
     # tag sequence
     "AssetTagSequence",
     # assignment

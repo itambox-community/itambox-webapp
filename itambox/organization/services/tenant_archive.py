@@ -50,6 +50,7 @@ from ..models import Tenant, TenantResourceGrant
 #: ``(model label, plural noun for the refusal message)``.
 _BUSINESS_MODELS: tuple[tuple[str, str], ...] = (
     ("assets.asset", "assets"),
+    ("assets.assetdiscoverylink", "asset discovery links"),
     ("assets.assetrequest", "asset requests"),
     ("assets.supplier", "suppliers"),
     ("compliance.auditsession", "audit sessions"),

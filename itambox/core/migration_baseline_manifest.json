@@ -64,7 +64,7 @@
     "users.0100_issue88_shard_62_users_relations"
   ],
   "current_leaf_ids": [
-    "assets.0009_remove_library_management_kind",
+    "assets.0010_assetdiscoverylink",
     "compliance.0004_signature_provider_configs",
     "core.0005_import_preview",
     "extras.0008_remove_library_management_kind",
@@ -364,6 +364,7 @@
     "assets.0007_asset_type_identity_guard",
     "assets.0008_asset_search_trigram_indexes",
     "assets.0009_remove_library_management_kind",
+    "assets.0010_assetdiscoverylink",
     "assets.0101_seed_canonical_missing_status",
     "assets.0102_asset_type_composition_schema",
     "assets.0103_asset_type_specification_conversion",
@@ -470,7 +471,7 @@
     "users.0104_tenant_archive_leaf_markers"
   ],
   "post_transition_leaf_ids": [
-    "assets.0009_remove_library_management_kind",
+    "assets.0010_assetdiscoverylink",
     "compliance.0004_signature_provider_configs",
     "core.0005_import_preview",
     "extras.0008_remove_library_management_kind",
