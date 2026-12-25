@@ -11,7 +11,7 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, OperationalError
 from django.test import TestCase
 
 from assets.archive_services import archive_asset, restore_asset
@@ -72,6 +72,22 @@ def object_changes(instance):
 
 
 class DiscoveryUpsertTestCase(TenantTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from core.management.commands.seed_data import Command
+
+        for name, slug, stype, color in Command._status_label_defs():
+            StatusLabel.objects.get_or_create(
+                slug=slug,
+                defaults={"name": name, "type": stype, "color": color},
+            )
+        for name, slug in (("Laptop", "laptops"), ("Desktop", "desktops")):
+            Category.objects.get_or_create(
+                slug=slug,
+                defaults={"name": name, "applies_to": {"asset": True}},
+            )
+        super().setUpTestData()
+
     def setUp(self):
         self.setup_tenant_context(
             name="Discovery Tenant",
@@ -1473,6 +1489,82 @@ class MatchingAndFieldUpdateTests(DiscoveryUpsertTestCase):
         self.assertEqual(asset.status_id, self.status_deployable.pk)
 
 
+class ProspectiveValidationAndTagPreviewTests(DiscoveryUpsertTestCase):
+    def test_dry_run_and_live_agree_on_invalid_stored_status(self):
+        asset = self.make_asset(serial_number="LEGACY-DEPLOYED-SN", name="Legacy Deployed")
+        Asset.objects.filter(pk=asset.pk).update(status=self.status_deployed)
+        AssetDiscoveryLink.objects.create(
+            tenant=self.tenant,
+            asset=asset,
+            source="jamf",
+            external_id="legacy-deployed-1",
+        )
+        payload = [{"external_id": "legacy-deployed-1", "name": "Renamed"}]
+
+        preview = self.upsert(payload, dry_run=True)["results"][0]
+        self.assertEqual(preview["action"], "conflict", preview)
+        self.assertEqual(preview["conflict"]["code"], "INVALID_STATUS_TRANSITION")
+        self.assertEqual(preview["conflict"]["detail"], "The deployed status is managed by checkout and check-in.")
+
+        live = self.upsert(payload)["results"][0]
+        self.assertEqual(live["action"], "conflict", live)
+        self.assertEqual(live["conflict"]["code"], "INVALID_STATUS_TRANSITION")
+        self.assertEqual(live["conflict"]["detail"], preview["conflict"]["detail"])
+
+        asset.refresh_from_db()
+        self.assertEqual(asset.name, "Legacy Deployed")
+
+    def test_dry_run_and_live_agree_on_invalid_active_assignment_status(self):
+        asset = self.make_asset(serial_number="LEGACY-ASSIGNED-SN", name="Legacy Assigned")
+        AssetDiscoveryLink.objects.create(
+            tenant=self.tenant,
+            asset=asset,
+            source="jamf",
+            external_id="legacy-assigned-1",
+        )
+        payload = [{"external_id": "legacy-assigned-1", "name": "Renamed Assigned"}]
+        with patch.object(Asset, "has_active_assignment", new_callable=PropertyMock, return_value=True):
+            preview = self.upsert(payload, dry_run=True)["results"][0]
+            live = self.upsert(payload)["results"][0]
+        for result in (preview, live):
+            self.assertEqual(result["action"], "conflict", result)
+            self.assertEqual(result["conflict"]["code"], "INVALID_STATUS_TRANSITION")
+            self.assertEqual(
+                result["conflict"]["detail"],
+                "An active assignment requires the asset to have deployed status.",
+            )
+        asset.refresh_from_db()
+        self.assertEqual(asset.name, "Legacy Assigned")
+
+    def test_global_non_default_sequence_does_not_skew_dry_run_preview(self):
+        global_sequence = AssetTagSequence.objects.create(
+            tenant=None,
+            category=None,
+            prefix="GLOBAL-",
+            next_value=7,
+            zero_padding=4,
+        )
+        item = {
+            "external_id": "preview-global-1",
+            "serial_number": "PREVIEW-GLOBAL-SN",
+            "name": "Preview Laptop",
+            "manufacturer": "Apple",
+            "model": "MacBook Pro 14",
+            "category": "laptops",
+        }
+        preview = self.upsert([item], dry_run=True)["results"][0]
+        self.assertEqual(preview["action"], "create", preview)
+        self.assertEqual(preview["asset_tag"], "ASSET-000001")
+
+        live = self.upsert([item])["results"][0]
+        self.assertEqual(live["action"], "create", live)
+        self.assertEqual(live["asset_tag"], "ASSET-000001")
+        asset = Asset.objects.get(pk=live["asset_id"])
+        self.assertEqual(asset.asset_tag, "ASSET-000001")
+        global_sequence.refresh_from_db()
+        self.assertEqual(global_sequence.next_value, 7)
+
+
 class AdvancedSpecificationTests(DiscoveryUpsertTestCase):
     def _create_spec_asset(self, external_id="advanced-spec-1"):
         self.add_custom_field(self.asset_type, "ram_gb")
@@ -1777,6 +1869,45 @@ class AtomicExecutionTests(DiscoveryUpsertTestCase):
         for index in range(1, 4):
             asset = Asset.objects.get(serial_number=f"ATOMIC-RACE-SN-{index}")
             self.assertEqual(asset.name, f"Original {index}")
+
+    def test_deadlock_operational_error_maps_to_structured_concurrent_write(self):
+        self.upsert([{"external_id": "deadlock-1", "serial_number": "DEADLOCK-SN", "name": "Original"}])
+        with patch(
+            "assets.services.discovery_upsert._apply_update_plan",
+            side_effect=OperationalError("deadlock detected"),
+        ):
+            response = self.upsert([{"external_id": "deadlock-1", "name": "Changed"}])
+        result = response["results"][0]
+        self.assertEqual(result["action"], "conflict")
+        self.assertEqual(result["conflict"]["code"], "CONCURRENT_WRITE")
+        asset = Asset.objects.get(serial_number="DEADLOCK-SN")
+        self.assertEqual(asset.name, "Original")
+
+    def test_deadlock_sqlstate_maps_to_structured_concurrent_write(self):
+        self.upsert(
+            [{"external_id": "deadlock-sqlstate-1", "serial_number": "DEADLOCK-SQLSTATE-SN", "name": "Original"}]
+        )
+
+        class Cause(Exception):
+            sqlstate = "40P01"
+
+        def raise_deadlock(*args, **kwargs):
+            raise OperationalError("wrapped error") from Cause()
+
+        with patch("assets.services.discovery_upsert._apply_update_plan", side_effect=raise_deadlock):
+            response = self.upsert([{"external_id": "deadlock-sqlstate-1", "name": "Changed"}])
+        result = response["results"][0]
+        self.assertEqual(result["action"], "conflict")
+        self.assertEqual(result["conflict"]["code"], "CONCURRENT_WRITE")
+
+    def test_non_concurrency_operational_error_propagates(self):
+        self.upsert([{"external_id": "operational-1", "serial_number": "OPERATIONAL-SN", "name": "Original"}])
+        with patch(
+            "assets.services.discovery_upsert._apply_update_plan",
+            side_effect=OperationalError("server closed the connection unexpectedly"),
+        ):
+            with self.assertRaises(OperationalError):
+                self.upsert([{"external_id": "operational-1", "name": "Changed"}])
 
     def test_validation_error_during_apply_returns_structured_item_error(self):
         self.upsert([{"external_id": "apply-validation-1", "serial_number": "APPLY-VALIDATION-SN", "name": "Original"}])

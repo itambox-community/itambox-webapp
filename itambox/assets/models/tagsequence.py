@@ -145,39 +145,51 @@ class AssetTagSequence(ChangeLoggingMixin, BaseModel, SoftDeleteMixin):
         raise cls.DoesNotExist("No live asset tag sequence remained available during allocation.")
 
     @classmethod
-    def _allocate_next_tag_for_asset(cls, asset):
+    def find_sequence_for_asset(cls, asset):
         """
-        Resolves the next asset tag for the given asset based on a hierarchical fallback chain:
+        Resolve the sequence that would allocate the next tag for ``asset``.
+
+        The fallback chain is:
         1. Tenant-specific + Category-specific sequence
         2. Tenant-specific default sequence (no category)
         3. Global + Category-specific sequence
-        4. Global default sequence (prefix='ASSET-', created if missing)
+        4. Global default sequence (prefix='ASSET-')
+
+        Selection is deterministic (lowest primary key per tier) and performs
+        no writes; the global default is only created by
+        :meth:`_get_or_create_global_default` when allocation actually needs it.
+        Live allocation, sequence resolution and dry-run previews all share this
+        lookup so they cannot pick different rows when a tier holds more than
+        one active sequence.
         """
-        # 1. Tenant + Category specific
+        tiers = []
         if asset.tenant_id and asset.category:
-            seq = cls._base_manager.filter(
-                tenant_id=asset.tenant_id, category=asset.category, is_active=True, deleted_at__isnull=True
-            ).first()
-            if seq:
-                return seq.next_tag()
-
-        # 2. Tenant default (no category)
+            tiers.append({"tenant_id": asset.tenant_id, "category": asset.category})
         if asset.tenant_id:
-            seq = cls._base_manager.filter(
-                tenant_id=asset.tenant_id, category__isnull=True, is_active=True, deleted_at__isnull=True
-            ).first()
-            if seq:
-                return seq.next_tag()
-
-        # 3. Global + Category specific
+            tiers.append({"tenant_id": asset.tenant_id, "category__isnull": True})
         if asset.category:
-            seq = cls._base_manager.filter(
-                tenant__isnull=True, category=asset.category, is_active=True, deleted_at__isnull=True
-            ).first()
-            if seq:
-                return seq.next_tag()
+            tiers.append({"tenant__isnull": True, "category": asset.category})
+        for filters in tiers:
+            seq = cls._base_manager.filter(is_active=True, deleted_at__isnull=True, **filters).order_by("pk").first()
+            if seq is not None:
+                return seq
+        return (
+            cls._base_manager.filter(
+                tenant__isnull=True,
+                category__isnull=True,
+                prefix="ASSET-",
+                deleted_at__isnull=True,
+            )
+            .order_by("pk")
+            .first()
+        )
 
-        # 4. Global default (no tenant, no category, prefix='ASSET-')
+    @classmethod
+    def _allocate_next_tag_for_asset(cls, asset):
+        """Allocate from the first eligible sequence, creating the global default on first use."""
+        seq = cls.find_sequence_for_asset(asset)
+        if seq is not None:
+            return seq.next_tag()
         return cls._get_or_create_global_default().next_tag()
 
     @classmethod
@@ -186,29 +198,15 @@ class AssetTagSequence(ChangeLoggingMixin, BaseModel, SoftDeleteMixin):
         Resolves the matching sequence object for the asset based on the fallback chain.
         Does not increment or modify the sequence.
         """
-        # 1. Tenant + Category specific
-        if asset.tenant_id and asset.category:
-            seq = cls._base_manager.filter(
-                tenant_id=asset.tenant_id, category=asset.category, is_active=True, deleted_at__isnull=True
-            ).first()
-            if seq:
-                return seq
-
-        # 2. Tenant default (no category)
-        if asset.tenant_id:
-            seq = cls._base_manager.filter(
-                tenant_id=asset.tenant_id, category__isnull=True, is_active=True, deleted_at__isnull=True
-            ).first()
-            if seq:
-                return seq
-
-        # 3. Global + Category specific
-        if asset.category:
-            seq = cls._base_manager.filter(
-                tenant__isnull=True, category=asset.category, is_active=True, deleted_at__isnull=True
-            ).first()
-            if seq:
-                return seq
-
-        # 4. Global default (no tenant, no category, prefix='ASSET-')
+        seq = cls.find_sequence_for_asset(asset)
+        if seq is not None:
+            return seq
         return cls._get_or_create_global_default()
+
+    @classmethod
+    def preview_next_tag_for_asset(cls, asset):
+        """Preview the next tag without locking, incrementing or creating rows."""
+        seq = cls.find_sequence_for_asset(asset)
+        if seq is not None:
+            return seq.next_tag_preview
+        return "ASSET-000001"

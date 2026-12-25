@@ -19,9 +19,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from datetime import timezone as dt_timezone
+from types import SimpleNamespace
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -876,19 +877,8 @@ def _resolve_item_references(
 
 
 def _preview_next_asset_tag(category: Category | None, ctx: _Context) -> str:
-    base = AssetTagSequence.objects.for_scope(ctx.scope).filter(is_active=True, deleted_at__isnull=True)
-    candidates = []
-    if category is not None:
-        candidates.append(base.filter(tenant_id=ctx.tenant.pk, category=category))
-    candidates.append(base.filter(tenant_id=ctx.tenant.pk, category__isnull=True))
-    if category is not None:
-        candidates.append(base.filter(tenant__isnull=True, category=category))
-    candidates.append(base.filter(tenant__isnull=True, category__isnull=True))
-    for queryset in candidates:
-        sequence = queryset.order_by("pk").first()
-        if sequence is not None:
-            return sequence.next_tag_preview
-    return "ASSET-000001"
+    prospective = SimpleNamespace(tenant_id=ctx.tenant.pk, category=category)
+    return AssetTagSequence.preview_next_tag_for_asset(prospective)
 
 
 def _validation_error_messages(error: ValidationError) -> list[str]:
@@ -921,33 +911,118 @@ def _payload_hash(facts: dict) -> str:
 # ── Matching ────────────────────────────────────────────────────────────────
 
 
-def _match_item(item: _NormalizedItem, ctx: _Context, *, lock: bool) -> _MatchResult:
-    link = None
+def _lookup_active_link_for_external_id(item: _NormalizedItem, ctx: _Context) -> AssetDiscoveryLink | None:
+    if not item.external_id:
+        return None
+    return (
+        _scoped(AssetDiscoveryLink, ctx)
+        .filter(tenant_id=ctx.tenant.pk, source=ctx.source, external_id=item.external_id)
+        .order_by("pk")
+        .first()
+    )
+
+
+def _lookup_serial_asset(item: _NormalizedItem, ctx: _Context) -> Asset | None:
+    if not item.serial_number:
+        return None
+    return (
+        _scoped(Asset, ctx)
+        .filter(tenant_id=ctx.tenant.pk, serial_number__iexact=item.serial_number)
+        .order_by("pk")
+        .first()
+    )
+
+
+def _identity_collision(asset_by_ext: Asset, asset_by_serial: Asset) -> _MatchResult:
+    return _MatchResult(
+        "conflict",
+        conflict_code="IDENTITY_COLLISION",
+        conflict_detail=(
+            f"external_id matches Asset #{asset_by_ext.pk} while serial_number matches Asset #{asset_by_serial.pk}."
+        ),
+        candidates=[_candidate(asset_by_ext, "external_id"), _candidate(asset_by_serial, "serial_number")],
+    )
+
+
+def _lock_asset_children(item: _NormalizedItem, ctx: _Context, asset: Asset) -> None:
+    """Lock child rows in the same order as the asset archive aggregate.
+
+    Archive holds the Asset row lock first, then archives installed software
+    before discovery links. Taking the locks in that order after the asset lock
+    keeps concurrent upserts and archives serialized on the asset without a
+    lock-order cycle.
+    """
+    if item.installed_software is not None and ctx.software_sync_mode != "ignore":
+        list(_scoped(InstalledSoftware, ctx).filter(asset_id=asset.pk).select_for_update().order_by("pk"))
+    list(
+        _scoped(AssetDiscoveryLink, ctx)
+        .filter(tenant_id=ctx.tenant.pk, asset_id=asset.pk)
+        .select_for_update()
+        .order_by("pk")
+    )
+
+
+def _match_locked_asset(item: _NormalizedItem, ctx: _Context, asset: Asset) -> _MatchResult | None:
+    """Re-resolve identity against rows read after acquiring the asset lock."""
+    external_link = None
     if item.external_id:
-        link_qs = _scoped(AssetDiscoveryLink, ctx).filter(
-            tenant_id=ctx.tenant.pk, source=ctx.source, external_id=item.external_id
-        )
-        if lock:
-            link_qs = link_qs.select_for_update()
-        link = link_qs.first()
-    asset_by_ext = link.asset if link is not None else None
-    asset_by_serial = None
+        external_link = _lookup_active_link_for_external_id(item, ctx)
+        if external_link is not None and external_link.asset_id != asset.pk:
+            return None
     if item.serial_number:
-        asset_qs = _scoped(Asset, ctx).filter(tenant_id=ctx.tenant.pk, serial_number__iexact=item.serial_number)
-        if lock:
-            asset_qs = asset_qs.select_for_update()
-        asset_by_serial = asset_qs.order_by("pk").first()
+        serial_asset = _lookup_serial_asset(item, ctx)
+        if serial_asset is not None and serial_asset.pk != asset.pk:
+            return None
+    if external_link is not None:
+        return _match_external_only(item, asset, external_link)
+    if item.serial_number:
+        return _match_serial_only(item, asset, None, ctx, lock=True)
+    return None
+
+
+def _match_item_locked(item: _NormalizedItem, ctx: _Context) -> _MatchResult:
+    """Match under row locks with the matched Asset always acquired first."""
+    for _attempt in range(3):
+        link = _lookup_active_link_for_external_id(item, ctx)
+        asset_by_ext = link.asset if link is not None else None
+        asset_by_serial = _lookup_serial_asset(item, ctx)
+        if asset_by_ext is not None and asset_by_serial is not None and asset_by_ext.pk != asset_by_serial.pk:
+            return _identity_collision(asset_by_ext, asset_by_serial)
+        target = asset_by_ext if asset_by_ext is not None else asset_by_serial
+        if target is None:
+            return _match_unmatched(item, ctx)
+        locked_asset = _scoped(Asset, ctx).select_for_update().filter(pk=target.pk, tenant_id=ctx.tenant.pk).first()
+        if locked_asset is None:
+            # The target was archived or deleted while this request waited on
+            # the lock; re-resolve from scratch so the archived/soft-deleted
+            # state surfaces as the matching conflict.
+            continue
+        _lock_asset_children(item, ctx, locked_asset)
+        matched = _match_locked_asset(item, ctx, locked_asset)
+        if matched is not None:
+            return matched
+        return _MatchResult(
+            "conflict",
+            conflict_code="CONCURRENT_WRITE",
+            conflict_detail="The asset identity changed concurrently; retry the request.",
+        )
+    return _MatchResult(
+        "conflict",
+        conflict_code="CONCURRENT_WRITE",
+        conflict_detail="The asset could not be locked consistently; retry the request.",
+    )
+
+
+def _match_item(item: _NormalizedItem, ctx: _Context, *, lock: bool) -> _MatchResult:
+    if lock:
+        return _match_item_locked(item, ctx)
+    link = _lookup_active_link_for_external_id(item, ctx)
+    asset_by_ext = link.asset if link is not None else None
+    asset_by_serial = _lookup_serial_asset(item, ctx)
     if asset_by_ext is not None and asset_by_serial is not None:
         if asset_by_ext.pk == asset_by_serial.pk:
             return _MatchResult("matched", asset=asset_by_ext, link=link, matched_by="external_id")
-        return _MatchResult(
-            "conflict",
-            conflict_code="IDENTITY_COLLISION",
-            conflict_detail=(
-                f"external_id matches Asset #{asset_by_ext.pk} while serial_number matches Asset #{asset_by_serial.pk}."
-            ),
-            candidates=[_candidate(asset_by_ext, "external_id"), _candidate(asset_by_serial, "serial_number")],
-        )
+        return _identity_collision(asset_by_ext, asset_by_serial)
     if asset_by_ext is not None:
         return _match_external_only(item, asset_by_ext, link)
     if asset_by_serial is not None:
@@ -1422,6 +1497,33 @@ def _planned_type_changed(asset: Asset, type_plan: _AssetTypePlan | None) -> boo
     return type_plan.existing.pk != asset.asset_type_id
 
 
+def _prospective_asset_validation_conflict(
+    asset: Asset,
+    updates: Mapping,
+    *,
+    asset_type_changed: bool,
+) -> str | None:
+    """Validate the asset state a matched update will save before mutating.
+
+    Live saves run ``Asset.clean()`` via the pre-save validator signal, so an
+    already-invalid stored state (for example a deployed status without an
+    active assignment) fails even when the payload only changes the name.
+    Running the same checks against a copy during planning keeps dry-run and
+    live results identical and reports a structured conflict.
+    """
+    if not updates and not asset_type_changed:
+        return None
+    prospective = copy.copy(asset)
+    for attribute, value in updates.items():
+        setattr(prospective, attribute, value)
+    try:
+        prospective._validate_assignment_status()
+        prospective._validate_status_transition()
+    except ValidationError as error:
+        return " ".join(str(message) for message in error.messages)
+    return None
+
+
 def _status_transition_conflict(asset: Asset, new_status: StatusLabel) -> str | None:
     new_type = new_status.type
     if new_type == StatusTypeChoices.DEPLOYED:
@@ -1651,6 +1753,13 @@ def _plan_matched(item: _NormalizedItem, match: _MatchResult, ctx: _Context, *, 
             )
     if field_conflict is not None:
         return _conflict_plan(item, field_conflict[0], field_conflict[1])
+    prospective_conflict = _prospective_asset_validation_conflict(
+        asset,
+        updates,
+        asset_type_changed=type_changed,
+    )
+    if prospective_conflict is not None:
+        return _conflict_plan(item, "INVALID_STATUS_TRANSITION", prospective_conflict)
     material = bool(changes or spec_plan.apply or link_material or software_mutation)
     return _ItemPlan(
         item=item,
@@ -2040,6 +2149,20 @@ def _conflict_result(item: _NormalizedItem, code: str, detail: str) -> dict:
     return result
 
 
+_CONCURRENCY_SQLSTATES = frozenset({"40001", "40P01", "55P03"})
+
+
+def _is_concurrency_operational_error(error: OperationalError) -> bool:
+    cause = getattr(error, "__cause__", None)
+    sqlstate = getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
+    if sqlstate in _CONCURRENCY_SQLSTATES:
+        return True
+    message = str(error).lower()
+    return any(
+        token in message for token in ("deadlock detected", "could not serialize access", "could not obtain lock")
+    )
+
+
 def _execute_one(
     item: _NormalizedItem,
     ctx: _Context,
@@ -2060,6 +2183,14 @@ def _execute_one(
     except ValidationError as error:
         return _error_result(item, _validation_error_messages(error))
     except IntegrityError:
+        return _conflict_result(
+            item,
+            "CONCURRENT_WRITE",
+            "The asset was modified concurrently; retry the request.",
+        )
+    except OperationalError as error:
+        if not _is_concurrency_operational_error(error):
+            raise
         return _conflict_result(
             item,
             "CONCURRENT_WRITE",
