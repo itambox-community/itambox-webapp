@@ -85,6 +85,44 @@ Provider-specific failures, such as an Authentik OIDC provider with an empty
 `grant_types` list, are described under
 [SSO & MFA](../usage/sso-and-mfa.md#sso-button-does-nothing-authentik-oidc).
 
+### Why is a connector read-only and marked "Managed by environment"?
+
+Environment variables are authoritative for per-tenant connectors, and
+precedence is whole-entry: when `ITAMBOX_TENANT_OIDC_CONFIGS`,
+`ITAMBOX_TENANT_SAML_CONFIGS`, `ITAMBOX_TENANT_LDAP_CONFIGS`,
+`ITAMBOX_TENANT_INTUNE_CONFIGS`, or `ITAMBOX_TENANT_LOGIN_DOMAINS` contains an
+entry for a tenant, that entry wins at runtime and the matching Admin Config UI
+connector is read-only. There is no field-level merging, and mutations are
+rejected with HTTP `409 Conflict`. Remove the tenant's environment entry and
+restart the application to edit the connector in the UI again. Secrets are
+masked; **Test Connection** remains available as a read-only diagnostic. See
+[Admin Config UI](../usage/sso-and-mfa.md#admin-config-ui).
+
+### Where do I configure SSO, login discovery, Intune, or auto-approval without `.env`?
+
+Use **Authentication & Integrations** in the Admin menu: **Tenant Integrations
+& SSO** lists the tenant connectors and **Requisition Auto-Approval** configures
+the install-wide thresholds (superusers only). Each tenant's detail page also
+has an **Integrations & SSO** tab. UI-managed secrets are stored encrypted with
+`ITAMBOX_FIELD_ENCRYPTION_KEYS`, are write-only in forms, and participate in
+`rotate_encryption_keys`. **Test Connection** validates the current form
+payload in memory without saving it; `last_tested_*` fields are updated only
+when an unchanged saved configuration is tested. `.env` configuration remains
+fully supported and is not deprecated. See
+[Admin Config UI](../usage/sso-and-mfa.md#admin-config-ui) and
+[Discovery sync (Intune)](../integration/discovery-sync.md#12-environment-variable-or-admin-config-ui).
+
+### Why didn't my UI-managed Intune sync run?
+
+The in-app django-q2 schedule requires an enabled Intune connector with
+`schedule_enabled` set and a valid 5-field `schedule_cron`. A run is skipped
+while a `PENDING` or `RUNNING` Intune `Job` exists for the tenant, and fails
+closed when the tenant is not live, the connector is disabled, or the
+configured actor is no longer authorized. The django-q2 worker must be running.
+Inspect the resulting `Job` and the django-q2 `Schedule` rows in
+`Operational health` / [Troubleshooting](../operations/troubleshooting.md#2-background-workers-and-scheduled-jobs),
+and see [Discovery sync (Intune)](../integration/discovery-sync.md#13-running-a-sync).
+
 ### Why can't I see or assign records across tenants?
 
 Tenant isolation and authorization are enforced, and no capability grade waives
@@ -247,7 +285,9 @@ Back up the database dump, media, and the matching secrets together. Field
 encryption and API-token hashing depend on configuration: when
 `ITAMBOX_FIELD_ENCRYPTION_KEYS` is set, preserve the full keyring with every
 active and retired key in its original order; when it is unset, keys are derived
-from `ITAMBOX_SECRET_KEY`, so preserve `SECRET_KEY`. Likewise preserve every
+from `ITAMBOX_SECRET_KEY`, so preserve `SECRET_KEY`. This covers encrypted
+license keys, SMTP passwords, webhook secrets, and Admin Config UI integration
+secrets. Likewise preserve every
 configured `ITAMBOX_API_TOKEN_PEPPERS` entry, or `SECRET_KEY` when the pepper
 fallback is in use. A restore without the matching keys or `SECRET_KEY` cannot
 decrypt or verify the affected values. Follow
