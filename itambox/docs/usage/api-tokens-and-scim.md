@@ -149,6 +149,11 @@ The token's tenant scope is applied automatically — you do not need to pass a
 tenant header. IP restrictions are checked on every request; requests from
 non-allowed IPs receive HTTP 403.
 
+For external discovery integrations, a write-enabled token owned by a user
+with the required asset and software permissions can call the [Discovery
+Upsert API](../integration/discovery-upsert-api.md). The token's tenant is the
+only tenant the request can read or write.
+
 ### Managing Tokens via the REST API
 
 Tokens are also a first-class REST resource at `/api/users/tokens/`, so

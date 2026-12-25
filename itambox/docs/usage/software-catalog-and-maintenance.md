@@ -95,6 +95,13 @@ on assets. Each row captures:
 | **Last Seen Date** | Most recent detection timestamp |
 | **Notes** | Context about this specific installation |
 
+External discovery tools can also push installed-software lists through the
+[Discovery Upsert API](../integration/discovery-upsert-api.md), using
+`software_sync_mode` (`merge`, `replace`, or `ignore`) to keep rows reported by
+one discovery source in sync. The source slug is stored in
+`InstalledSoftware.discovered_by_agent`, so `replace` removes only rows that
+source previously reported and never touches manual or other-source entries.
+
 The combination `(asset, software, version_detected)` is unique — the same
 version of the same software cannot be recorded twice on the same asset.
 
