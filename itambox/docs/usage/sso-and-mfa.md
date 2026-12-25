@@ -13,7 +13,10 @@ In a conventional Django application, authentication backends are configured
 globally in `settings.py`. ITAMbox extends this model by making every SSO
 backend **tenant-aware**: when a user authenticates, the backend first resolves
 which tenant the user is signing into, then loads that tenant's specific
-configuration from a JSON settings dictionary keyed by tenant slug.
+configuration from an environment JSON dictionary keyed by tenant slug or from
+an encrypted configuration managed in the [Admin Config UI](#admin-config-ui).
+Environment variables always take precedence; configuration through either
+path is supported and `.env` configuration is not deprecated.
 
 Each tenant can use a **different identity provider type**:
 
@@ -26,9 +29,14 @@ Each tenant can use a **different identity provider type**:
 
 ### Login-page discovery from email domains
 
+Login discovery can be configured through the optional
+`ITAMBOX_TENANT_LOGIN_DOMAINS` setting or through the
+[Admin Config UI](#login-discovery-in-the-admin-ui). The environment setting
+always takes precedence. It is only a login-page resolver; it does not change
+the SAML or OIDC entry points or authentication backends.
+
 The optional `ITAMBOX_TENANT_LOGIN_DOMAINS` setting maps exact email domains to
-tenant slugs. It is only a login-page resolver; it does not change the SAML or
-OIDC entry points or authentication backends.
+tenant slugs:
 
 ```json
 {
@@ -135,12 +143,195 @@ successful authentication:
 
 ---
 
+## Admin Config UI
+
+In addition to environment variables, administrators can create, edit, test,
+and rotate per-tenant OIDC, SAML, LDAP, login discovery, and Intune connectors
+in the in-app Admin Config UI. The install-wide requisition auto-approval
+thresholds are managed there as well.
+
+- **Authentication & Integrations → Tenant Integrations & SSO** lists the
+  connectors for the tenants in the current scope. Each entry shows whether it
+  is `Env`, `UI`, `Disabled`, or `Not configured`, together with its last
+  connection-test status.
+- A tenant's detail page includes an **Integrations & SSO** tab linking to that
+  tenant's connectors and forms.
+- **Authentication & Integrations → Requisition Auto-Approval** configures the
+  auto-approval thresholds for the whole installation and is restricted to
+  superusers.
+
+The environment variables documented on this page remain fully supported. The
+Admin Config UI is an additional encrypted persistence path for deployments
+that prefer not to keep connector JSON in `.env`.
+
+### Environment variables take precedence (whole-entry)
+
+Precedence is decided per `(tenant, config type)` entry, never per field:
+
+1. If the matching environment variable contains an entry for the tenant slug
+   (`ITAMBOX_TENANT_OIDC_CONFIGS`, `ITAMBOX_TENANT_SAML_CONFIGS`,
+   `ITAMBOX_TENANT_LDAP_CONFIGS`, `ITAMBOX_TENANT_INTUNE_CONFIGS`, or
+   `ITAMBOX_TENANT_LOGIN_DOMAINS`), the environment value is authoritative at
+   runtime and the connector is read-only in the Admin UI. It displays a
+   **Managed by environment** badge naming the controlling variable. Secret
+   fields are masked (`•••••••• — Configured via environment`) and are never
+   rendered in HTML inputs, data attributes, or JavaScript. Save, Delete, and
+   Rotate controls are hidden and disabled, and a `POST` or `DELETE` mutation
+   against that entry is rejected with HTTP `409 Conflict`. **Test Connection**
+   remains available as a read-only diagnostic.
+2. Otherwise the active UI-managed configuration for that tenant and config
+   type is used. UI-managed connectors can be created, edited, tested, and
+   rotated directly in the Admin UI.
+3. If neither exists, the connector is unconfigured.
+
+There is no field-by-field merging. When a tenant is defined in the
+environment, a pre-existing UI-managed row for the same tenant and config type
+is ignored at runtime and cannot be edited until the environment entry is
+removed. Adding an environment entry later locks the UI entry after the
+application restarts; remove the variable and restart to edit the connector in
+the UI again.
+
+Additional precedence rules:
+
+- **SAML `default` entry.** When `ITAMBOX_TENANT_SAML_CONFIGS` contains a
+  `default` entry and the deployment has a single live tenant without its own
+  environment entry, that tenant uses the environment `default` entry and is
+  read-only in the UI.
+- **Requisition auto-approval.** If
+  `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` (or the deprecated
+  `REQUISITION_AUTO_APPROVAL_THRESHOLDS`) is set, it overrides any UI-managed
+  thresholds. When neither variable is set, UI-managed thresholds apply; when
+  no thresholds are configured anywhere, no request is auto-approved.
+- **Login discovery.** `ITAMBOX_TENANT_LOGIN_DOMAINS` is checked first for
+  every normalized domain. If no environment mapping matches, the UI-managed
+  domains are consulted for live tenants whose login discovery configuration is
+  enabled. If an environment entry claims a domain that is also saved in the UI
+  for another tenant, the environment mapping wins at runtime and the UI shows
+  a conflict warning on the saved entry.
+
+### Secret storage, encryption, and rotation
+
+Secrets are separated from non-secret settings before persistence and stored
+only in the encrypted `secrets_encrypted` field, using ITAMbox's rotatable
+Fernet keyring with the `enc$` prefix. Non-secret settings are stored in
+`settings_data`. Every secret change increments `secrets_version` and updates
+`secrets_updated_at`.
+
+| Config type | Stored encrypted | Stored as non-secret settings |
+|---|---|---|
+| `oidc` | `OIDC_RP_CLIENT_SECRET`, optional `OIDC_RP_IDP_SIGN_KEY` | Client ID, endpoints, issuer, signing algorithm, scopes, display name, group and provider-role mappings |
+| `saml` | Optional `sp_private_key` when signed requests are enabled | Entity ID, base URL, metadata, signing and validation flags, display name, group-role mapping |
+| `ldap` | `BIND_PASSWORD` | Server URI, bind DN, search settings, group mapping, TLS and referral options |
+| `intune` | `client_secret` | Azure tenant ID, client ID, sync options, schedule settings |
+| `login_discovery` | *(none)* | Discovery method; domains are stored in a dedicated table |
+| `requisition_auto_approval` | *(none)* | `accessory` and `consumable` thresholds |
+
+Secret fields are write-only in the Admin UI. When editing an existing
+configuration, leaving a secret field blank preserves the stored ciphertext;
+entering a new value rotates it. Use the explicit **Clear secret** checkbox to
+remove an optional secret.
+
+All rows of `TenantIntegrationConfig.secrets_encrypted` — OIDC, SAML, LDAP,
+and Intune, including soft-deleted rows — are covered by
+`python manage.py rotate_encryption_keys`. Follow
+[Field-encryption key rotation](../security/deployment-security.md#field-encryption-key-rotation)
+when rotating `ITAMBOX_FIELD_ENCRYPTION_KEYS`.
+
+> [!WARNING]
+> When `ITAMBOX_FIELD_ENCRYPTION_KEYS` is unset or blank, ITAMbox derives the
+> field-encryption key from `ITAMBOX_SECRET_KEY`. The Admin Config UI shows a
+> warning banner in this state. Rotating `ITAMBOX_SECRET_KEY` while the
+> keyring is unset makes every encrypted integration secret permanently
+> unreadable. Configure a dedicated `ITAMBOX_FIELD_ENCRYPTION_KEYS` keyring
+> and back it up with the database before storing secrets through the UI.
+
+`TenantIntegrationConfig` and `TenantLoginDomain` are denied in the generic
+CSV/YAML data-transfer paths, so import and export refuse them rather than
+exporting secret material.
+
+### Test Connection (dry-run)
+
+Each connector provides a **Test Connection** action. It is a CSRF-protected,
+permission-checked, rate-limited `POST` action and validates the current form
+payload in memory without saving it:
+
+- Unsaved edits are tested as entered. When a secret field is left blank while
+  testing an existing configuration, the tester resolves the saved secret in
+  memory for the probe and never returns it.
+- `last_tested_at`, `last_test_status`, and `last_test_message` are updated
+  only when you explicitly test an unchanged saved database configuration.
+  Testing draft edits never persists them or marks them verified.
+- Probes use strict connect and read timeouts (5–10 seconds), disallow
+  redirects on token and metadata requests, enforce HTTPS in production for
+  remote endpoints, and classify failures as sanitized integration
+  diagnostics. Raw exception strings, response bodies, tokens, and bind
+  passwords are never shown in the UI or written to logs.
+
+| Connector | Dry-run checks |
+|---|---|
+| **OIDC** | Required fields, signing algorithm against the JWKS or static key, optional HTTPS fetch of the discovery document with issuer match, and validation of the JWKS response as a JWK set. |
+| **SAML** | `entityid` and `base_url`, compiling the `pysaml2` service-provider config, parsing inline or remote IdP metadata, verifying the SSO endpoint and signing certificate, and warning when `want_assertions_signed` or `want_response_signed` is disabled. |
+| **LDAP** | Availability of `django-auth-ldap`, `SERVER_URI` validation (warning for plaintext `ldap://` without `START_TLS`), bind with `BIND_DN` and `BIND_PASSWORD`, and a `sizelimit=1` probe against `USER_SEARCH_BASE` that returns no user attributes or personal data. |
+| **Intune** | Required fields and the `default_status` status-label slug, an isolated OAuth2 token request that bypasses the token cache, and a `GET /deviceManagement/managedDevices?$top=1&$select=id` probe confirming `DeviceManagementManagedDevices.Read.All` consent. Saved configurations also offer **Run Dry-Run Sync**, which enqueues `sync_tenant_intune(..., dry_run=True)`. |
+| **Login discovery** | Domain normalization, rejection of public email domains, collision checks against environment entries and other tenants, verification of a usable OIDC/SAML provider matching the selected method, and a simulated login-route resolution for `probe@<domain>`. |
+| **Auto-approval** | Supported keys (`accessory`, `consumable`) and non-negative integer thresholds. |
+
+### Login discovery in the Admin UI
+
+UI-managed login discovery stores each claimed domain in a dedicated indexed
+table instead of a JSON blob. The rules match the environment setting:
+
+- Domains are normalized to lowercase IDNA form and must be globally unique
+  across all active UI-managed and environment-managed entries. Public email
+  domains and malformed domains are rejected.
+- The discovery method is empty (any supported protocol), `oidc`, or `saml`.
+  When a method is set, only that protocol is offered for the domain.
+- Discovery is active when `ITAMBOX_TENANT_LOGIN_DOMAINS` is non-empty **or**
+  at least one active UI-managed domain exists for an enabled login discovery
+  configuration.
+
+Claiming domains through the UI is restricted to superusers (or the configured
+policy) in multi-tenant MSP deployments. Global uniqueness and the public-domain
+blocklist prevent cross-tenant domain hijacking. An environment entry always
+wins over a UI-managed claim for the same domain.
+
+### Permissions and audit logging
+
+- Tenant-scoped views list only configurations in the current scope and anchor
+  write authorization to the exact target tenant through the standard Django
+  model permission `core.change_tenantintegrationconfig` (and
+  `core.view_tenantintegrationconfig` for viewing). A tenant-group or role
+  grant on a sibling tenant does not authorize modifying another tenant's
+  authentication configuration.
+- Install-wide **Requisition Auto-Approval** requires a superuser.
+- `OIDC_GROUP_PROVIDER_ROLE_MAPPING` grants provider-staff roles and may only
+  be edited by platform superusers or authorized provider admins on the
+  provider tenant, never by customer tenant administrators.
+- All UI configuration mutations are written to the `ObjectChange` audit log:
+  actor, timestamp, target tenant and configuration type, non-secret setting
+  changes, and `secrets_version` / `secrets_updated_at` deltas. The excluded
+  fields are `updated_at`, `secrets_encrypted`, `last_tested_at`,
+  `last_test_status`, and `last_test_message`, so neither plaintext nor
+  ciphertext secrets appear in change history. Tenant-scoped rows are logged
+  against their tenant; install-wide rows are logged globally (`tenant=None`).
+
+Inline form validation mirrors the startup checks: duplicate OIDC issuer or
+SAML metadata identities across tenants, plaintext `ldap://` without
+`START_TLS` in production, and public email domains are rejected or warned
+before saving.
+
+---
+
 ## LDAP Configuration
 
 The LDAP backend (`core.auth.ldap.MultiTenantLDAPBackend`) wraps
 `django-auth-ldap` and injects tenant-specific configuration at runtime.
 
 ### Configuring `ITAMBOX_TENANT_LDAP_CONFIGS`
+
+This connector can also be configured in the [Admin Config UI](#admin-config-ui).
+An environment entry for a tenant takes precedence and renders that connector
+read-only in the UI.
 
 Set this environment variable to a JSON object keyed by tenant slug. Each
 tenant's value is a dictionary of `django-auth-ldap` settings (uppercase
@@ -264,6 +455,10 @@ The SAML backend (`core.auth.saml.TenantSaml2Backend`) wraps `djangosaml2` /
 
 ### Configuring `ITAMBOX_TENANT_SAML_CONFIGS`
 
+This connector can also be configured in the [Admin Config UI](#admin-config-ui).
+An environment entry for a tenant takes precedence and renders that connector
+read-only in the UI.
+
 ```json
 {
   "alpha-corp": {
@@ -368,6 +563,10 @@ The OIDC backend (`core.auth.oidc.TenantOIDCBackend`) wraps
 additional token validation.
 
 ### Configuring `ITAMBOX_TENANT_OIDC_CONFIGS`
+
+This connector can also be configured in the [Admin Config UI](#admin-config-ui).
+An environment entry for a tenant takes precedence and renders that connector
+read-only in the UI.
 
 ```json
 {

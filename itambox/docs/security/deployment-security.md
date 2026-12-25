@@ -12,7 +12,7 @@ public GitHub issues**; contact [security@itambox.dev](mailto:security@itambox.d
 | Secret | Where it is used | If lost or compromised |
 |---|---|---|
 | `ITAMBOX_SECRET_KEY` | Django cryptographic signing (sessions, CSRF, password-reset tokens) | Sessions and signed values invalidate; **if `ITAMBOX_FIELD_ENCRYPTION_KEYS` is unset, all encrypted fields become permanently unreadable** (the derived key changes) |
-| `ITAMBOX_FIELD_ENCRYPTION_KEYS` | Fernet keyring for license keys, SMTP passwords, webhook secrets | Encrypted fields are permanently unreadable; **no recovery path exists** |
+| `ITAMBOX_FIELD_ENCRYPTION_KEYS` | Fernet keyring for license keys, SMTP passwords, webhook secrets, and Admin Config UI integration secrets (OIDC, SAML, LDAP, Intune) | Encrypted fields are permanently unreadable; **no recovery path exists** |
 | `ITAMBOX_API_TOKEN_PEPPERS` | Server-side HMAC peppers for API tokens at rest | Tokens hashed under a removed/unknown pepper stop validating; a leaked pepper plus a database dump enables offline token guessing |
 | `ITAMBOX_DB_PASSWORD` | PostgreSQL authentication | Full database access |
 
@@ -28,7 +28,9 @@ encrypted fields and invalidated tokens.
 Rotation is supported by the keyring design: the **first** key encrypts, **all**
 listed keys decrypt. The rotation command covers `License.product_key`,
 `EmailSettings.smtp_password`, `WebhookEndpoint.secret`,
-`WebhookDelivery.target_secret`, and `SignatureProviderConfig.secrets_encrypted`.
+`WebhookDelivery.target_secret`, `SignatureProviderConfig.secrets_encrypted`,
+and `TenantIntegrationConfig.secrets_encrypted` (Admin Config UI credentials
+for OIDC, SAML, LDAP, and Intune, including soft-deleted rows).
 
 1. Take and verify a full database backup. Put the **new** key first and retain
    the old key after it: `ITAMBOX_FIELD_ENCRYPTION_KEYS=<NEW>,<OLD>`. Do not use
@@ -174,11 +176,72 @@ To confirm the symptom, see
 - SAML replay protection relies on the shared cache; with `locmem` it is
   per-process and weaker. Use the Redis/Valkey backend when your deployment
   authenticates via SAML.
-- Per-tenant SSO configuration is JSON keyed by tenant slug — see
-  [SSO & MFA](../usage/sso-and-mfa.md).
+- Per-tenant SSO configuration comes from environment JSON keyed by tenant slug
+  or from the encrypted Admin Config UI. Environment entries are authoritative
+  and render the matching UI connector read-only — see
+  [Admin Config UI and integration secrets](#admin-config-ui-and-integration-secrets)
+  and [SSO & MFA](../usage/sso-and-mfa.md#admin-config-ui).
 - API tokens are bound to a tenant and can additionally be restricted to
   allowed client IPs/CIDRs (fail closed on unparseable IPs) — see
   [API Tokens & SCIM](../usage/api-tokens-and-scim.md).
+
+## Admin Config UI and integration secrets
+
+The in-app Admin Config UI manages per-tenant OIDC, SAML, LDAP, login
+discovery, and Intune connectors, plus the install-wide requisition
+auto-approval thresholds. `.env` configuration remains supported and is never
+deprecated.
+
+- **Environment-over-UI precedence is whole-entry.** An environment entry for a
+  `(tenant, config type)` pair is authoritative at runtime and renders that
+  connector read-only with a **Managed by environment** badge naming the
+  controlling variable. There is no field-level merging; any UI-managed row for
+  the same pair is ignored. Mutations against environment-managed entries are
+  rejected server-side with HTTP `409 Conflict`. Secrets of environment-managed
+  entries are masked and never rendered in HTML inputs, data attributes, or
+  JavaScript. **Test Connection** stays available as a read-only diagnostic.
+- **Secret storage.** Secrets are separated from non-secret settings and stored
+  encrypted in `TenantIntegrationConfig.secrets_encrypted` using the
+  `ITAMBOX_FIELD_ENCRYPTION_KEYS` Fernet keyring (`enc$` prefix). Secret
+  mutation is tracked through `secrets_version` and `secrets_updated_at`; no
+  plaintext secret is stored in the shared cache. When
+  `ITAMBOX_FIELD_ENCRYPTION_KEYS` is unset or blank, the Admin Config UI shows
+  a warning banner because encryption falls back to a `SECRET_KEY`-derived key;
+  rotating `SECRET_KEY` then makes stored integration secrets unreadable.
+- **Write-only secrets.** Secret form fields are write-only. Leaving a secret
+  blank on edit preserves the stored ciphertext, entering a new value rotates
+  it, and an explicit clear action removes optional secrets.
+- **Dry-run testing.** **Test Connection** validates the current form payload
+  (including unsaved edits) in memory without persisting it. Stored secrets are
+  resolved in memory for the probe and never returned. Probes enforce strict
+  timeouts, disallow redirects on token and metadata requests, require HTTPS
+  in production for remote endpoints, and return sanitized diagnostics instead
+  of raw exceptions, response bodies, tokens, or bind passwords. Saved
+  configurations that were explicitly tested have their `last_test_status`
+  updated; draft payloads never do. See
+  [Test Connection (dry-run)](../usage/sso-and-mfa.md#test-connection-dry-run).
+- **Authorization.** Tenant-scoped write operations require the standard
+  Django model permission `core.change_tenantintegrationconfig` anchored to
+  the exact target tenant (viewing uses `core.view_tenantintegrationconfig`),
+  so permissions on a sibling tenant do not authorize changes. Install-wide
+  auto-approval requires a superuser. `OIDC_GROUP_PROVIDER_ROLE_MAPPING` may
+  only be edited by platform superusers or authorized provider admins on the
+  provider tenant. Claiming login-discovery domains through the UI is
+  restricted to superusers (or the configured policy) in multi-tenant MSP
+  deployments.
+- **Audit logging.** Every UI configuration mutation writes an `ObjectChange`
+  entry with actor, timestamp, target tenant, changed non-secret settings, and
+  `secrets_version` / `secrets_updated_at` deltas. `updated_at`,
+  `secrets_encrypted`, `last_tested_at`, `last_test_status`, and
+  `last_test_message` are excluded from change logging, so neither plaintext
+  nor ciphertext secrets appear in audit history. Tenant-scoped rows log
+  against their tenant; install-wide rows log globally (`tenant=None`).
+- **Data transfer.** `TenantIntegrationConfig` and `TenantLoginDomain` are
+  denied in generic CSV/YAML import and export, failing closed instead of
+  exporting secret material.
+- **Key rotation.** `rotate_encryption_keys` covers
+  `TenantIntegrationConfig.secrets_encrypted` alongside the other encrypted
+  fields listed above.
 
 ## Backup protection
 

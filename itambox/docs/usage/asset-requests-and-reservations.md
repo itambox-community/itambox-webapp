@@ -148,6 +148,12 @@ auto-approved and all requests remain pending** for manual approval. The legacy
 `REQUISITION_AUTO_APPROVAL_THRESHOLDS` name is accepted through 1.x with a
 startup deprecation warning.
 
+Thresholds can alternatively be managed in the Admin Config UI under
+**Authentication & Integrations → Requisition Auto-Approval** (superusers only;
+see [Admin Config UI](sso-and-mfa.md#admin-config-ui)). An environment value
+always takes precedence over UI-managed thresholds; when neither is configured,
+no request is auto-approved.
+
 > [!IMPORTANT]
 > Configuration errors do not fail soft. Invalid JSON, unsupported keys, or
 > boolean/negative thresholds abort startup — validate the JSON syntax before
@@ -386,11 +392,12 @@ but it no longer participates in overlap checks. This means:
 
 **Auto-approval is not triggering**
 
-: Check that `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` is configured with
-  positive thresholds. Auto-approval only applies to accessories and
-  consumables, and only when sufficient stock is available. Asset and
-  component requests always require manual approval. The setting governs
-  automatic approval only: requests can always be sent to procurement
+: Check that `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` (or the UI-managed
+  thresholds under **Authentication & Integrations → Requisition Auto-Approval**)
+  is configured with positive thresholds. Auto-approval only applies to
+  accessories and consumables, and only when sufficient stock is available.
+  Asset and component requests always require manual approval. The setting
+  governs automatic approval only: requests can always be sent to procurement
   regardless of it.
 
 ### Reservations

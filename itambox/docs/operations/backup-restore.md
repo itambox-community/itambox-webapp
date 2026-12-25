@@ -9,7 +9,7 @@
 | `.env` or external secret store | Database credentials, Django secret, encryption keyring, and API-token peppers | Encrypted secret export |
 
 !!! danger "The field-encryption keyring is irreplaceable"
-    Production should use a dedicated `ITAMBOX_FIELD_ENCRYPTION_KEYS` keyring. Back up every active and retired decryption key in its original order. If the variable was never configured, encrypted fields instead depend on `ITAMBOX_SECRET_KEY`; preserve that key as well. Losing the applicable key makes encrypted SMTP passwords, license keys, and webhook secrets unreadable.
+    Production should use a dedicated `ITAMBOX_FIELD_ENCRYPTION_KEYS` keyring. Back up every active and retired decryption key in its original order. If the variable was never configured, encrypted fields instead depend on `ITAMBOX_SECRET_KEY`; preserve that key as well. Losing the applicable key makes encrypted SMTP passwords, license keys, webhook secrets, and Admin Config UI integration secrets unreadable.
 
 `ITAMBOX_API_TOKEN_PEPPERS` is separate from field encryption. Losing it invalidates existing API tokens. Preserve all rotation IDs still used by issued tokens.
 

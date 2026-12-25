@@ -436,6 +436,7 @@ Re-encrypt every encrypted field inventoried below with the current primary Fern
 | `extras.WebhookEndpoint` | `secret` | Webhook signing secrets |
 | `extras.WebhookDelivery` | `target_secret` | Encrypted webhook signing secret snapshots retained for retries/redeliveries |
 | `compliance.SignatureProviderConfig` | `secrets_encrypted` | Signature provider credentials |
+| `core.TenantIntegrationConfig` | `secrets_encrypted` | Admin Config UI credentials for OIDC, SAML, LDAP, and Intune connectors |
 
 The command reads every row (including soft-deleted rows, across all tenants) for the fields listed above, decrypts each value with the full keyring, re-encrypts with the current primary key, and saves the new ciphertext via `update()` (bypassing model `save()` to avoid double-encryption).
 
@@ -476,7 +477,7 @@ Synchronise users from an LDAP directory into a specific tenant. Creates or upda
 **Prerequisites**
 
 - Use the locked Linux/WSL development environment or the Docker image; native Windows intentionally excludes `django-auth-ldap` because `python-ldap` has no supported Windows wheel
-- `ITAMBOX_TENANT_LDAP_CONFIGS` must contain an entry for the target tenant slug with at minimum `SERVER_URI`, `BIND_DN`, `BIND_PASSWORD`, and `USER_SEARCH_BASE`
+- The tenant's effective LDAP configuration — from `ITAMBOX_TENANT_LDAP_CONFIGS` or managed in the Admin Config UI — must provide at minimum `SERVER_URI`, `BIND_DN`, `BIND_PASSWORD`, and `USER_SEARCH_BASE`. An environment entry for the tenant takes precedence over a UI-managed entry.
 
 **Options**
 
@@ -556,6 +557,24 @@ The following tasks run automatically via django-q2 `Schedule` entries registere
 | **Daily Subscription Expiries and Reminders** | `subscriptions.tasks.check_subscription_expiries_and_reminders` | Daily | `SubscriptionsConfig._register_subscription_tasks` |
 
 All schedule registrations are idempotent: they use `core.schedules.register_schedule`, which collapses repeated calls into a single `Schedule` row per function. It is safe to run `migrate` or restart the application multiple times — duplicate schedules are never created.
+
+### Per-tenant Intune sync schedules
+
+Per-tenant Intune schedules are not registered at startup. They are created,
+updated, and removed through the Intune connector lifecycle (Admin Config UI or
+an env-managed `schedule_cron`):
+
+- **Function** — `assets.tasks.intune_sync.run_scheduled_intune_sync`, which
+  creates a fresh `Job` per run and skips overlapping runs through a PostgreSQL
+  advisory lock and active-job check.
+- **Schedule name** — `intune-sync-tenant-<tenant pk>`.
+- **Cron expression** — configured as a 5-field cron expression (for example
+  `0 3 * * *`).
+- **Removal** — disabling the schedule or connector, deleting the
+  configuration, or soft-deleting the tenant removes the `Schedule` row.
+
+See [Discovery sync (Intune)](../integration/discovery-sync.md#13-running-a-sync)
+for the operator workflow and dry-run options.
 
 !!! note "Out-of-band cron fallback"
     If you run background jobs outside the django-q2 cluster (or want a safety net), every scheduled command can also be invoked directly from system cron. The underlying management commands are safe to run ad hoc. See [Data Retention](data-retention.md#scheduling) for a cron example.
