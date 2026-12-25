@@ -6,8 +6,10 @@ automations in Slack, Teams, CI/CD pipelines, custom integrations, or any
 HTTP-speaking service whenever an asset, license, contract, or other tracked
 object is created, updated, deleted, restored, checked out, or checked in.
 
-Event Rules can filter events with strict, non-executable conditions. See
-[Event Rule Conditions](event-rule-conditions.md).
+Event Rules can filter events with strict, non-executable conditions, and
+Webhook Endpoints can select curated payload profiles and Slack or Teams chat
+formats. See [Event Rule Conditions](event-rule-conditions.md) and
+[Webhook Payloads & Chat Adapters](webhook-payloads-and-chat.md).
 
 > **Disclaimer:** Webhook delivery is asynchronous — events are enqueued via
 > `django-q2` and dispatched by background workers. The worst-case delay is
@@ -61,10 +63,12 @@ graph TD
 The domain pipeline lives in `extras/signals.py` (model receivers),
 `extras/services/events.py` (event dispatch and rule processing),
 `extras/tasks/webhooks.py` (durable outbound delivery and retries), and
-`extras/models.py` (the `WebhookEndpoint`, `EventRule`, and delivery records).
+`extras/models/` (the `WebhookEndpoint`, `EventRule`, and delivery records).
 Condition field allowlists and evaluation live in
-`extras/services/event_catalog.py`; reusable domain-blind transport contracts
-remain in `core/events.py`.
+`extras/services/event_catalog.py`, curated snapshots in
+`extras/services/event_snapshots.py`, and reusable domain-blind chat card
+builders in `core/chat_adapters.py`. Transport contracts remain in
+`core/events.py`.
 
 ---
 
@@ -85,9 +89,9 @@ headers, HTTP method, signing secret, and retry policy.
 | **URL** | Yes | The destination URL. Must be a public, external URL — internal/private addresses are blocked by the SSRF guard. |
 | **HTTP Method** | Yes | `POST` (default), `PUT`, `PATCH`, or `GET` |
 | **Enabled** | — | Toggle to temporarily pause deliveries without deleting the endpoint |
-| **Secret** | No | Shared secret for HMAC-SHA256 payload signing (see [HMAC signature verification](#hmac-signature-verification)). It is snapshotted per delivery, and those retained snapshots are not re-encrypted by `rotate_encryption_keys`. |
-| **Payload Format** | No | Wire format of the delivery: `auto` (default, host-based detection via the destination URL), `standard` (canonical JSON envelope), `slack` (Block Kit), or `teams` (Adaptive Card). Explicit `slack`/`teams` support custom hosts and Slack-compatible relays. The resolved format is snapshotted into each delivery as `target_payload_format` and is never re-read live at send time. See [Payload format](#payload-format). |
-| **Payload Profile** | No | Opt-in curated object snapshot: `metadata` (default, exact 1.x metadata-only payload), `summary`, or `detailed`. The profile is snapshotted into each delivery and is never read live at send time. |
+| **Secret** | No | Shared secret for HMAC-SHA256 signing of standard payloads (see [HMAC signature verification](#hmac-signature-verification)). It is snapshotted per delivery, and those retained snapshots are not re-encrypted by `rotate_encryption_keys`. Chat formats are not signed with this header. |
+| **Payload Format** | No | Wire format of the delivery: `auto` (default, host-based detection via the destination URL), `standard` (canonical JSON envelope), `slack` (Block Kit), or `teams` (Adaptive Card). Explicit `slack`/`teams` support custom hosts and Slack-compatible relays. The configured format is snapshotted into each delivery as `target_payload_format` and is never re-read live at send time. See [Payload format](#payload-format). |
+| **Payload Profile** | No | Curated object data in the standard JSON `data` block: `metadata` (default, exact 1.x metadata-only payload), `summary`, or `detailed`. The profile is snapshotted into each delivery and is never read live at send time. Chat cards use the event's curated snapshot independently of this standard-envelope setting. |
 | **Headers** | No | JSON object of custom HTTP headers (e.g. `{"Authorization": "Bearer xxx"}`) |
 | **Retry Count** | No | Maximum retry attempts on delivery failure (default: `3`) |
 | **Retry Backoff** | No | Seconds to wait between retries (default: `60`) |
@@ -248,9 +252,9 @@ webhook or an in-app notification.
 
 > [!IMPORTANT]
 > When the action type is `Webhook`, the `Webhook` field takes precedence over
-> any `url` in `action_config`. Endpoint URL, method, headers, secret and retry
-> settings are snapshotted for each delivery; linked endpoint settings take
-> precedence. If the linked endpoint is disabled, the rule
+> any `url` in `action_config`. Endpoint URL, method, headers, secret, retry
+> settings, payload profile, and payload format are snapshotted for each
+> delivery; linked endpoint settings take precedence. If the linked endpoint is disabled, the rule
 > silently skips firing. Always link to an endpoint — it gives you secret
 > encryption, retry policy, and a single place to manage the connection.
 
@@ -381,7 +385,8 @@ A standard webhook payload (non-Slack, non-Teams) looks like:
     "timestamp": "2026-07-20T14:30:00+00:00",
     "data": {
         "app_label": "assets",
-        "model_name": "asset"
+        "model_name": "asset",
+        "tenant_scope": "tenant"
     }
 }
 ```
@@ -397,7 +402,7 @@ A standard webhook payload (non-Slack, non-Teams) looks like:
 | `model` | Fully-qualified Django model reference (`<app_label>.<model_name>`) |
 | `object_id` | The primary key of the affected object |
 | `timestamp` | ISO 8601 timestamp of when the event was created |
-| `data` | The `event.data` JSON blob (includes at minimum `app_label` and `model_name`) |
+| `data` | Event metadata (`app_label`, `model_name`, and `tenant_scope`). Opt-in `summary` or `detailed` profiles add curated snapshot members inside this object. |
 
 ### Chat payload formats (Slack Block Kit, Teams Adaptive Card)
 
@@ -412,18 +417,21 @@ The endpoint **Payload Format** selects the wire format of each delivery:
 
 Explicit `slack` or `teams` also works against custom hosts and Slack-compatible
 relays (Mattermost, Rocket.Chat, n8n) that the host detection does not know.
-The resolved format is snapshotted into the delivery as `target_payload_format`;
-retries and manual redeliveries replay that snapshotted format. Event facts come
-from the immutable event snapshot when the endpoint's **Payload Profile** is
-`summary` or `detailed`, and fall back to identity metadata otherwise.
+The configured format is snapshotted into the delivery as
+`target_payload_format`; retries and manual redeliveries keep that setting and
+resolve it against the snapshotted URL. Event facts come from the immutable
+curated event snapshot when available, independently of the standard-envelope
+payload profile, and fall back to identity metadata otherwise.
 
 Chat-format sends do **not** include the HMAC signature header — the signature
 covers the `standard` envelope only. Access relies on protecting the
 provider-issued webhook URL and on the provider's own controls, so treat that
 URL as a credential. Chat payloads do not carry the generic v1 envelope's field
-set; correlation metadata (`event_id`, `delivery_id`, timestamp) travels in the
-card footer instead. All chat deliveries still flow through the same SSRF-pinned
-transport (`core.http.request_pinned`) as standard deliveries.
+set; the footer carries the event ID and timestamp for event deliveries, or the
+delivery ID and timestamp for test sends. All chat deliveries still flow through
+the same SSRF-pinned transport (`core.http.request_pinned`) as standard
+deliveries. See [Webhook Payloads & Chat Adapters](webhook-payloads-and-chat.md)
+for wire examples, deep links, setup, and test-send behavior.
 
 ### Opt-in object snapshot profiles
 
@@ -432,12 +440,14 @@ By default, **Payload Profile** is `metadata`, and the `data` block is the exact
 `tenant_scope`). Top-level envelope fields and `schema_version: 1` do not
 change when a profile is enabled.
 
-Set the endpoint **Payload Profile** to `summary` or `detailed` to opt into a
-curated object snapshot. The snapshot is captured once, inside the transaction
-that emits the event, and stored immutably on the event. Retries, delayed
-workers, later edits, and deletes never change what a delivery reports, and a
-manual redelivery replays the same immutable snapshot at the delivery's
-snapshotted profile.
+Set the endpoint **Payload Profile** to `summary` or `detailed` to opt into
+curated object data in the standard JSON `data` block. Chat formats also need a
+curated snapshot to render card facts, including when their profile is
+`metadata`. The snapshot is captured once, inside the transaction that emits
+the event, when an eligible rule needs it, and stored immutably on the event.
+Retries, delayed workers, later edits, and deletes never change what a delivery
+reports, and a manual redelivery replays the same immutable snapshot at the
+delivery's snapshotted profile.
 
 For `summary`, the `data` block adds:
 
@@ -447,7 +457,7 @@ For `summary`, the `data` block adds:
     "model_name": "asset",
     "tenant_scope": "tenant",
     "snapshot_profile": "summary",
-    "object_url": "https://itam.example.com/assets/42/",
+    "object_url": "https://itam.example.com/assets/assets/42/",
     "object": {
         "id": 42,
         "display": "AST-00042 — ThinkPad X1 Carbon",
@@ -463,12 +473,13 @@ For `summary`, the `data` block adds:
 }
 ```
 
-`detailed` adds secondary operational fields (for example location,
-manufacturer, model, purchase or warranty dates, and tags where the model has
-them). `object_url` is built from `ITAMBOX_BASE_URL` plus the object's detail
-route and is omitted when no base URL is configured or the model has no
-routable detail page. `changes` lists the recorded allowlisted field
-transitions for the event.
+`detailed` adds secondary operational fields allowed by the model's projector
+(for example location, manufacturer, model, supplier, purchase or in-service
+dates, and tags where the model has them). Summary deliveries filter those
+secondary fields out. `object_url` is built from `ITAMBOX_BASE_URL` plus the
+object's detail route and is omitted when no base URL is configured or the
+model has no routable detail page. `changes` lists the recorded allowlisted
+field transitions for the event.
 
 Snapshots are curated through an explicit per-model allowlist:
 
@@ -482,13 +493,14 @@ Snapshots are curated through an explicit per-model allowlist:
   delivery with a snapshot profile fails closed when the event's tenant and
   the delivery's tenant differ. Only platform administrators can configure
   system-wide (`tenant = NULL`) endpoints.
-- The serialized snapshot is capped at 16 KB. When it would exceed the cap,
-  non-essential fields are dropped deterministically from the optional end of
-  the model's field order and the delivery data carries `"truncated": true`.
+- The serialized snapshot is capped at 16 KiB (16,384 bytes). When it would
+  exceed the cap, optional fields are dropped deterministically and the
+  delivery data carries `"truncated": true`.
 - Snapshot contents are never written to logs or to
   `WebhookDelivery.error_message`.
-- Manual test sends on a `summary` or `detailed` endpoint use a synthetic
-  sample object; they never include real tenant data.
+- Standard test sends on a `summary` or `detailed` endpoint use a synthetic
+  sample object. Chat test sends use synthetic sample data for every profile;
+  test sends never include real tenant data.
 
 ### Envelope version and compatibility
 
@@ -498,21 +510,21 @@ requires a new integer `schema_version`. The six-value `event` vocabulary is
 published and open: a minor release may add a value, and consumers must treat
 an unrecognized value as opaque rather than failing. `data` carries at minimum
 `app_label` and `model_name` — that minimal metadata is the explicit V1
-promise; v1 promises no other member and no object snapshot, additional members
-may appear, and consumers must tolerate them. `slack` and `teams` formats use
-vendor-specific bodies (Block Kit / Adaptive Card) and do not promise the generic
-envelope's full field set.
-Consumers must select a decoder by `schema_version` and reject versions they do
-not support rather than interpreting them as v1.
+promise. No other member is guaranteed; additional members, including opt-in
+curated snapshots inside `data`, may appear, and consumers must tolerate them.
+`slack` and `teams` formats use vendor-specific bodies (Block Kit / Adaptive
+Card) and do not promise the generic envelope's full field set. Consumers must
+select a decoder by `schema_version` and reject versions they do not support
+rather than interpreting them as v1.
 
 The v1 additions are compatible with consumers that ignore unknown JSON
 members, but strict JSON validators or schemas that reject additional properties
-may fail after the upgrade and must be updated to accept the five v1 metadata
-fields. Existing events and deliveries from before the upgrade are not backfilled
-and have no v1 marker.
+may fail after the upgrade and must be updated to tolerate the documented v1
+fields and optional members inside `data`. Existing events and deliveries from
+before the upgrade are not backfilled and have no v1 marker.
 
-With the default `metadata` profile the envelope deliberately contains no
-object snapshot, domain serializer output, secret, encrypted value, or
+With the default `metadata` profile a standard envelope deliberately contains
+no object snapshot, domain serializer output, secret, encrypted value, or
 custom-field snapshot. Opt-in `summary`/`detailed` profiles add only the curated
 allowlisted snapshot fields described above; they never expose domain
 serializer output, secrets, encrypted values, or custom fields. A system-wide
@@ -524,13 +536,15 @@ remain rejected.
 
 Structured event rule conditions use a versioned, non-executable schema
 documented in [Event Rule Conditions](event-rule-conditions.md). Empty
-conditions remain unconditional.
+conditions remain unconditional, including historical empty forms such as
+`{"rules": []}` and `{"type": "and", "rules": []}`.
 
-Legacy pre-1.0 conditions — any non-empty `EventRule.conditions` object without
-`"version": 1` — are withdrawn and fail closed. Existing legacy JSON is
-preserved byte-for-byte and remains readable in the UI, but it is not evaluated
-and the rule does not dispatch until its conditions are explicitly migrated to
-version 1 or cleared. Empty conditions retain their historical match behavior.
+Authored legacy pre-1.0 conditions without `"version": 1` are withdrawn and
+fail closed. Existing legacy JSON is preserved byte-for-byte and remains
+readable in the UI, but it is not evaluated and the rule does not dispatch until
+its conditions are explicitly migrated to version 1 or cleared. The historical
+empty forms above are the exception: they remain unconditional and are not
+reported as withdrawn.
 
 To identify rules that still carry legacy withdrawn conditions after an
 upgrade, run:
@@ -620,9 +634,10 @@ python manage.py eventrule_withdrawn_report
   unconditional; for example, `changed_to` on `status` restricts matching to
   updates that set that status. See
   [Event Rule Conditions](event-rule-conditions.md) for the schema and per-model
-  fields. Legacy authored conditions without `"version": 1` are withdrawn and
-  fail closed; run `python manage.py eventrule_withdrawn_report` to identify
-  rules that still need migration.
+  fields. Authored legacy conditions without `"version": 1` are withdrawn and
+  fail closed, while historical empty `rules` lists remain unconditional. Run
+  `python manage.py eventrule_withdrawn_report` to identify rules that still
+  need migration.
 
 **A rule stopped firing after an upgrade**
 
@@ -639,4 +654,8 @@ python manage.py eventrule_withdrawn_report
 
 **Slack / Teams payload looks wrong or is missing fields**
 
-: Check the endpoint's **Payload Format**: `auto` detects the format from the destination host, so a custom relay host falls back to the `standard` envelope unless you set `slack` or `teams` explicitly. Chat formats render a fixed Block Kit / Adaptive Card shape built from the event snapshot — `action_config` does not customise the payload template. For a different body, use an integration or receiver that transforms the generic v1 envelope.
+: Check the endpoint's **Payload Format**: `auto` detects the format from the destination host, so a custom relay host falls back to the `standard` envelope unless you set `slack` or `teams` explicitly. Chat formats render a fixed Block Kit / Adaptive Card shape built from the curated event snapshot when available — `action_config` does not customise the payload template. See [Webhook Payloads & Chat Adapters](webhook-payloads-and-chat.md) for examples, setup, deep links, and test-send behavior. For a different body, use an integration or receiver that transforms the generic v1 envelope.
+
+**Why does a test send or redelivery differ from the current object?**
+
+: Test sends use synthetic sample data rather than real tenant objects. Redelivery replays the delivery's snapshotted target settings and the event's stored snapshot instead of re-reading the live object. Endpoint edits apply to deliveries created afterwards. See [Delivery snapshots, test sends, and redelivery](webhook-payloads-and-chat.md#delivery-snapshots-test-sends-and-redelivery).
