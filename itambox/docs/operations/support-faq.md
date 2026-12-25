@@ -142,8 +142,9 @@ behavior differ:
   legacy rule, an `action_config.url`. Endpoint state and tenant scope are
   checked when the pending event is processed, not only when the event is
   recorded. Once a delivery exists, it executes from its stored target snapshot
-  (URL, method, headers, secret, and `target_enabled`), so later endpoint or
-  rule changes affect new events only.
+  (URL, method, headers, secret, `target_enabled`, `target_payload_profile`, and
+  `target_payload_format`), so later endpoint or rule changes affect new events
+  only.
 
 Check the worker and queued failures in
 [Background workers and scheduled jobs](../operations/troubleshooting.md#2-background-workers-and-scheduled-jobs),
@@ -164,8 +165,10 @@ claim, fail-closed. The redelivery guard checks claims only on `pending` rows:
 leftover claim fields on a `failed`, `dead`, or `success` delivery do not block
 redelivery, and redelivery enqueues a new delivery record. Redelivery is
 refused while a retry is scheduled for the future. The source event must still
-be retained, or the delivery must be a test send. See
-[Webhooks & Automation](../usage/webhooks-and-automation.md#delivery-tracking-retries-and-redelivery).
+be retained, or the delivery must be a test send. Redelivery copies the
+delivery's snapshotted profile and format and replays the event's immutable
+snapshot instead of re-reading the live object. See
+[Delivery snapshots, test sends, and redelivery](../usage/webhook-payloads-and-chat.md#delivery-snapshots-test-sends-and-redelivery).
 
 Alert channel delivery is single-attempt: a completed failed attempt is final
 and is not retried automatically. Recovery of a dispatch left `pending` by a
@@ -177,6 +180,25 @@ Recovery starts a fresh dispatch independently of the re-notification interval.
 **Run now** queues that same evaluation against the current state for a worker
 and is not an unconditional retry of a completed failed attempt. See
 [Alerts & Notifications](../usage/alerts-and-notifications.md#delivery-semantics-single-attempt-policy).
+
+### Why did my event rule stop firing after an upgrade?
+
+Legacy free-form `EventRule.conditions` - any non-empty conditions object
+without `"version": 1` - are withdrawn and fail closed: they are preserved and
+readable, but the rule does not dispatch. Run
+`python manage.py eventrule_withdrawn_report` to identify affected rules, then
+rewrite each expression as a version 1 conditions document or clear it. See
+[Event Rule Conditions](../usage/event-rule-conditions.md) and
+[Migrating a legacy rule](../usage/event-rule-conditions.md#migrating-a-legacy-rule).
+
+### How do I add object snapshots or Slack/Teams cards to webhooks?
+
+On the Webhook Endpoint, set `payload_profile` to `summary` or `detailed` to opt
+into curated object fields; the default `metadata` profile stays compatible
+with the 1.x envelope. Set `payload_format` to `slack` or `teams` for chat
+adapters, or use `auto` for recognized Slack and Microsoft Teams Workflows
+hosts. Configure `ITAMBOX_BASE_URL` to enable deep-link buttons and actions. See
+[Webhook Payloads & Chat Adapters](../usage/webhook-payloads-and-chat.md).
 
 ### Why don't I receive email notifications or password resets?
 

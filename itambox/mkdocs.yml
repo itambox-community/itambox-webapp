@@ -86,6 +86,8 @@ nav:
           - Custom Fields: 'usage/custom-fields.md'
           - Reports & Exports: 'usage/reports-and-exports.md'
           - Webhooks & Automation: 'usage/webhooks-and-automation.md'
+          - Event Rule Conditions: 'usage/event-rule-conditions.md'
+          - Webhook Payloads & Chat Adapters: 'usage/webhook-payloads-and-chat.md'
           - Contracts & Purchase Orders: 'usage/contracts-and-purchase-orders.md'
           - Commercial Vocabulary: 'usage/commercial-vocabulary.md'
           - Cost Centers & Regions: 'usage/cost-centers-and-regions.md'

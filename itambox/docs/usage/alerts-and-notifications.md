@@ -259,8 +259,8 @@ many-to-many relationship.
 | Type | Choice value | Transport | Typical config |
 |---|---|---|---|
 | Email | `email` | SMTP (global) | `recipients` — SMTP settings come from global `EmailSettings`, **not** per-channel config |
-| Slack | `slack` | Incoming Webhook | `webhook_url` |
-| Microsoft Teams | `teams` | Incoming Webhook | `webhook_url` |
+| Slack | `slack` | Incoming Webhook (Slack Block Kit message) | `webhook_url` |
+| Microsoft Teams | `teams` | Teams Workflows / Incoming Webhook (Adaptive Card v1.4) | `webhook_url` |
 | In-App | `in_app` | Built-in | No config needed — alerts appear in the Alert Center bell icon. An optional `recipient_users` list can target specific users; each recipient must be inside the channel's scope (tenant members, or staff for a platform-wide channel) |
 
 ### Configuring an email channel
@@ -299,6 +299,11 @@ config only contributes the recipient list.
 }
 ```
 
+Slack alert messages use Slack Block Kit and include severity, rule, tenant,
+alert type, and affected-object facts plus a **View in ITAMbox** button when
+`ITAMBOX_BASE_URL` is configured. See
+[Deep links with ITAMBOX_BASE_URL](webhook-payloads-and-chat.md#deep-links-with-itambox_base_url).
+
 ### Configuring a Microsoft Teams channel
 
 1. In your Teams channel, add a **Workflows** → **Post to a channel when a webhook request is received** connector.
@@ -313,6 +318,12 @@ config only contributes the recipient list.
     "webhook_url": "https://example.webhook.office.com/webhookb2/..."
 }
 ```
+
+Microsoft Teams alert messages use Adaptive Card v1.4, compatible with Teams
+Workflows and incoming webhooks. The card includes severity, rule, tenant,
+alert type, and affected-object facts plus a **View in ITAMbox** action when
+`ITAMBOX_BASE_URL` is configured. See
+[Microsoft Teams Adaptive Cards](webhook-payloads-and-chat.md#microsoft-teams-adaptive-cards).
 
 ### Attaching channels to alert rules
 
@@ -344,6 +355,9 @@ notified.
 | Enabled gate | Disabled channels are never contacted. If every attached channel is disabled, the dispatch records an explicit reason and outcome `none` — never a silent success |
 | SSRF protection | Outbound webhook URLs are validated at send time by `request_pinned` — DNS is resolved, the destination IP is pinned, redirects are not followed |
 | Delivery model | Synchronous, single-attempt best-effort. Failed channel notifications are **not** retried through `django-q2` or any other queue. A transient failure loses that channel's notification until the next renotify interval (which may be never) |
+| Payload format | Slack receives Block Kit; Microsoft Teams receives an Adaptive Card v1.4 from the shared chat adapter builder |
+| Deep links | A button/action is included only when `ITAMBOX_BASE_URL` is configured and the target object has a routable detail URL |
+| Signing | Slack and Teams channel requests do not carry `X-Hub-Signature-256`; protect each provider webhook URL as a credential |
 | Timeout | Webhook requests time out after 10 seconds |
 
 ---
@@ -504,6 +518,19 @@ daily critical alert until the license is renewed.
   hostname at send time and pins the resolved IP; redirects are not followed.
   Test the webhook URL with `curl` from the ITAMbox server to rule out network
   issues.
+
+**A Teams alert card is rejected or renders empty**
+
+: Teams alert channels send Adaptive Card v1.4. Confirm the Teams workflow uses
+  a webhook-request trigger that accepts Adaptive Cards; older custom connectors
+  may expect a different schema. Check the alert's `delivery_status` for the
+  terminal failure and test the channel with a low-impact rule.
+
+**A Slack or Teams alert has no link button**
+
+: Configure `ITAMBOX_BASE_URL` with the deployment's public absolute `http(s)`
+  URL (no trailing slash). The link is omitted when the base URL is unset or the
+  affected object has no routable detail URL.
 
 **A rule has channels attached but nothing is delivered**
 

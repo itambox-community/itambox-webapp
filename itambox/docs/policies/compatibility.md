@@ -119,6 +119,12 @@ action, never as a human one.
   of the product version. For wire version 1 the top-level field set is frozen;
   changing it requires a new `schema_version`. Delivery is at-least-once, so
   deduplicate by `event_id`. Reject a `schema_version` you do not support.
+  The default endpoint `payload_profile` is `metadata` and preserves the 1.x
+  `data` metadata; opt-in `summary` and `detailed` profiles add curated members
+  only inside `data`, never the frozen top-level field set.
+  `payload_profile` and `payload_format` are open enums; Slack and Microsoft
+  Teams use vendor-specific bodies rather than the generic v1 envelope. See
+  [Webhook Payloads & Chat Adapters](../usage/webhook-payloads-and-chat.md).
 - **Enums are open or closed.** A consumer must tolerate an unknown value in an
   open enum. A closed enum is frozen for 1.x and you may switch on it
   exhaustively.

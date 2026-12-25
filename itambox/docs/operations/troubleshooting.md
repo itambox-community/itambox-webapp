@@ -107,7 +107,13 @@ proposed for repair as `TenantResourceGrant` payloads via `--proposals`.
   completed delivery can be manually redelivered while its source event is
   retained and no pending or future retry is live (requires
   `extras.change_webhookendpoint`). Also check the `EventRule.enabled` flag,
-  the `WebhookEndpoint` URL/secret, and the worker.
+  legacy withdrawn conditions (run `python manage.py eventrule_withdrawn_report`
+  and see [Event Rule Conditions](../usage/event-rule-conditions.md)), the
+  `WebhookEndpoint` URL/secret, and the worker. Target settings including
+  `payload_profile` and `payload_format` are snapshotted per delivery, so edit
+  the endpoint and trigger a new event rather than expecting an existing
+  delivery to change; see
+  [Webhook Payloads & Chat Adapters](../usage/webhook-payloads-and-chat.md).
 - **No alert emails** — alert-rule evaluation is daily, not continuous, and
   channel delivery failures are logged, not retried. Alert-channel email takes
   its primary SMTP host, port, credentials, STARTTLS setting, and sender from
