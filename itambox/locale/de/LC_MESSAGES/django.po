@@ -17559,3 +17559,40 @@ msgstr "Verwahrungsprotokolle anzeigen"
 
 msgid "View object change history"
 msgstr "Änderungshistorie des Objekts anzeigen"
+
+msgid "Asset Discovery Link"
+msgstr "Asset-Erkennungslink"
+
+msgid "Asset Discovery Links"
+msgstr "Asset-Erkennungslinks"
+
+#, python-format
+msgid ""
+"Cannot restore %(object)s: discovery source '%(source)s' now has an active "
+"link for this asset or external identifier."
+msgstr ""
+"%(object)s kann nicht wiederhergestellt werden: Die Erkennungsquelle "
+"'%(source)s' hat jetzt einen aktiven Link für dieses Asset oder diese externe "
+"Kennung."
+
+msgid "Facts"
+msgstr "Fakten"
+
+msgid "Last Payload Hash"
+msgstr "Letzter Payload-Hash"
+
+msgid "Last Seen At"
+msgstr "Zuletzt gesehen am"
+
+msgid "Normalized lowercase discovery source slug (e.g. jamf, intune)."
+msgstr ""
+"Normalisierter Kleinbuchstaben-Slug der Erkennungsquelle (z. B. jamf, "
+"intune)."
+
+msgid "Selected asset belongs to a different tenant than the discovery link."
+msgstr ""
+"Das ausgewählte Asset gehört zu einem anderen Mandanten als der "
+"Erkennungslink."
+
+msgid "Source-native unique device identifier."
+msgstr "Eindeutige Gerätekennung der Quelle."
