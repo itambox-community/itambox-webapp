@@ -810,9 +810,11 @@ result in machine-readable form. `collectstatic` runs while the application imag
 
 ## Post-upgrade notes
 
-Event rule conditions are withdrawn for the 1.0 release. Existing condition JSON
-is preserved and remains readable, but rules with authored conditions will not
-dispatch. After upgrading, identify affected active rules with:
+Event rule conditions use the structured version 1 schema documented in
+[Event Rule Conditions](../usage/event-rule-conditions.md). Legacy non-empty
+conditions without `"version": 1` remain withdrawn and fail closed: they are
+preserved and readable, but the rule will not dispatch until its conditions are
+explicitly migrated or cleared. After upgrading, identify affected rules with:
 
 ```bash
 python manage.py eventrule_withdrawn_report

@@ -4,7 +4,7 @@
       "assets.0010_assetdiscoverylink",
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
-      "extras.0008_remove_library_management_kind",
+      "extras.0009_event_facts",
       "inventory.0002_cross_app_relations",
       "licenses.0003_cross_app_relations_late",
       "organization.0002_cross_app_relations",
@@ -195,6 +195,10 @@
         "extras.0008_remove_library_management_kind"
       ],
       [
+        "extras.0008_remove_library_management_kind",
+        "extras.0009_event_facts"
+      ],
+      [
         "inventory.0001_baseline",
         "inventory.0002_cross_app_relations"
       ],
@@ -371,7 +375,7 @@
       "assets.0010_assetdiscoverylink",
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
-      "extras.0008_remove_library_management_kind",
+      "extras.0009_event_facts",
       "procurement.0002_cross_app_relations",
       "subscriptions.0002_cross_app_relations",
       "users.0002_unique_constraint_names"
@@ -404,6 +408,7 @@
       "extras.0006_event_outbox",
       "extras.0007_backfill_event_tenant",
       "extras.0008_remove_library_management_kind",
+      "extras.0009_event_facts",
       "inventory.0001_baseline",
       "inventory.0002_cross_app_relations",
       "licenses.0001_baseline",
@@ -1284,6 +1289,37 @@
     },
     {
       "dependencies": [
+        "extras.0008_remove_library_management_kind"
+      ],
+      "id": "extras.0009_event_facts",
+      "operations": {
+        "BtreeGistExtension": {
+          "count": 0
+        },
+        "RunPython": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "RunSQL": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "SeparateDatabaseAndState": {
+          "count": 0
+        },
+        "TrigramExtension": {
+          "count": 0
+        }
+      },
+      "path": "itambox/extras/migrations/0009_event_facts.py",
+      "replaces_count": 0,
+      "reviewed_semantics": null,
+      "run_before": []
+    },
+    {
+      "dependencies": [
         "assets.0001_baseline",
         "extras.0001_baseline"
       ],
@@ -2147,7 +2183,7 @@
   "schema_version": 5,
   "summary": {
     "apps": 11,
-    "migrations": 41,
+    "migrations": 42,
     "replaced_identities": 397,
     "replacing_migrations": 28,
     "reviewed_custom_migrations": 13
