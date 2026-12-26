@@ -1,3 +1,5 @@
+import json
+
 from django.core.exceptions import FieldError, ValidationError
 from django.db import models, transaction
 from django.db.models import CheckConstraint, IntegerField, OuterRef, Q, Subquery, Sum
@@ -25,6 +27,17 @@ from core.models import BaseModel, ChangeLoggingMixin
 from .abstract_models import AbstractAssignment, AbstractInventoryItem, AbstractStock
 from .models_assignment_write import assignment_hard_purge_is_permitted
 from .models_stock import adjust_inventory_stock
+from .spec_validation import validate_component_specs
+
+
+def _specs_match_stored(value, stored) -> bool:
+    """Compare JSON values including non-finite floats from legacy rows."""
+    if value == stored:
+        return True
+    try:
+        return json.dumps(value, sort_keys=True, allow_nan=True) == json.dumps(stored, sort_keys=True, allow_nan=True)
+    except (TypeError, ValueError):
+        return False
 
 
 class AssignmentWriteProtectionMixin:
@@ -343,6 +356,29 @@ class Component(AbstractInventoryItem):
                 name="inventory_component_unique_global_manufacturer_name",
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        try:
+            self.specs = validate_component_specs(self.specs)
+        except ValidationError:
+            if self._keeps_stored_legacy_specs():
+                return
+            raise
+
+    def _keeps_stored_legacy_specs(self) -> bool:
+        """Preserve untouched legacy ``specs`` that predate the structure limits.
+
+        Older rows may exceed the write limits (for example deeper nesting or
+        longer lists). They remain readable and editable as long as ``specs`` is
+        not changed; any actual write of ``specs`` must still pass validation.
+        """
+        if self._state.adding or self.pk is None:
+            return False
+        rows = list(type(self).all_objects.filter(pk=self.pk).values_list("specs")[:1])
+        if not rows:
+            return False
+        return _specs_match_stored(self.specs, rows[0][0])
 
     def get_absolute_url(self):
         return reverse("inventory:component_detail", kwargs={"pk": self.pk})
