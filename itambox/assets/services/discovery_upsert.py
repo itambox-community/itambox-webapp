@@ -21,6 +21,7 @@ from datetime import date, datetime
 from datetime import timezone as dt_timezone
 from types import SimpleNamespace
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import F, Q
@@ -622,11 +623,16 @@ def _validate_batch_controls(
     return default_status.strip() or None
 
 
+def _max_batch_size() -> int:
+    return int(getattr(settings, "ITAMBOX_DISCOVERY_MAX_BATCH_SIZE", MAX_BATCH_SIZE))
+
+
 def _validated_items(items: object) -> tuple[_NormalizedItem, ...]:
     if not isinstance(items, (list, tuple)):
         raise DiscoveryUpsertInputError("items must be a list.")
-    if not 1 <= len(items) <= MAX_BATCH_SIZE:
-        raise DiscoveryUpsertInputError(f"items must contain between 1 and {MAX_BATCH_SIZE} entries.")
+    max_batch_size = _max_batch_size()
+    if not 1 <= len(items) <= max_batch_size:
+        raise DiscoveryUpsertInputError(f"items must contain between 1 and {max_batch_size} entries.")
     return tuple(_normalize_item(index, raw) for index, raw in enumerate(items))
 
 

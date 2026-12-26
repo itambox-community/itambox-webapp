@@ -6795,6 +6795,88 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
+  /api/assets/discovery/upsert/:
+    post:
+      operationId: assets_discovery_upsert_create
+      description: Idempotently ingest a batch of externally discovered assets for
+        one explicitly bound tenant. Matching resolves `(source, external_id)` and
+        case-insensitive `serial_number`; conflicts are reported per item.
+      summary: Upsert discovered assets
+      parameters:
+      - in: query
+        name: dry_run
+        schema:
+          type: boolean
+        description: Preview matching, validation and planned diffs without writing.
+          When both the query parameter and the body `dry_run` are supplied they must
+          agree or the request fails with 400.
+      tags:
+      - assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscoveryUpsertInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DiscoveryUpsertInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DiscoveryUpsertInputRequest'
+        required: true
+      security:
+      - TokenAuth: []
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryUpsertResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryUpsertResponse'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryErrorResponse'
+          description: ''
+        '412':
+          description: The request could not be completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '428':
+          description: The request could not be completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
   /api/assets/manufacturers/:
     get:
       operationId: assets_manufacturers_list
@@ -39624,6 +39706,22 @@ components:
       required:
       - accessory_id
       - location_id
+    ActionEnum:
+      enum:
+      - create
+      - update
+      - unchanged
+      - skipped
+      - conflict
+      - error
+      type: string
+      description: |-
+        * `create` - create
+        * `update` - update
+        * `unchanged` - unchanged
+        * `skipped` - skipped
+        * `conflict` - conflict
+        * `error` - error
     ActionTypeEnum:
       enum:
       - webhook
@@ -43683,6 +43781,316 @@ components:
       required:
       - months
       - name
+    DiscoveryConflictCandidateResponse:
+      type: object
+      properties:
+        asset_id:
+          type: integer
+        asset_tag:
+          type: string
+          nullable: true
+        matched_on:
+          type: string
+      required:
+      - asset_id
+      - asset_tag
+      - matched_on
+    DiscoveryConflictResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryConflictCandidateResponse'
+      required:
+      - candidates
+      - code
+      - detail
+    DiscoveryErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+    DiscoveryInstalledSoftwareRequest:
+      type: object
+      description: Reject unknown request members while allowing empty nested item/patch
+        objects.
+      properties:
+        name:
+          type: string
+          nullable: true
+        publisher:
+          type: string
+          nullable: true
+        version:
+          type: string
+          nullable: true
+        install_date:
+          type: string
+          nullable: true
+        last_seen_at:
+          type: string
+          nullable: true
+    DiscoveryItemRequest:
+      type: object
+      description: |-
+        Schema-typed item serializer that delegates value validation to the service.
+
+        Unknown keys are rejected here (400); malformed field values, dates, facts,
+        patches and software entries pass through raw so the service reports them
+        as structured per-item ``error`` results.
+      properties:
+        external_id:
+          type: string
+          nullable: true
+        serial_number:
+          type: string
+          nullable: true
+        asset_tag:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        manufacturer:
+          type: string
+          nullable: true
+        model:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        asset_role:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        cost_center:
+          type: string
+          nullable: true
+        primary_user_upn:
+          type: string
+          nullable: true
+        last_seen_at:
+          type: string
+          nullable: true
+        facts:
+          nullable: true
+        specification_patch:
+          allOf:
+          - $ref: '#/components/schemas/DiscoverySpecificationPatchRequest'
+          nullable: true
+        installed_software:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryInstalledSoftwareRequest'
+          nullable: true
+    DiscoveryResultResponse:
+      type: object
+      properties:
+        index:
+          type: integer
+        external_id:
+          type: string
+          nullable: true
+        serial_number:
+          type: string
+          nullable: true
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        matched_by:
+          type: string
+          nullable: true
+        asset_id:
+          type: integer
+          nullable: true
+        asset_tag:
+          type: string
+          nullable: true
+        changes:
+          type: object
+          additionalProperties: {}
+        specification_changes:
+          type: object
+          additionalProperties: {}
+        facts_updated:
+          type: array
+          items:
+            type: string
+        software:
+          allOf:
+          - $ref: '#/components/schemas/DiscoverySoftwareSummaryResponse'
+          nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+        conflict:
+          allOf:
+          - $ref: '#/components/schemas/DiscoveryConflictResponse'
+          nullable: true
+        errors:
+          type: array
+          items:
+            type: string
+          nullable: true
+      required:
+      - action
+      - asset_id
+      - asset_tag
+      - changes
+      - conflict
+      - errors
+      - external_id
+      - facts_updated
+      - index
+      - matched_by
+      - serial_number
+      - software
+      - specification_changes
+      - warnings
+    DiscoverySoftwareSummaryResponse:
+      type: object
+      properties:
+        created:
+          type: integer
+        updated:
+          type: integer
+        unchanged:
+          type: integer
+        removed:
+          type: integer
+      required:
+      - created
+      - removed
+      - unchanged
+      - updated
+    DiscoverySpecificationPatchRequest:
+      type: object
+      description: Reject unknown request members while allowing empty nested item/patch
+        objects.
+      properties:
+        set:
+          nullable: true
+        clear:
+          type: array
+          items:
+            type: string
+          nullable: true
+    DiscoverySummaryResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        created:
+          type: integer
+        updated:
+          type: integer
+        unchanged:
+          type: integer
+        skipped:
+          type: integer
+        conflicts:
+          type: integer
+        errors:
+          type: integer
+        software_upserted:
+          type: integer
+        software_removed:
+          type: integer
+      required:
+      - conflicts
+      - created
+      - errors
+      - skipped
+      - software_removed
+      - software_upserted
+      - total
+      - unchanged
+      - updated
+    DiscoveryTenantResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+      required:
+      - id
+      - slug
+    DiscoveryUpsertInputRequest:
+      type: object
+      description: Reject unknown request members while allowing empty nested item/patch
+        objects.
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 64
+        dry_run:
+          type: boolean
+          default: false
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          default: upsert
+        atomic:
+          type: boolean
+          default: false
+        software_sync_mode:
+          allOf:
+          - $ref: '#/components/schemas/SoftwareSyncModeEnum'
+          default: merge
+        create_missing_catalog:
+          type: boolean
+          default: false
+        default_status:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryItemRequest'
+      required:
+      - items
+      - source
+    DiscoveryUpsertResponse:
+      type: object
+      properties:
+        dry_run:
+          type: boolean
+        source:
+          type: string
+        tenant:
+          $ref: '#/components/schemas/DiscoveryTenantResponse'
+        atomic:
+          type: boolean
+        summary:
+          $ref: '#/components/schemas/DiscoverySummaryResponse'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryResultResponse'
+      required:
+      - atomic
+      - dry_run
+      - results
+      - source
+      - summary
+      - tenant
     DisposalMethodEnum:
       enum:
       - resale
@@ -44560,6 +44968,14 @@ components:
       description: |-
         * `straight_line` - Straight-line
         * `none` - None (no depreciation)
+    ModeEnum:
+      enum:
+      - upsert
+      - update_only
+      type: string
+      description: |-
+        * `upsert` - upsert
+        * `update_only` - update_only
     NestedAccessory:
       type: object
       properties:
@@ -50484,6 +50900,16 @@ components:
       required:
       - manufacturer_id
       - name
+    SoftwareSyncModeEnum:
+      enum:
+      - merge
+      - replace
+      - ignore
+      type: string
+      description: |-
+        * `merge` - merge
+        * `replace` - replace
+        * `ignore` - ignore
     SpecificationPatchInput:
       type: object
       description: Structural parsing only; command codecs own all specification semantics.

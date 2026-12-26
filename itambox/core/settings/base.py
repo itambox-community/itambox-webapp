@@ -298,6 +298,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100/hour",
         "user": "1000/hour",
+        "discovery_upsert": "120/min",
     },
     "VIEW_NAME_FUNCTION": "itambox.api.utils.get_view_name",
 }
@@ -648,6 +649,10 @@ ITAMBOX_HEALTH_FAILURES_24H_MAX = int(os.environ.get("ITAMBOX_HEALTH_FAILURES_24
 # recent window is a live operational signal; older failures are history and
 # must not keep the health check degraded indefinitely.
 ITAMBOX_HEALTH_EVENT_RULE_ERROR_WINDOW_HOURS = int(os.environ.get("ITAMBOX_HEALTH_EVENT_RULE_ERROR_WINDOW_HOURS", "24"))
+
+# Maximum number of items accepted by the discovery upsert REST endpoint in a
+# single request (`POST /api/assets/discovery/upsert/`). Defaults to 200.
+ITAMBOX_DISCOVERY_MAX_BATCH_SIZE = max(1, int(os.environ.get("ITAMBOX_DISCOVERY_MAX_BATCH_SIZE", "200")))
 
 ALLOW_GLOBAL_CUSTODY_TEMPLATES = os.environ.get("ITAMBOX_ALLOW_GLOBAL_CUSTODY_TEMPLATES", "True") == "True"
 REQUIRE_CUSTODY_SIGNIN = os.environ.get("ITAMBOX_REQUIRE_CUSTODY_SIGNIN", "True") == "True"
