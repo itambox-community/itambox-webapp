@@ -761,3 +761,18 @@ $badge-colors: ('primary', 'secondary', 'success', 'info', 'warning', 'danger',
     background-color: color-mix(in srgb, var(--tblr-primary) 16%, var(--tblr-bg-surface));
     box-shadow: inset 3px 0 0 color-mix(in srgb, var(--tblr-primary) 85%, #fff);
 }
+
+// ---- Component technical specifications toggle ----
+// Pure CSS label swap: Bootstrap Collapse maintains aria-expanded on the trigger,
+// so the footer button shows "Show all ..." while collapsed and "Show fewer" once expanded.
+.component-specs-toggle-when-expanded {
+    display: none;
+}
+
+.component-specs-toggle[aria-expanded="true"] .component-specs-toggle-when-collapsed {
+    display: none;
+}
+
+.component-specs-toggle[aria-expanded="true"] .component-specs-toggle-when-expanded {
+    display: inline;
+}

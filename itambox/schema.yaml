@@ -41717,7 +41717,8 @@ components:
           type: string
           description: SKU or manufacturer part number
           maxLength: 100
-        specs: {}
+        specs:
+          nullable: true
         min_qty:
           type: integer
           maximum: 2147483647
@@ -41907,7 +41908,8 @@ components:
           type: string
           description: SKU or manufacturer part number
           maxLength: 100
-        specs: {}
+        specs:
+          nullable: true
         min_qty:
           type: integer
           maximum: 2147483647
@@ -47859,7 +47861,8 @@ components:
           type: string
           description: SKU or manufacturer part number
           maxLength: 100
-        specs: {}
+        specs:
+          nullable: true
         min_qty:
           type: integer
           maximum: 2147483647

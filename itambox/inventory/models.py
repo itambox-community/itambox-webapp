@@ -25,6 +25,7 @@ from core.models import BaseModel, ChangeLoggingMixin
 from .abstract_models import AbstractAssignment, AbstractInventoryItem, AbstractStock
 from .models_assignment_write import assignment_hard_purge_is_permitted
 from .models_stock import adjust_inventory_stock
+from .spec_validation import validate_component_specs
 
 
 class AssignmentWriteProtectionMixin:
@@ -343,6 +344,10 @@ class Component(AbstractInventoryItem):
                 name="inventory_component_unique_global_manufacturer_name",
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        self.specs = validate_component_specs(self.specs)
 
     def get_absolute_url(self):
         return reverse("inventory:component_detail", kwargs={"pk": self.pk})

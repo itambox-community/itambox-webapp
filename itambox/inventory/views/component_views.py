@@ -1,13 +1,16 @@
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
+from extras.services.vocabulary_translations import VocabularyTranslator
 from inventory.services import (
     checkin_component,
     create_component_allocation,
     update_component_allocation,
 )
+from inventory.spec_display import build_component_spec_panel
 from itambox.panels import Panel
 from itambox.quick_add import QuickAddMixin
 from itambox.views.generic import (
@@ -50,7 +53,21 @@ class ComponentDetailView(InventoryItemDetailView):
     layout = (
         ((Panel("metrics", _("Metrics Overview")),),),
         ((Panel("info", _("Component Details")),),),
+        ((Panel("specs", _("Technical Specifications")),),),
     )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        translator = VocabularyTranslator(active_locale=get_language())
+        spec_panel = build_component_spec_panel(self.get_object().specs, translator=translator)
+        context["spec_panel"] = spec_panel
+        if not spec_panel:
+            # Empty specifications hide the panel entirely instead of rendering
+            # an empty card with only a heading.
+            context["layout"] = tuple(
+                row for row in self.layout if not any(panel.name == "specs" for column in row for panel in column)
+            )
+        return context
 
 
 class ComponentEditView(ObjectEditView):

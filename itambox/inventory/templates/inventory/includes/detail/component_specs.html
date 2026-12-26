@@ -1,0 +1,29 @@
+{% load i18n %}
+{% if spec_panel %}
+  <div class="card border-0 specs-container shadow-none">
+    <div class="card-body">
+      <h4 class="card-title text-secondary mb-3 d-flex align-items-center">
+        <i class="mdi mdi-chip me-2 text-primary" aria-hidden="true"></i>
+        {% translate "Technical Specifications" %}
+        <span class="badge bg-blue-lt ms-2">{{ spec_panel.count }}</span>
+      </h4>
+      {% include "extras/includes/detail/_spec_panel_body.html" with panel=spec_panel.visible_panel %}
+      {% if spec_panel.has_collapsed %}
+        <div class="collapse" id="component-specs-more">
+          {% include "extras/includes/detail/_spec_panel_body.html" with panel=spec_panel.collapsed_panel %}
+        </div>
+        <div class="mt-3 text-center">
+          <button type="button"
+                  class="btn btn-sm btn-ghost-secondary component-specs-toggle"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#component-specs-more"
+                  aria-expanded="false"
+                  aria-controls="component-specs-more">
+            <span class="component-specs-toggle-when-collapsed">{% blocktranslate with count=spec_panel.count %}Show all {{ count }} specifications{% endblocktranslate %}</span>
+            <span class="component-specs-toggle-when-expanded">{% translate "Show fewer" %}</span>
+          </button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
