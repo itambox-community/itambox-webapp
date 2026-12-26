@@ -6,6 +6,12 @@ automations in Slack, Teams, CI/CD pipelines, custom integrations, or any
 HTTP-speaking service whenever an asset, license, contract, or other tracked
 object is created, updated, deleted, restored, checked out, or checked in.
 
+Event Rules can filter events with strict, non-executable conditions, and
+Webhook Endpoints can opt into curated object snapshots and Slack Block Kit or
+Microsoft Teams Adaptive Card bodies. See
+[Event Rule Conditions](event-rule-conditions.md) and
+[Webhook Payloads & Chat Adapters](webhook-payloads-and-chat.md).
+
 > **Disclaimer:** Webhook delivery is asynchronous — events are enqueued via
 > `django-q2` and dispatched by background workers. The worst-case delay is
 > the time it takes the next worker cycle to pick up the task. For instant
@@ -59,7 +65,11 @@ The domain pipeline lives in `extras/signals.py` (model receivers),
 `extras/services/events.py` (event dispatch and rule processing),
 `extras/tasks/webhooks.py` (durable outbound delivery and retries), and
 `extras/models.py` (the `WebhookEndpoint`, `EventRule`, and delivery records).
-Reusable domain-blind transport contracts remain in `core/events.py`.
+Condition field allowlists and evaluation live in
+`extras/services/event_catalog.py`, curated object snapshots in
+`extras/services/event_snapshots.py`, and reusable domain-blind chat card
+builders in `core/chat_adapters.py`. Reusable transport contracts remain in
+`core/events.py`.
 
 ---
 
@@ -80,8 +90,9 @@ headers, HTTP method, signing secret, and retry policy.
 | **URL** | Yes | The destination URL. Must be a public, external URL — internal/private addresses are blocked by the SSRF guard. |
 | **HTTP Method** | Yes | `POST` (default), `PUT`, `PATCH`, or `GET` |
 | **Enabled** | — | Toggle to temporarily pause deliveries without deleting the endpoint |
-| **Secret** | No | Shared secret for HMAC-SHA256 payload signing (see [HMAC signature verification](#hmac-signature-verification)). It is snapshotted per delivery, and those retained snapshots are not re-encrypted by `rotate_encryption_keys`. |
-| **Payload Preset** | No | UI selector (`Custom`, `Slack Block Kit`, `Microsoft Teams (Adaptive Card)`). It does not change the delivered body: delivery uses the fixed target-kind payload described under [Payload format](#payload-format). |
+| **Secret** | No | Shared secret for HMAC-SHA256 payload signing of standard v1 payloads (see [HMAC signature verification](#hmac-signature-verification)). It is snapshotted per delivery, and those retained snapshots are not re-encrypted by `rotate_encryption_keys`. |
+| **Payload Profile** | No | Curated snapshot depth: `Metadata` (default), `Summary`, or `Detailed`. See [Payload profiles](webhook-payloads-and-chat.md#payload-profiles). |
+| **Payload Format** | No | Wire body: `Auto` (default), `Standard`, `Slack Block Kit`, or `Microsoft Teams (Adaptive Card)`. See [Payload formats](webhook-payloads-and-chat.md#payload-formats). |
 | **Headers** | No | JSON object of custom HTTP headers (e.g. `{"Authorization": "Bearer xxx"}`) |
 | **Retry Count** | No | Maximum retry attempts on delivery failure (default: `3`) |
 | **Retry Backoff** | No | Seconds to wait between retries (default: `60`) |
@@ -131,7 +142,8 @@ its durable delivery row remains recoverable if broker publication fails. The
 schedule means positive delays are honoured even if the worker pool is busy.
 
 > [!IMPORTANT]
-> The endpoint target is snapshotted into the durable delivery before enqueue.
+> The endpoint target is snapshotted into the durable delivery before enqueue,
+> including `target_payload_profile` and `target_payload_format`.
 > Its `secret` is stored encrypted at rest (`enc$...` ciphertext) and is **never**
 > written to the django-q2 payload or retry `Schedule.kwargs` (which are stored
 > plaintext). Queue packages contain delivery identity assertions only. Editing
@@ -175,21 +187,27 @@ remain represented only by the information that was already available.
 Manual redelivery always creates a new delivery record and leaves the original
 status, attempt count, and error unchanged. It is allowed for successful
 deliveries as well as failed or dead deliveries, and is refused while a retry
-is scheduled for the future. For a `pending` delivery the surfaces differ: the
-web UI **Redeliver** action refuses every `pending` delivery, while the service
-and REST API refuse a `pending` delivery only while its claim is active — a
-`pending` row with a missing `claim_token` or `claim_expires_at`, or with an
-unexpired `claim_expires_at`. A `pending` delivery whose claim lease has
-expired may be redelivered. Leftover claim fields on a `failed`, `dead`, or
-`success` delivery do not block redelivery. A redelivered test send remains
-marked as a test send.
+is scheduled for the future. Redelivery copies the original delivery's
+snapshotted target settings, including `target_payload_profile` and
+`target_payload_format`, and replays the event's immutable snapshot rather than
+re-reading a live, mutated, or deleted object. For a `pending` delivery the
+surfaces differ: the web UI **Redeliver** action refuses every `pending`
+delivery, while the service and REST API refuse a `pending` delivery only while
+its claim is active — a `pending` row with a missing `claim_token` or
+`claim_expires_at`, or with an unexpired `claim_expires_at`. A `pending`
+delivery whose claim lease has expired may be redelivered. Leftover claim
+fields on a `failed`, `dead`, or `success` delivery do not block redelivery. A
+redelivered test send remains marked as a test send.
 
 Operators can send a test webhook from an endpoint. A test delivery has no
-event record and sends the normal v1 envelope with the reserved `event` value
-`test` (deliberately outside the six event actions), the endpoint model marker,
-and the same minimal `data` metadata (`app_label`, `model_name`) as event
-deliveries. It uses the endpoint's normal retry policy and is included in
-delivery history.
+event record. For a `metadata` endpoint it sends the normal v1 envelope with
+the reserved `event` value `test` (deliberately outside the six event actions),
+the endpoint model marker, and minimal metadata (`app_label`, `model_name`,
+`tenant_scope`). For a `summary` or `detailed` endpoint it emits a synthetic
+sample object without reading real tenant data, using the endpoint's configured
+`payload_format`. It uses the endpoint's normal retry policy and is included in
+delivery history. See
+[Delivery snapshots, test sends, and redelivery](webhook-payloads-and-chat.md#delivery-snapshots-test-sends-and-redelivery).
 
 System-wide endpoint deliveries require platform authorization to view or
 operate. Tenant operators see only delivery records for their own tenant;
@@ -235,9 +253,8 @@ webhook or an in-app notification.
 | **Events** | Yes | The change types that trigger the rule: any of `create`, `update`, `delete`, `restore`, `checkout`, `checkin`. |
 | **Action Type** | Yes | `Webhook` (calls an endpoint) or `Notification` (in-app alert) |
 | **Webhook** | Cond. | The Webhook Endpoint to call. The form requires a linked endpoint for a `Webhook` rule and offers `action_config` only as a legacy fallback target. |
-| **Conditions** | No | Preserved JSON conditions; authored conditions are read-only and withdrawn for 1.0 (see below) |
+| **Conditions** | No | Optional structured version 1 conditions (see [Conditions](#conditions)); empty means unconditional. Legacy conditions are preserved and fail closed. |
 | **Action Config** | No | Legacy fallback target settings (`url`, `method`, `headers`, `secret`) when no Webhook Endpoint is linked; it does not define a custom payload template |
-| **Payload Preset** | No | UI selector (`Custom`, `Slack Block Kit`, `Microsoft Teams (Adaptive Card)`). It does not define or override the outbound body. |
 | **Enabled** | — | Toggle to temporarily pause the rule |
 | **Tenant** | Admin only | Scope the rule to events from a specific tenant, or leave blank for system-wide |
 
@@ -251,9 +268,16 @@ webhook or an in-app notification.
 
 ### Conditions
 
-Conditions are preserved for readability but are read-only for the 1.0 release.
-See [Event rule conditions (withdrawn for 1.0)](#event-rule-conditions-withdrawn-for-10)
-for the fail-closed behavior and the upgrade report.
+Conditions filter which events trigger the rule using a strict, versioned JSON
+document. Empty conditions are unconditional. The Event Rule form and REST API
+validate the schema, operators, per-model fields, and value bounds. Payload
+profile and format are configured on the linked Webhook Endpoint and cannot be
+overridden by the rule.
+
+See [Event Rule Conditions](event-rule-conditions.md) for the version 1 schema,
+operators, per-model field catalog, migration, and troubleshooting. Legacy
+pre-1.0 conditions are preserved and fail closed as described under
+[Event rule conditions (withdrawn for 1.0)](#event-rule-conditions-withdrawn-for-10).
 
 ### Event types
 
@@ -370,7 +394,8 @@ A standard webhook payload (non-Slack, non-Teams) looks like:
     "timestamp": "2026-07-20T14:30:00+00:00",
     "data": {
         "app_label": "assets",
-        "model_name": "asset"
+        "model_name": "asset",
+        "tenant_scope": "tenant"
     }
 }
 ```
@@ -386,15 +411,17 @@ A standard webhook payload (non-Slack, non-Teams) looks like:
 | `model` | Fully-qualified Django model reference (`<app_label>.<model_name>`) |
 | `object_id` | The primary key of the affected object |
 | `timestamp` | ISO 8601 timestamp of when the event was created |
-| `data` | The `event.data` JSON blob (includes at minimum `app_label` and `model_name`) |
+| `data` | Event metadata (`app_label`, `model_name`, `tenant_scope`). With the opt-in `summary` or `detailed` profile, curated snapshot members are added inside `data`. |
 
-Slack and Teams webhooks use fixed platform-specific payloads: Slack receives
-the envelope plus a `text` summary; Teams receives a legacy MessageCard-shaped
-payload. Neither is a configurable Block Kit or Adaptive Card template. These
-platform-specific sends do **not** include the HMAC signature header. Access
-relies on protecting the provider-issued webhook URL and on the provider's own
-controls, so treat that URL as a credential. Do not assume they have the generic v1
-envelope's complete field set.
+Slack and Teams endpoints use platform-specific chat adapters selected by the
+endpoint's `payload_format` (or detected automatically for recognized Slack and
+Teams hosts in `auto` mode). Slack receives a Block Kit message and Teams
+receives an Adaptive Card v1.4 message. These are vendor-specific bodies rather
+than the generic v1 envelope, and they do **not** include the HMAC signature
+header. Access relies on protecting the provider-issued webhook URL and on the
+provider's own controls, so treat that URL as a credential. See
+[Webhook Payloads & Chat Adapters](webhook-payloads-and-chat.md) for payload
+profiles, formats, examples, and host detection.
 
 ### Envelope version and compatibility
 
@@ -403,12 +430,11 @@ The generic top-level field set is frozen for v1; changing that field set
 requires a new integer `schema_version`. The six-value `event` vocabulary is
 published and open: a minor release may add a value, and consumers must treat
 an unrecognized value as opaque rather than failing. `data` carries at minimum
-`app_label` and `model_name` — that minimal metadata is the explicit V1
-promise; v1 promises no other member and no object snapshot, additional members
-may appear, and consumers must tolerate them. Slack and Teams use fixed,
-vendor-specific bodies and do not promise the generic envelope's full field set.
-Consumers must select a decoder by `schema_version` and reject versions they do
-not support rather than interpreting them as v1.
+`app_label` and `model_name`; the default `metadata` profile includes
+`tenant_scope` and no object snapshot. Opt-in `summary` and `detailed` profiles
+add curated snapshot members inside `data`, never as top-level fields; treat
+those additional members as optional. Slack and Teams use vendor-specific bodies
+and do not promise the generic envelope's full field set.
 
 The v1 additions are compatible with consumers that ignore unknown JSON
 members, but strict JSON validators or schemas that reject additional properties
@@ -417,25 +443,28 @@ fields. Existing events and deliveries from before the upgrade are not backfille
 and have no v1 marker.
 
 The envelope deliberately contains no full object snapshot, domain serializer
-output, secret, encrypted value, or custom-field snapshot. A system-wide rule or
-endpoint still receives the changed object's owning tenant; the ambient tenant
-context cannot override it. Cross-tenant rule/endpoint links remain rejected.
+output, secret, encrypted value, or custom-field snapshot. Curated snapshot
+profiles include only allowlisted identity and operational fields and exclude
+secrets, credentials, encrypted values, product keys, endpoint headers,
+notification channel configuration, and change-log-excluded fields. A
+system-wide rule or endpoint still receives the changed object's owning tenant;
+the ambient tenant context cannot override it. Cross-tenant rule/endpoint links
+remain rejected.
 
 ## Event rule conditions (withdrawn for 1.0)
 
-Event rule conditions are withdrawn for the 1.0 release. Existing
-`EventRule.conditions` JSON is preserved byte-for-byte and remains readable in
-the UI, but authored conditions are not evaluated and the rule does not
-dispatch. This is fail-closed: a rule with authored expressions is skipped
-instead of being treated as a match on incomplete event data. Empty conditions
-retain their historical match behavior.
+Structured event rule conditions use a versioned, non-executable schema
+documented in [Event Rule Conditions](event-rule-conditions.md). Empty
+conditions remain unconditional.
 
-The v1 event envelope described above carries only event metadata in `data`,
-including `app_label` and `model_name`; it does not carry a full object
-snapshot. Conditions therefore cannot be evaluated for 1.0. A v2 snapshot
-version is planned, but ITAMbox makes no 1.0 snapshot-contract promise.
+Legacy pre-1.0 conditions — any non-empty `EventRule.conditions` object without
+`"version": 1` — are withdrawn and fail closed. Existing legacy JSON is
+preserved byte-for-byte and remains readable in the UI, but it is not evaluated
+and the rule does not dispatch until its conditions are explicitly migrated to
+version 1 or cleared. Empty conditions retain their historical match behavior.
 
-To identify active rules affected by this withdrawal after an upgrade, run:
+To identify rules that still carry legacy withdrawn conditions after an
+upgrade, run:
 
 ```bash
 python manage.py eventrule_withdrawn_report
@@ -518,11 +547,20 @@ python manage.py eventrule_withdrawn_report
 
 **My event rule fires on every update, not just the field I care about**
 
-: Conditions are withdrawn for 1.0 and cannot be evaluated against the v1
-  envelope. Existing authored conditions are preserved and remain readable, but
-  the rule will not dispatch until a future snapshot-capable version is
-  available. Run `python manage.py eventrule_withdrawn_report` to identify
-  affected rules.
+: Use structured version 1 conditions on the rule. Empty conditions are
+  unconditional; for example, `changed_to` on `status` restricts matching to
+  updates that set that status. See
+  [Event Rule Conditions](event-rule-conditions.md) for the schema and per-model
+  fields. Legacy authored conditions without `"version": 1` are withdrawn and
+  fail closed; run `python manage.py eventrule_withdrawn_report` to identify
+  rules that still need migration.
+
+**A rule stopped firing after an upgrade**
+
+: Check whether the rule carries legacy withdrawn conditions. Run
+  `python manage.py eventrule_withdrawn_report`; migrate the conditions to
+  version 1 or clear them, then confirm `conditions_withdrawn` is `false`. See
+  [Legacy rules and migration](event-rule-conditions.md#legacy-rules-and-migration).
 
 **Webhook URL is rejected by the SSRF guard**
 
@@ -532,7 +570,18 @@ python manage.py eventrule_withdrawn_report
 
 **Slack / Teams payload looks wrong or is missing fields**
 
-: Slack and Teams webhooks use fixed-format payloads: Slack gets a text summary
-  and Teams gets a MessageCard-shaped body. `action_config` does not customise
-  the payload template. For a different body, use an integration or receiver
-  that transforms the generic v1 envelope.
+: Slack and Teams use the Block Kit and Adaptive Card v1.4 adapters selected by
+  the endpoint's `payload_format` (or host detection in `auto` mode). Use an
+  explicit `payload_format` for Slack-compatible relays or custom Teams
+  Workflows hosts. `action_config` does not customise the payload format or
+  profile. For structured fields, set `payload_profile` to `summary` or
+  `detailed`; for link buttons, configure `ITAMBOX_BASE_URL`. See
+  [Webhook Payloads & Chat Adapters](webhook-payloads-and-chat.md) for examples,
+  setup, and troubleshooting.
+
+**Why does a test send or redelivery differ from the current object?**
+
+: Test sends to `summary` or `detailed` endpoints use a synthetic sample object,
+  and redelivery replays the delivery's snapshotted profile/format and the
+  event's original snapshot. Endpoint edits apply to new deliveries only. See
+  [Delivery snapshots, test sends, and redelivery](webhook-payloads-and-chat.md#delivery-snapshots-test-sends-and-redelivery).

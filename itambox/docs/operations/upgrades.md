@@ -810,13 +810,20 @@ result in machine-readable form. `collectstatic` runs while the application imag
 
 ## Post-upgrade notes
 
-Event rule conditions are withdrawn for the 1.0 release. Existing condition JSON
-is preserved and remains readable, but rules with authored conditions will not
-dispatch. After upgrading, identify affected active rules with:
+Event rule conditions use the structured version 1 schema documented in
+[Event Rule Conditions](../usage/event-rule-conditions.md). Legacy non-empty
+conditions without `"version": 1` remain withdrawn and fail closed: they are
+preserved and readable, but the rule will not dispatch until its conditions are
+explicitly migrated or cleared. After upgrading, identify affected rules with:
 
 ```bash
 python manage.py eventrule_withdrawn_report
 ```
+
+Existing webhook endpoints default to `payload_profile: metadata` and
+`payload_format: auto`, preserving the 1.x envelope and host-based chat
+detection. See [Webhook Payloads & Chat Adapters](../usage/webhook-payloads-and-chat.md)
+and the [Compatibility policy](../policies/compatibility.md).
 
 ## Rollback
 
@@ -826,6 +833,11 @@ Do not assume a Django migration can be reversed safely. A migration may be irre
 2. Restore the retained previous image, or check out and rebuild the recorded previous revision. A rebuild is not necessarily byte-identical when base images or ranged dependencies have moved.
 3. Restore the matching database, media, and secrets using [Backup and restore](backup-restore.md).
 4. Start the prior application and verify login, attachments, encrypted fields, and background processing.
+
+If you roll back application code while rules contain structured version 1
+conditions, older releases do not understand that schema and may not fail
+closed. Clear or restore those conditions as part of the complete rollback set
+documented above.
 
 If an update fails before any migration runs, returning to the previous source revision and rebuilding may be sufficient. Once a migration starts, use the tested backup-based rollback unless that specific migration has been reviewed and proven reversible.
 
