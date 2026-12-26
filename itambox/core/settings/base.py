@@ -322,6 +322,13 @@ SPECTACULAR_SETTINGS = {
             ("fulfilled", "Fulfilled"),
             ("cancelled", "Cancelled"),
         ],
+        # Endpoint payload_profile and delivery target_payload_profile share one
+        # choice set; give it a single, reviewable component name.
+        "WebhookPayloadProfileEnum": [
+            ("metadata", "Metadata only"),
+            ("summary", "Curated summary"),
+            ("detailed", "Curated detailed"),
+        ],
     },
     "SCHEMA_PATH_PREFIX": r"/api/",
     "SWAGGER_UI_DIST": "SIDECAR",

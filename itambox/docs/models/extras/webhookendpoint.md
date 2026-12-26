@@ -10,6 +10,7 @@ A **Webhook Endpoint** configures the system to send real-time HTTP POST request
 | **Headers** | Custom HTTP headers sent with the webhook call. | JSON | No |
 | **HTTP Method** | The HTTP verb to use (e.g. `POST`, `PUT`, `PATCH`). | Choice | Yes |
 | **Name** | Unique name identifying the webhook endpoint. | String | Yes |
+| **Payload Profile** | Curated object snapshot published in `data`: `metadata` (default, metadata only), `summary`, or `detailed`. | Choice | Yes |
 | **Retry Backoff** | Time in seconds to wait between retries. | Integer | Yes |
 | **Retry Count** | Maximum retry attempts if the delivery fails. | Integer | Yes |
 | **Secret** | Shared secret used to sign the payload (HMAC-SHA256 signature is included in the headers). | String | No |

@@ -87,6 +87,7 @@ headers, HTTP method, signing secret, and retry policy.
 | **Enabled** | — | Toggle to temporarily pause deliveries without deleting the endpoint |
 | **Secret** | No | Shared secret for HMAC-SHA256 payload signing (see [HMAC signature verification](#hmac-signature-verification)). It is snapshotted per delivery, and those retained snapshots are not re-encrypted by `rotate_encryption_keys`. |
 | **Payload Preset** | No | UI selector (`Custom`, `Slack Block Kit`, `Microsoft Teams (Adaptive Card)`). It does not change the delivered body: delivery uses the fixed target-kind payload described under [Payload format](#payload-format). |
+| **Payload Profile** | No | Opt-in curated object snapshot: `metadata` (default, exact 1.x metadata-only payload), `summary`, or `detailed`. The profile is snapshotted into each delivery and is never read live at send time. |
 | **Headers** | No | JSON object of custom HTTP headers (e.g. `{"Authorization": "Bearer xxx"}`) |
 | **Retry Count** | No | Maximum retry attempts on delivery failure (default: `3`) |
 | **Retry Backoff** | No | Seconds to wait between retries (default: `60`) |
@@ -407,6 +408,71 @@ relies on protecting the provider-issued webhook URL and on the provider's own
 controls, so treat that URL as a credential. Do not assume they have the generic v1
 envelope's complete field set.
 
+### Opt-in object snapshot profiles
+
+By default, **Payload Profile** is `metadata`, and the `data` block is the exact
+1.x metadata-only object shown above (`app_label`, `model_name`, and
+`tenant_scope`). Top-level envelope fields and `schema_version: 1` do not
+change when a profile is enabled.
+
+Set the endpoint **Payload Profile** to `summary` or `detailed` to opt into a
+curated object snapshot. The snapshot is captured once, inside the transaction
+that emits the event, and stored immutably on the event. Retries, delayed
+workers, later edits, and deletes never change what a delivery reports, and a
+manual redelivery replays the same immutable snapshot at the delivery's
+snapshotted profile.
+
+For `summary`, the `data` block adds:
+
+```json
+{
+    "app_label": "assets",
+    "model_name": "asset",
+    "tenant_scope": "tenant",
+    "snapshot_profile": "summary",
+    "object_url": "https://itam.example.com/assets/42/",
+    "object": {
+        "id": 42,
+        "display": "AST-00042 — ThinkPad X1 Carbon",
+        "asset_tag": "AST-00042",
+        "name": "ThinkPad X1 Carbon",
+        "serial": "PF3ABC12",
+        "status": {"slug": "deployed", "name": "Deployed"},
+        "asset_type": {"slug": "laptop", "name": "Lenovo ThinkPad X1"},
+        "category": {"slug": "workstations", "name": "Workstations"},
+        "tenant": {"id": 3, "slug": "acme", "name": "Acme Corp"}
+    },
+    "changes": {"status": {"from": "in-stock", "to": "deployed"}}
+}
+```
+
+`detailed` adds secondary operational fields (for example location,
+manufacturer, model, purchase or warranty dates, and tags where the model has
+them). `object_url` is built from `ITAMBOX_BASE_URL` plus the object's detail
+route and is omitted when no base URL is configured or the model has no
+routable detail page. `changes` lists the recorded allowlisted field
+transitions for the event.
+
+Snapshots are curated through an explicit per-model allowlist:
+
+- Only the fields named for a model in the snapshot projector are ever read.
+  Domain serializers (`serialize_object`), custom-field data, secrets,
+  credentials, `enc$...` ciphertext, `License.product_key`,
+  `WebhookEndpoint.secret` and headers, `NotificationChannel.config`, and
+  `_change_logging_excluded_fields` are never included.
+- Models without a curated projector publish only `id` and `display`.
+- A tenant-scoped endpoint only receives deliveries for its own tenant, and a
+  delivery with a snapshot profile fails closed when the event's tenant and
+  the delivery's tenant differ. Only platform administrators can configure
+  system-wide (`tenant = NULL`) endpoints.
+- The serialized snapshot is capped at 16 KB. When it would exceed the cap,
+  non-essential fields are dropped deterministically from the optional end of
+  the model's field order and the delivery data carries `"truncated": true`.
+- Snapshot contents are never written to logs or to
+  `WebhookDelivery.error_message`.
+- Manual test sends on a `summary` or `detailed` endpoint use a synthetic
+  sample object; they never include real tenant data.
+
 ### Envelope version and compatibility
 
 This is webhook envelope **v1**, independent of the ITAMbox product release.
@@ -427,10 +493,14 @@ may fail after the upgrade and must be updated to accept the five v1 metadata
 fields. Existing events and deliveries from before the upgrade are not backfilled
 and have no v1 marker.
 
-The envelope deliberately contains no full object snapshot, domain serializer
-output, secret, encrypted value, or custom-field snapshot. A system-wide rule or
-endpoint still receives the changed object's owning tenant; the ambient tenant
-context cannot override it. Cross-tenant rule/endpoint links remain rejected.
+With the default `metadata` profile the envelope deliberately contains no
+object snapshot, domain serializer output, secret, encrypted value, or
+custom-field snapshot. Opt-in `summary`/`detailed` profiles add only the curated
+allowlisted snapshot fields described above; they never expose domain
+serializer output, secrets, encrypted values, or custom fields. A system-wide
+rule or endpoint still receives the changed object's owning tenant; the
+ambient tenant context cannot override it. Cross-tenant rule/endpoint links
+remain rejected.
 
 ## Event rule conditions (withdrawn for 1.0)
 

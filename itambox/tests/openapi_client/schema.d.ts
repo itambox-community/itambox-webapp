@@ -6379,6 +6379,14 @@ export interface components {
       /** Format: uri */
       target_url?: string;
       http_method?: components["schemas"]["HttpMethodEnum"];
+      /**
+       * @description Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
+       *
+       * * `metadata` - Metadata only
+       * * `summary` - Curated summary
+       * * `detailed` - Curated detailed
+       */
+      payload_profile?: components["schemas"]["WebhookPayloadProfileEnum"];
       headers?: unknown;
       secret?: string;
       enabled?: boolean;
@@ -7457,6 +7465,15 @@ export interface components {
       /** Format: date-time */
       next_retry_at: string | null;
       test_send: boolean;
+      /**
+       * @description Immutable payload profile snapshotted when this delivery was created.
+       *
+       * * `metadata` - Metadata only
+       * * `summary` - Curated summary
+       * * `detailed` - Curated detailed
+       */
+      target_payload_profile: components["schemas"]["WebhookPayloadProfileEnum"];
+      target_payload_profile_display: string;
       redelivered_from: number | null;
       redelivered_by: number | null;
       redelivered_by_username: string | null;
@@ -7497,6 +7514,15 @@ export interface components {
       target_url: string;
       http_method?: components["schemas"]["HttpMethodEnum"];
       http_method_display: string;
+      /**
+       * @description Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
+       *
+       * * `metadata` - Metadata only
+       * * `summary` - Curated summary
+       * * `detailed` - Curated detailed
+       */
+      payload_profile?: components["schemas"]["WebhookPayloadProfileEnum"];
+      payload_profile_display: string;
       headers?: unknown;
       enabled?: boolean;
       /** @description Max retry attempts on failure */
@@ -7513,6 +7539,14 @@ export interface components {
       /** Format: uri */
       target_url: string;
       http_method?: components["schemas"]["HttpMethodEnum"];
+      /**
+       * @description Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
+       *
+       * * `metadata` - Metadata only
+       * * `summary` - Curated summary
+       * * `detailed` - Curated detailed
+       */
+      payload_profile?: components["schemas"]["WebhookPayloadProfileEnum"];
       headers?: unknown;
       secret?: string;
       enabled?: boolean;
@@ -7521,6 +7555,13 @@ export interface components {
       /** @description Backoff in seconds between retries */
       retry_backoff?: number;
     };
+    /**
+     * @description * `metadata` - Metadata only
+     * * `summary` - Curated summary
+     * * `detailed` - Curated detailed
+     * @enum {string}
+     */
+    WebhookPayloadProfileEnum: "metadata" | "summary" | "detailed";
   };
   responses: never;
   parameters: never;

@@ -209,6 +209,7 @@ class WebhookEndpointSerializer(BaseModelSerializer):
     # self-link `url` above; expose the target endpoint as `target_url`.
     target_url = serializers.URLField(source="url", max_length=2000)
     http_method_display = serializers.CharField(source="get_http_method_display", read_only=True)
+    payload_profile_display = serializers.CharField(source="get_payload_profile_display", read_only=True)
     # `secret` is stored encrypted (model.save() encrypts; secret_decrypted reads).
     # Accept it write-only and let model.save() encrypt; the ciphertext/plaintext
     # is NEVER serialized out (mirrors License.product_key being omitted entirely).
@@ -223,6 +224,8 @@ class WebhookEndpointSerializer(BaseModelSerializer):
             "target_url",
             "http_method",
             "http_method_display",
+            "payload_profile",
+            "payload_profile_display",
             "headers",
             "secret",
             "enabled",
@@ -255,6 +258,10 @@ class WebhookDeliverySerializer(BaseModelSerializer):
 
     endpoint = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     endpoint_name = serializers.CharField(source="endpoint.name", read_only=True, allow_null=True)
+    target_payload_profile_display = serializers.CharField(
+        source="get_target_payload_profile_display",
+        read_only=True,
+    )
     event = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     tenant = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     redelivered_from = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
@@ -277,6 +284,8 @@ class WebhookDeliverySerializer(BaseModelSerializer):
             "error_message",
             "next_retry_at",
             "test_send",
+            "target_payload_profile",
+            "target_payload_profile_display",
             "redelivered_from",
             "redelivered_by",
             "redelivered_by_username",

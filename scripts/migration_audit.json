@@ -4,7 +4,7 @@
       "assets.0010_assetdiscoverylink",
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
-      "extras.0009_event_facts",
+      "extras.0010_webhook_payload_snapshots",
       "inventory.0002_cross_app_relations",
       "licenses.0003_cross_app_relations_late",
       "organization.0002_cross_app_relations",
@@ -199,6 +199,10 @@
         "extras.0009_event_facts"
       ],
       [
+        "extras.0009_event_facts",
+        "extras.0010_webhook_payload_snapshots"
+      ],
+      [
         "inventory.0001_baseline",
         "inventory.0002_cross_app_relations"
       ],
@@ -375,7 +379,7 @@
       "assets.0010_assetdiscoverylink",
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
-      "extras.0009_event_facts",
+      "extras.0010_webhook_payload_snapshots",
       "procurement.0002_cross_app_relations",
       "subscriptions.0002_cross_app_relations",
       "users.0002_unique_constraint_names"
@@ -409,6 +413,7 @@
       "extras.0007_backfill_event_tenant",
       "extras.0008_remove_library_management_kind",
       "extras.0009_event_facts",
+      "extras.0010_webhook_payload_snapshots",
       "inventory.0001_baseline",
       "inventory.0002_cross_app_relations",
       "licenses.0001_baseline",
@@ -1320,6 +1325,37 @@
     },
     {
       "dependencies": [
+        "extras.0009_event_facts"
+      ],
+      "id": "extras.0010_webhook_payload_snapshots",
+      "operations": {
+        "BtreeGistExtension": {
+          "count": 0
+        },
+        "RunPython": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "RunSQL": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "SeparateDatabaseAndState": {
+          "count": 0
+        },
+        "TrigramExtension": {
+          "count": 0
+        }
+      },
+      "path": "itambox/extras/migrations/0010_webhook_payload_snapshots.py",
+      "replaces_count": 0,
+      "reviewed_semantics": null,
+      "run_before": []
+    },
+    {
+      "dependencies": [
         "assets.0001_baseline",
         "extras.0001_baseline"
       ],
@@ -2183,7 +2219,7 @@
   "schema_version": 5,
   "summary": {
     "apps": 11,
-    "migrations": 42,
+    "migrations": 43,
     "replaced_identities": 397,
     "replacing_migrations": 28,
     "reviewed_custom_migrations": 13
