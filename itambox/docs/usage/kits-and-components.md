@@ -266,7 +266,7 @@ Navigate to **Inventory → Components → Add**:
 
 #### Specs Field
 
-The `specs` field stores structured technical data as JSON. Use it for
+The `specs` field stores structured technical data as a JSON object. Use it for
 filtering and reporting:
 
 ```json
@@ -276,9 +276,27 @@ filtering and reporting:
     "speed_mhz": 3200,
     "form_factor": "SODIMM",
     "cas_latency": 22,
-    "voltage": 1.2
+    "voltage": 1.2,
+    "timings": {
+        "cl": 22,
+        "trcd": 22
+    }
 }
 ```
+
+The component detail page renders the stored object as a **Technical
+Specifications** panel. Keys from the shared core vocabulary show translated
+labels, units and choice labels; free-form keys such as `speed_mhz` or
+`cuda_cores` are humanised into readable labels, with the original key shown as
+the label tooltip. Values render by type: booleans as badges, numbers in the
+active locale, lists as chips and long text with a tooltip. One level of nested
+objects becomes its own section; nested lists or deeper objects are shown as
+compact JSON text.
+
+The stored object must have string keys (non-empty, at most 128 characters,
+at most 200 top-level keys), at most two container levels and finite JSON
+values. The REST API rejects invalid payloads with HTTP 400; existing valid
+objects are preserved when a component is edited through the form.
 
 ### Managing Stock per Location
 
