@@ -56,6 +56,7 @@ https://your-itambox-instance.com/api/
 | **Auth Check**    | `/api/auth-check/`                                  | Authentication verification endpoint                    |
 | **Core**          | `/api/core/object-changes/`                         | Audit changelog (ObjectChange records)                  |
 | **Assets**        | `/api/assets/assets/`                               | List, create, update, and delete assets                 |
+|                   | `/api/assets/discovery/upsert/`                     | Idempotent discovery upsert for external MDM/RMM feeds ([guide](discovery-upsert-api.md)) |
 |                   | `/api/assets/asset-roles/`                          | Manage asset roles                                      |
 |                   | `/api/assets/asset-assignments/`                    | Manage assignment records and targets                   |
 |                   | `/api/assets/manufacturers/`                        | Manage manufacturers                                    |
@@ -136,6 +137,15 @@ https://your-itambox-instance.com/api/
 - `language`: a non-empty string, such as `"de"`; it is not validated against `LANGUAGES`.
 
 `PUT` fully replaces the stored configuration. `PATCH` merges top-level keys, deep-merging `tables` while replacing other supplied keys. Unknown top-level keys and an empty object return `400`; unknown keys are reported with field-level errors. Responses, including `GET`, remain wrapped as `{"data": {...}}`.
+
+### Discovery upsert
+
+External discovery tools can push device and installed-software inventory to
+one tenant through the idempotent `POST /api/assets/discovery/upsert/` endpoint.
+It requires a write-enabled, tenant-bound API token and supports dry-run
+previews, structured conflict reports and atomic or per-item batches. See the
+[Discovery Upsert API](discovery-upsert-api.md) guide for the full request and
+response contract, permissions, limits and copy-pasteable examples.
 
 ### Pagination
 

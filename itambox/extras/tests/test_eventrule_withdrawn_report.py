@@ -17,6 +17,7 @@ class EventRuleWithdrawnReportTests(TransactionTestCase):
         return stdout.getvalue()
 
     def _create_rule(self, **kwargs):
+        conditions = kwargs.pop("conditions", {})
         defaults = {
             "model": ContentType.objects.get_for_model(Tag),
             "events": ["create"],
@@ -24,7 +25,11 @@ class EventRuleWithdrawnReportTests(TransactionTestCase):
             "enabled": True,
         }
         defaults.update(kwargs)
-        return EventRule.objects.create(**defaults)
+        rule = EventRule.objects.create(conditions={}, **defaults)
+        if conditions:
+            EventRule.all_objects.filter(pk=rule.pk).update(conditions=conditions)
+            rule.conditions = conditions
+        return rule
 
     def test_report_lists_only_withdrawn_rules_without_json_values(self):
         tenant = Tenant.objects.create(name="Report Tenant", slug="report-tenant")

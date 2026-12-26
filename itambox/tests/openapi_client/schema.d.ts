@@ -220,6 +220,13 @@ export interface paths {
     delete: operations["assets_depreciations_destroy"];
     patch: operations["assets_depreciations_partial_update"];
   };
+  "/api/assets/discovery/upsert/": {
+    /**
+     * Upsert discovered assets
+     * @description Idempotently ingest a batch of externally discovered assets for one explicitly bound tenant. Matching resolves `(source, external_id)` and case-insensitive `serial_number`; conflicts are reported per item.
+     */
+    post: operations["assets_discovery_upsert_create"];
+  };
   "/api/assets/manufacturers/": {
     get: operations["assets_manufacturers_list"];
     put: operations["assets_manufacturers_update_bulk"];
@@ -1782,6 +1789,16 @@ export interface components {
       /** Quantity */
       qty?: number;
     };
+    /**
+     * @description * `create` - create
+     * * `update` - update
+     * * `unchanged` - unchanged
+     * * `skipped` - skipped
+     * * `conflict` - conflict
+     * * `error` - error
+     * @enum {string}
+     */
+    ActionEnum: "create" | "update" | "unchanged" | "skipped" | "conflict" | "error";
     /**
      * @description * `webhook` - Webhook
      * * `notification` - Notification
@@ -3503,6 +3520,123 @@ export interface components {
       immediate_expense_threshold?: string | null;
       description?: string;
     };
+    DiscoveryConflictCandidateResponse: {
+      asset_id: number;
+      asset_tag: string | null;
+      matched_on: string;
+    };
+    DiscoveryConflictResponse: {
+      code: string;
+      detail: string;
+      candidates: components["schemas"]["DiscoveryConflictCandidateResponse"][];
+    };
+    DiscoveryErrorResponse: {
+      detail?: string;
+      errors?: string[];
+    };
+    /** @description Reject unknown request members while allowing empty nested item/patch objects. */
+    DiscoveryInstalledSoftwareRequest: {
+      name?: string | null;
+      publisher?: string | null;
+      version?: string | null;
+      install_date?: string | null;
+      last_seen_at?: string | null;
+    };
+    /**
+     * @description Schema-typed item serializer that delegates value validation to the service.
+     *
+     * Unknown keys are rejected here (400); malformed field values, dates, facts,
+     * patches and software entries pass through raw so the service reports them
+     * as structured per-item ``error`` results.
+     */
+    DiscoveryItemRequest: {
+      external_id?: string | null;
+      serial_number?: string | null;
+      asset_tag?: string | null;
+      name?: string | null;
+      manufacturer?: string | null;
+      model?: string | null;
+      category?: string | null;
+      asset_role?: string | null;
+      status?: string | null;
+      location?: string | null;
+      cost_center?: string | null;
+      primary_user_upn?: string | null;
+      last_seen_at?: string | null;
+      facts?: unknown;
+      specification_patch?: components["schemas"]["DiscoverySpecificationPatchRequest"] | null;
+      installed_software?: components["schemas"]["DiscoveryInstalledSoftwareRequest"][] | null;
+    };
+    DiscoveryResultResponse: {
+      index: number;
+      external_id: string | null;
+      serial_number: string | null;
+      action: components["schemas"]["ActionEnum"];
+      matched_by: string | null;
+      asset_id: number | null;
+      asset_tag: string | null;
+      changes: {
+        [key: string]: unknown;
+      };
+      specification_changes: {
+        [key: string]: unknown;
+      };
+      facts_updated: string[];
+      software: components["schemas"]["DiscoverySoftwareSummaryResponse"] | null;
+      warnings: string[];
+      conflict: components["schemas"]["DiscoveryConflictResponse"] | null;
+      errors: string[] | null;
+    };
+    DiscoverySoftwareSummaryResponse: {
+      created: number;
+      updated: number;
+      unchanged: number;
+      removed: number;
+    };
+    /** @description Reject unknown request members while allowing empty nested item/patch objects. */
+    DiscoverySpecificationPatchRequest: {
+      set?: unknown;
+      clear?: string[] | null;
+    };
+    DiscoverySummaryResponse: {
+      total: number;
+      created: number;
+      updated: number;
+      unchanged: number;
+      skipped: number;
+      conflicts: number;
+      errors: number;
+      software_upserted: number;
+      software_removed: number;
+    };
+    DiscoveryTenantResponse: {
+      id: number;
+      slug: string;
+    };
+    /** @description Reject unknown request members while allowing empty nested item/patch objects. */
+    DiscoveryUpsertInputRequest: {
+      source: string;
+      /** @default false */
+      dry_run?: boolean;
+      /** @default upsert */
+      mode?: components["schemas"]["ModeEnum"];
+      /** @default false */
+      atomic?: boolean;
+      /** @default merge */
+      software_sync_mode?: components["schemas"]["SoftwareSyncModeEnum"];
+      /** @default false */
+      create_missing_catalog?: boolean;
+      default_status?: string | null;
+      items: components["schemas"]["DiscoveryItemRequest"][];
+    };
+    DiscoveryUpsertResponse: {
+      dry_run: boolean;
+      source: string;
+      tenant: components["schemas"]["DiscoveryTenantResponse"];
+      atomic: boolean;
+      summary: components["schemas"]["DiscoverySummaryResponse"];
+      results: components["schemas"]["DiscoveryResultResponse"][];
+    };
     /**
      * @description * `resale` - Resale
      * * `recycle` - Recycle / WEEE
@@ -3868,6 +4002,12 @@ export interface components {
      * @enum {string}
      */
     MethodEnum: "straight_line" | "none";
+    /**
+     * @description * `upsert` - upsert
+     * * `update_only` - update_only
+     * @enum {string}
+     */
+    ModeEnum: "upsert" | "update_only";
     NestedAccessory: {
       id: number;
       name: string;
@@ -6748,6 +6888,13 @@ export interface components {
       /** @description Optional description of the software product. */
       description?: string;
     };
+    /**
+     * @description * `merge` - merge
+     * * `replace` - replace
+     * * `ignore` - ignore
+     * @enum {string}
+     */
+    SoftwareSyncModeEnum: "merge" | "replace" | "ignore";
     /** @description Structural parsing only; command codecs own all specification semantics. */
     SpecificationPatchInput: {
       set?: unknown;
@@ -12892,6 +13039,69 @@ export interface operations {
       428: {
         content: {
           "application/json": components["schemas"]["APIError"];
+        };
+      };
+    };
+  };
+  /**
+   * Upsert discovered assets
+   * @description Idempotently ingest a batch of externally discovered assets for one explicitly bound tenant. Matching resolves `(source, external_id)` and case-insensitive `serial_number`; conflicts are reported per item.
+   */
+  assets_discovery_upsert_create: {
+    parameters: {
+      query?: {
+        /** @description Preview matching, validation and planned diffs without writing. When both the query parameter and the body `dry_run` are supplied they must agree or the request fails with 400. */
+        dry_run?: boolean;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DiscoveryUpsertInputRequest"];
+        "application/x-www-form-urlencoded": components["schemas"]["DiscoveryUpsertInputRequest"];
+        "multipart/form-data": components["schemas"]["DiscoveryUpsertInputRequest"];
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["DiscoveryUpsertResponse"];
+        };
+      };
+      400: {
+        content: {
+          "application/json": components["schemas"]["DiscoveryErrorResponse"];
+        };
+      };
+      401: {
+        content: {
+          "application/json": components["schemas"]["DiscoveryErrorResponse"];
+        };
+      };
+      403: {
+        content: {
+          "application/json": components["schemas"]["DiscoveryErrorResponse"];
+        };
+      };
+      409: {
+        content: {
+          "application/json": components["schemas"]["DiscoveryUpsertResponse"];
+        };
+      };
+      /** @description The request could not be completed. */
+      412: {
+        content: {
+          "application/json": components["schemas"]["APIError"];
+        };
+      };
+      /** @description The request could not be completed. */
+      428: {
+        content: {
+          "application/json": components["schemas"]["APIError"];
+        };
+      };
+      429: {
+        content: {
+          "application/json": components["schemas"]["DiscoveryErrorResponse"];
         };
       };
     };

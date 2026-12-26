@@ -3,7 +3,7 @@ import json
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -19,15 +19,7 @@ from core.managers import (
 from core.mixins import SoftDeleteMixin
 from core.models import BaseModel, ChangeLoggingMixin
 from core.validators import validate_external_url
-
-
-def has_authored_conditions(conditions):
-    """Return whether conditions contain authored expressions or an unexpected form."""
-    if conditions is None:
-        return False
-    if not isinstance(conditions, dict):
-        return True
-    return bool(conditions.get("rules")) or "field" in conditions or "op" in conditions
+from extras.models.event_catalog import has_authored_conditions, validate_rule_conditions
 
 
 # Machine-generated event-bus row. Intentionally NOT change-logged: it is
@@ -58,6 +50,7 @@ class Event(BaseModel):
     action = models.CharField(max_length=20, choices=ACTION_CHOICES, db_index=True, verbose_name=_("Action"))
     timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
     data = models.JSONField(default=dict, blank=True, verbose_name=_("Data"))
+    facts = models.JSONField(default=dict, blank=True, verbose_name=_("Facts"))
     # Transactional outbox state. The row is written in the business transaction;
     # ``pending`` rows are processed after commit and recovered by the coordinator.
     STATUS_PENDING = "pending"
@@ -184,6 +177,31 @@ class EventRule(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
                 raise ValidationError(
                     {"webhook": _("Webhook endpoint must belong to the same tenant as the rule, or be system-wide.")}
                 )
+        condition_errors = self._condition_errors()
+        if condition_errors:
+            raise ValidationError({"conditions": condition_errors})
+
+    def _condition_errors(self):
+        existing_rows = []
+        if self.pk and not self._state.adding:
+            # unscoped: compare the incoming document with the stored row so unchanged legacy rows stay valid.
+            existing_rows = list(EventRule._base_manager.filter(pk=self.pk).values_list("conditions", flat=True)[:1])
+        tenant_slug = None
+        if self.tenant_id is not None:
+            try:
+                tenant = self.tenant
+            except ObjectDoesNotExist:
+                tenant = None
+            tenant_slug = getattr(tenant, "slug", None)
+        return validate_rule_conditions(
+            self.conditions,
+            self.model if self.model_id else None,
+            events=self.events,
+            tenant_id=self.tenant_id,
+            tenant_slug=tenant_slug,
+            existing_conditions=existing_rows[0] if existing_rows else None,
+            has_existing=bool(existing_rows),
+        )
 
 
 class WebhookEndpoint(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):

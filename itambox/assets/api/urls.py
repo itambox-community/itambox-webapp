@@ -1,5 +1,8 @@
+from django.urls import path
+
 from itambox.api.routers import ITAMBoxRouter
 
+from .discovery import AssetDiscoveryUpsertView
 from .views import (
     AssetAssignmentViewSet,
     AssetDisposalViewSet,
@@ -35,4 +38,7 @@ router.register(r"asset-disposals", AssetDisposalViewSet)
 router.register(r"warranties", WarrantyViewSet)
 router.register(r"asset-reservations", AssetReservationViewSet)
 
-urlpatterns = router.urls
+urlpatterns = [
+    path("discovery/upsert/", AssetDiscoveryUpsertView.as_view(), name="asset-discovery-upsert"),
+    *router.urls,
+]

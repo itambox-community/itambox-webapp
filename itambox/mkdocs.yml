@@ -86,6 +86,7 @@ nav:
           - Custom Fields: 'usage/custom-fields.md'
           - Reports & Exports: 'usage/reports-and-exports.md'
           - Webhooks & Automation: 'usage/webhooks-and-automation.md'
+          - Event Rule Conditions: 'usage/event-rule-conditions.md'
           - Contracts & Purchase Orders: 'usage/contracts-and-purchase-orders.md'
           - Commercial Vocabulary: 'usage/commercial-vocabulary.md'
           - Cost Centers & Regions: 'usage/cost-centers-and-regions.md'
@@ -179,6 +180,7 @@ nav:
       - Bulk CSV Import Guide: 'integration/bulk_import_guide.md'
       - Asset Type YAML Authoring: 'integration/asset-type-catalogue.md'
       - Migrate from Snipe-IT: 'integration/migrate-from-snipe-it.md'
+      - Discovery Upsert API: 'integration/discovery-upsert-api.md'
       - Discovery Sync (Intune): 'integration/discovery-sync.md'
       - SCIM Provisioning: 'integration/scim.md'
       - Plugin Development:

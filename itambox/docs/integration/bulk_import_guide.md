@@ -9,6 +9,10 @@ Updates are opt-in per import form and require an explicitly defined natural
 key and change permission; this is not a general UPSERT guarantee. Confirmed
 imports run as background jobs.
 
+For recurring, incremental device inventory pushed from external MDM/RMM or
+scripting tools, use the idempotent
+[Discovery Upsert API](discovery-upsert-api.md) instead of CSV/YAML imports.
+
 ## Format, Delimiters & Text Pasting
 
 ### Supported Formats
