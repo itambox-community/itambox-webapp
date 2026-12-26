@@ -17596,3 +17596,31 @@ msgstr ""
 
 msgid "Source-native unique device identifier."
 msgstr "Eindeutige Gerätekennung der Quelle."
+
+#: itambox/assets/api/discovery.py
+msgid "Expected an object."
+msgstr "Ein Objekt wurde erwartet."
+
+#: itambox/assets/api/discovery.py
+msgid "source must match ^[a-z0-9][a-z0-9_-]{1,63}$."
+msgstr "source muss ^[a-z0-9][a-z0-9_-]{1,63}$ entsprechen."
+
+#: itambox/assets/api/discovery.py
+msgid "Discovery upsert requires a single active tenant."
+msgstr "Der Discovery-Upsert erfordert einen einzelnen aktiven Mandanten."
+
+#: itambox/assets/api/discovery.py
+msgid "Discovery upsert requires an active tenant."
+msgstr "Der Discovery-Upsert erfordert einen aktiven Mandanten."
+
+#: itambox/assets/api/discovery.py
+msgid "dry_run must be 'true' or 'false'."
+msgstr "dry_run muss 'true' oder 'false' sein."
+
+#: itambox/assets/api/discovery.py
+msgid "Conflicting dry_run values in the query string and request body."
+msgstr "Widersprüchliche dry_run-Werte in Query-String und Request-Body."
+
+#: itambox/assets/api/discovery.py
+msgid "Invalid discovery upsert request."
+msgstr "Ungültige Discovery-Upsert-Anfrage."

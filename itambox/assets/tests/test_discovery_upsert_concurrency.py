@@ -16,7 +16,9 @@ from uuid import uuid4
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import OperationalError, close_old_connections, connection, connections, transaction
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from assets import archive_services
 from assets.models import Asset, AssetDiscoveryLink, StatusLabel
@@ -26,6 +28,7 @@ from core.managers import set_current_membership, set_current_tenant
 from core.tests.mixins import grant
 from itambox.middleware import _current_user, _request_id
 from organization.models import Role, Tenant
+from users.models import Token
 
 User = get_user_model()
 
@@ -348,3 +351,66 @@ def test_upsert_racing_archive_reports_soft_deleted_match(discovery_env):
     assert archived_asset.deleted_at is not None
     assert archived_link.deleted_at is not None
     assert archived_asset.deleted_at <= timezone.now() + timezone.timedelta(days=1)
+
+
+def _api_upsert_worker(url, token_key, payload, barrier, results, errors):
+    close_old_connections()
+    try:
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {token_key}")
+        barrier.wait(timeout=10)
+        response = client.post(url, data=payload, format="json")
+        results.append((response.status_code, response.json()))
+    except Exception as exc:  # report thread failures in the test thread
+        errors.append(exc)
+    finally:
+        connections["default"].close()
+
+
+def test_api_concurrent_identical_upserts_create_one_asset(discovery_env):
+    tenant, actor, status = discovery_env
+    token = Token.objects.create(user=actor, tenant=tenant)
+    url = reverse("api:assets_api:asset-discovery-upsert")
+    payload = {
+        "source": "jamf",
+        "default_status": status.slug,
+        "items": [
+            {
+                "external_id": "api-race-ext-1",
+                "serial_number": "API-RACE-SN-1",
+                "name": "API Race Device",
+            }
+        ],
+    }
+    barrier = threading.Barrier(2)
+    results, errors = [], []
+    threads = [
+        threading.Thread(
+            target=_api_upsert_worker,
+            args=(url, token.key, payload, barrier, results, errors),
+            name=f"api-upsert-{index}",
+        )
+        for index in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        _join(thread, thread.name)
+
+    assert not errors, errors
+    assert [status_code for status_code, _response in results] == [200, 200]
+    actions = [body["results"][0]["action"] for _status_code, body in results]
+    assert "create" in actions
+    assert set(actions) <= {"create", "update", "unchanged", "conflict"}
+    for _status_code, body in results:
+        result = body["results"][0]
+        if result["action"] == "conflict":
+            assert result["conflict"]["code"] == "CONCURRENT_WRITE"
+    assert Asset.all_objects.filter(tenant=tenant).count() == 1
+    asset = Asset.objects.get(tenant=tenant)
+    assert asset.serial_number == "API-RACE-SN-1"
+    assert asset.name == "API Race Device"
+    assert asset.status_id == status.pk
+    assert AssetDiscoveryLink.objects.filter(tenant=tenant, source="jamf").count() == 1
+    link = AssetDiscoveryLink.objects.get(tenant=tenant, source="jamf")
+    assert link.external_id == "api-race-ext-1"

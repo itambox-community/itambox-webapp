@@ -228,6 +228,7 @@ In development, the app uses a local SMTP catcher automatically. In production, 
 | `ITAMBOX_DOCS_ROOT` | Optional | `BASE_DIR/docs` | Accepted setting for the documentation root. It is currently read into `DOCS_ROOT` only; the in-app help links resolve against the compiled MkDocs output under `BASE_DIR/static/docs`, so changing this variable does not relocate the served help pages. |
 | `ITAMBOX_REQUIRE_MFA` | Optional | `True` (in prod) | Enforce TOTP multi-factor authentication for local-password logins by superusers and owner-admin roles. SSO/LDAP/SAML/OIDC logins always delegate MFA to the identity provider regardless of this setting. Set to `False` to disable for local accounts. |
 | `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` | Optional | *(unset)* | Opt-in auto-approval for low-risk asset requests. JSON object with the supported keys `accessory` and/or `consumable`; each value is a non-negative integer quantity threshold. Example: `{"accessory": 3, "consumable": 5}`. When unset, no request is auto-approved and requests remain pending for manual approval. Invalid JSON, unknown keys, or non-integer/bool thresholds abort startup with an error; the deprecated `REQUISITION_AUTO_APPROVAL_THRESHOLDS` name is still accepted through 1.x with a startup deprecation warning and is removed in ITAMbox 2.0. |
+| `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE` | Optional | `200` | Maximum number of items accepted by `POST /api/assets/discovery/upsert/` in one request. Larger batches are rejected with `400 Bad Request`. |
 
 ---
 

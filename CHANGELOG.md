@@ -9,6 +9,7 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 
 - **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and every issue form warns reporters not to include secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
+- **Discovery upsert REST endpoint:** Added `POST /api/assets/discovery/upsert/` for idempotent, single-tenant ingestion of externally discovered assets by MDM/RMM tools and scripts. The endpoint matches by `(source, external_id)` or case-insensitive serial number, returns structured per-item results and conflicts, supports `dry_run` previews without writes, `atomic` batches, strict request validation, granular RBAC, dedicated throttling, and the `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE` batch bound (#1260).
 
 ## [1.3.0] - 2026-12-23
 
