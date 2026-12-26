@@ -903,3 +903,79 @@ class CheckinTransitionCaptureTests(TransactionTestCase):
         self.assertTrue(event_service._check_conditions(conditions, event))
         self.assertTrue(event_service.process_event(event.pk))
         self.assertTrue(Notification.objects.filter(subject="CHECKIN-TRANSITION-FIRED", user=root).exists())
+
+
+class TransitionEventCompatibilityTests(TestCase):
+    def setUp(self):
+        self.ct = ContentType.objects.get_for_model(Contract)
+        self.transition = _doc([{"field": "status", "op": "changed_from", "value": "active"}])
+
+    def test_model_clean_requires_transition_capable_event(self):
+        for events in (["create"], ["delete"], ["restore"], ["checkout"]):
+            with self.subTest(events=events):
+                rule = EventRule(
+                    name="Transition event rule",
+                    model=self.ct,
+                    events=events,
+                    action_type=EventRule.ACTION_NOTIFICATION,
+                    conditions=self.transition,
+                )
+                with self.assertRaises(ValidationError):
+                    rule.full_clean()
+
+        rule = EventRule(
+            name="Mixed transition event rule",
+            model=self.ct,
+            events=["create", "update"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions=self.transition,
+        )
+        rule.full_clean()
+
+    def test_form_rejects_transition_predicate_for_delete_only(self):
+        data = {
+            "name": "Delete transition rule",
+            "model": self.ct.pk,
+            "events": ["delete"],
+            "action_type": EventRule.ACTION_NOTIFICATION,
+            "conditions": json.dumps(self.transition),
+            "action_config": "{}",
+            "enabled": True,
+        }
+        form = EventRuleForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("transition operator", str(form.errors["conditions"]))
+
+        data["events"] = ["update"]
+        valid_form = EventRuleForm(data={**data, "name": "Update transition rule"})
+        self.assertTrue(valid_form.is_valid(), valid_form.errors)
+
+    def test_serializer_rejects_transition_predicate_when_events_patch_removes_transition(self):
+        rule = EventRule.all_objects.create(
+            name="Existing transition rule",
+            model=self.ct,
+            events=["update"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions=self.transition,
+        )
+        serializer = EventRuleSerializer(instance=rule, data={"events": ["restore"]}, partial=True)
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("transition operator", str(serializer.errors["conditions"]))
+
+    def test_serializer_create_rejects_transition_predicate_for_checkout_only(self):
+        serializer = EventRuleSerializer(
+            data={
+                "name": "Checkout transition rule",
+                "model": "procurement.contract",
+                "events": ["checkout"],
+                "action_type": EventRule.ACTION_NOTIFICATION,
+                "conditions": self.transition,
+                "action_config": {},
+                "enabled": True,
+            }
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("transition operator", str(serializer.errors["conditions"]))

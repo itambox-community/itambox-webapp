@@ -17612,6 +17612,5 @@ msgstr "Diese Regel wird nicht ausgelöst, bis ihre Bedingungen auf Version 1 mi
 msgid "Withdrawn legacy conditions"
 msgstr "Zurückgezogene Altbedingungen"
 
-
-msgid "Read the Event Rule conditions documentation."
-msgstr "Dokumentation zu Bedingungen für Ereignisregeln lesen."
+msgid "Read the Event Rule conditions documentation and field catalog."
+msgstr "Lies die Dokumentation zu Ereignisregel-Bedingungen und den Feldkatalog."

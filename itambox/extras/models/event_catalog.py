@@ -24,6 +24,7 @@ MATCH_MODES = frozenset({"all", "any"})
 VALUE_OPERATORS = frozenset({"eq", "neq", "in", "not_in", "exists", "contains"})
 TRANSITION_OPERATORS = frozenset({"changed", "changed_to", "changed_from"})
 ALL_OPERATORS = VALUE_OPERATORS | TRANSITION_OPERATORS
+TRANSITION_EVENTS = frozenset({"update", "checkin"})
 
 FIELD_KINDS = frozenset({"slug", "slug_or_id", "bool", "tags"})
 _KIND_OPERATORS = {
@@ -538,10 +539,29 @@ def validate_version1_conditions(
     return errors + _validate_predicate_list(conditions.get("predicates"), model, tenant_id, tenant_slug)
 
 
+def _transition_event_errors(conditions: Any, events: Any) -> list[str]:
+    if not isinstance(events, (list, tuple, set, frozenset)):
+        return []
+    if set(events) & TRANSITION_EVENTS:
+        return []
+    predicates = conditions.get("predicates") if isinstance(conditions, dict) else None
+    if not isinstance(predicates, list):
+        return []
+    errors: list[str] = []
+    for index, predicate in enumerate(predicates):
+        if isinstance(predicate, dict) and predicate.get("op") in TRANSITION_OPERATORS:
+            errors.append(
+                f"predicates[{index}]: transition operator '{predicate.get('op')}' requires at least one "
+                f"subscribed '{'/'.join(sorted(TRANSITION_EVENTS))}' event."
+            )
+    return errors
+
+
 def validate_rule_conditions(
     conditions: Any,
     model: Any = None,
     *,
+    events: Any = None,
     tenant_id: int | None = None,
     tenant_slug: str | None = None,
     existing_conditions: Any = None,
@@ -554,7 +574,9 @@ def validate_rule_conditions(
         if has_existing and conditions == existing_conditions:
             return []
         return [LEGACY_WITHDRAWN_ERROR]
-    return validate_version1_conditions(conditions, model, tenant_id=tenant_id, tenant_slug=tenant_slug)
+    errors = validate_version1_conditions(conditions, model, tenant_id=tenant_id, tenant_slug=tenant_slug)
+    errors.extend(_transition_event_errors(conditions, events))
+    return errors
 
 
 def version1_document_is_valid(conditions: Any, model: Any = None) -> bool:

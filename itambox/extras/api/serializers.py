@@ -346,7 +346,7 @@ class EventRuleSerializer(BaseModelSerializer):
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         attrs = super().validate(attrs)
-        if self.instance is not None and "conditions" not in attrs and "model" not in attrs:
+        if self.instance is not None and "conditions" not in attrs and "model" not in attrs and "events" not in attrs:
             return attrs
         if "conditions" in attrs:
             conditions = attrs["conditions"]
@@ -355,11 +355,15 @@ class EventRuleSerializer(BaseModelSerializer):
         else:
             conditions = {}
         model = attrs.get("model") or (self.instance.model if self.instance is not None else None)
+        events = attrs.get("events")
+        if events is None and self.instance is not None:
+            events = self.instance.events
         tenant = self._effective_rule_tenant()
         existing = self.instance.conditions if self.instance is not None else None
         errors = validate_rule_conditions(
             conditions,
             model,
+            events=events,
             tenant_id=getattr(tenant, "pk", None),
             tenant_slug=getattr(tenant, "slug", None),
             existing_conditions=existing,

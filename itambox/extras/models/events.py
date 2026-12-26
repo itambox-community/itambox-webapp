@@ -196,6 +196,7 @@ class EventRule(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
         return validate_rule_conditions(
             self.conditions,
             self.model if self.model_id else None,
+            events=self.events,
             tenant_id=self.tenant_id,
             tenant_slug=tenant_slug,
             existing_conditions=existing_rows[0] if existing_rows else None,

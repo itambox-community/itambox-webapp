@@ -266,9 +266,7 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
             if self.instance.action_config:
                 self.initial["action_config"] = _json.dumps(self.instance.action_config, indent=2)
 
-        conditions_docs_url = (
-            static("docs/usage/webhooks-and-automation.html") + "#event-rule-conditions-withdrawn-for-10"
-        )
+        conditions_docs_url = static("docs/usage/event-rule-conditions.html") + "#version-1-schema"
         if self.instance and self.instance.pk and self.instance.conditions_withdrawn:
             conditions_block = format_html(
                 '<div class="alert alert-warning" role="alert">{}</div><p class="form-text">{}</p>',
@@ -296,7 +294,7 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
         conditions_help = format_html(
             '<a href="{}">{}</a>',
             conditions_docs_url,
-            _("Read the Event Rule conditions documentation."),
+            _("Read the Event Rule conditions documentation and field catalog."),
         )
 
         self.helper = FormHelper()
@@ -377,10 +375,14 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
         if model is None and self.instance and self.instance.model_id:
             model = self.instance.model
         tenant = self._effective_rule_tenant(cleaned)
+        events = cleaned.get("events")
+        if events is None and self.instance and self.instance.pk:
+            events = self.instance.events
         existing = self.instance.conditions if self.instance and self.instance.pk else None
         errors = validate_rule_conditions(
             conditions,
             model,
+            events=events,
             tenant_id=getattr(tenant, "pk", None),
             tenant_slug=getattr(tenant, "slug", None),
             existing_conditions=existing,
