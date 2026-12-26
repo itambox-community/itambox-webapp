@@ -26,45 +26,64 @@ User = get_user_model()
 
 
 def _make_core_weight_field():
-    fieldset = CustomFieldset.objects.create(
+    """Ensure the core weight and form-factor vocabulary rows exist.
+
+    ``assets.0005_core_vocabulary`` seeds these rows on a fresh database, but
+    ``TransactionTestCase`` teardown flushes every table and never re-runs data
+    migrations, so another test in the same worker can legitimately leave them
+    missing. ``get_or_create`` keeps the helper idempotent in both states.
+    """
+    fieldset, _ = CustomFieldset.objects.get_or_create(
         namespace="itambox",
         slug="product-physical",
-        label="Product and Physical",
-        management_kind=CustomFieldset.MANAGEMENT_CORE,
-        lifecycle=CustomFieldset.LIFECYCLE_ACTIVE,
+        defaults={
+            "label": "Product and Physical",
+            "management_kind": CustomFieldset.MANAGEMENT_CORE,
+            "lifecycle": CustomFieldset.LIFECYCLE_ACTIVE,
+        },
     )
-    weight = CustomField.objects.create(
+    weight, _ = CustomField.objects.get_or_create(
         name="weight",
-        namespace="itambox",
-        label="Product weight",
-        field_type=CustomField.FIELD_TYPE_DECIMAL,
-        activation=CustomField.ACTIVATION_COMPOSED,
-        management_kind=CustomField.MANAGEMENT_CORE,
-        lifecycle=CustomField.LIFECYCLE_ACTIVE,
-        quantity_kind="mass",
-        canonical_unit="kg",
-        decimal_scale=3,
+        defaults={
+            "namespace": "itambox",
+            "label": "Product weight",
+            "field_type": CustomField.FIELD_TYPE_DECIMAL,
+            "activation": CustomField.ACTIVATION_COMPOSED,
+            "management_kind": CustomField.MANAGEMENT_CORE,
+            "lifecycle": CustomField.LIFECYCLE_ACTIVE,
+            "quantity_kind": "mass",
+            "canonical_unit": "kg",
+            "decimal_scale": 3,
+        },
     )
-    choice_set = CustomFieldChoiceSet.objects.create(
+    choice_set, _ = CustomFieldChoiceSet.objects.get_or_create(
         namespace="itambox",
         slug="form-factor",
-        label="Form factor",
-        management_kind=CustomFieldChoiceSet.MANAGEMENT_CORE,
+        defaults={
+            "label": "Form factor",
+            "management_kind": CustomFieldChoiceSet.MANAGEMENT_CORE,
+        },
     )
-    CustomFieldChoice.objects.create(choice_set=choice_set, key="module", label="Module", position=1)
-    form_factor = CustomField.objects.create(
-        name="form_factor",
-        namespace="itambox",
-        label="Form factor",
-        field_type=CustomField.FIELD_TYPE_SINGLE_SELECT,
-        activation=CustomField.ACTIVATION_COMPOSED,
-        management_kind=CustomField.MANAGEMENT_CORE,
-        lifecycle=CustomField.LIFECYCLE_ACTIVE,
+    CustomFieldChoice.objects.get_or_create(
         choice_set=choice_set,
-        max_values=1,
+        key="module",
+        defaults={"label": "Module", "position": 1},
     )
-    CustomFieldsetField.objects.create(fieldset=fieldset, custom_field=weight, position=10)
-    CustomFieldsetField.objects.create(fieldset=fieldset, custom_field=form_factor, position=20)
+    form_factor, _ = CustomField.objects.get_or_create(
+        name="form_factor",
+        defaults={
+            "namespace": "itambox",
+            "label": "Form factor",
+            "field_type": CustomField.FIELD_TYPE_SINGLE_SELECT,
+            "activation": CustomField.ACTIVATION_COMPOSED,
+            "management_kind": CustomField.MANAGEMENT_CORE,
+            "lifecycle": CustomField.LIFECYCLE_ACTIVE,
+            "choice_set": choice_set,
+            "max_values": 1,
+        },
+    )
+    CustomFieldsetField.objects.get_or_create(fieldset=fieldset, custom_field=weight, defaults={"position": 10})
+    CustomFieldsetField.objects.get_or_create(fieldset=fieldset, custom_field=form_factor, defaults={"position": 20})
 
 
 class ComponentSpecsModelValidationTests(TestCase):

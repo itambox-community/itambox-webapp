@@ -220,26 +220,26 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
     def setUp(self):
         self.addCleanup(translation.deactivate)
         translation.activate("en")
-        self.physical = make_fieldset("product-physical", "Product and Physical")
-        self.power = make_fieldset("power-battery", "Power and Battery")
+        self.physical = make_fieldset("test-product-physical", "Product and Physical")
+        self.power = make_fieldset("test-power-battery", "Power and Battery")
         self.weight = make_core_field(
-            "weight",
+            "test_weight",
             label="Product weight",
             field_type=CustomField.FIELD_TYPE_DECIMAL,
             quantity_kind="mass",
             canonical_unit="kg",
             decimal_scale=3,
         )
-        form_factor_choices = make_choice_set("form-factor", ("module", "Module"), ("tower", "Tower"))
+        form_factor_choices = make_choice_set("test-form-factor", ("module", "Module"), ("tower", "Tower"))
         self.form_factor = make_core_field(
-            "form_factor",
+            "test_form_factor",
             label="Form factor",
             field_type=CustomField.FIELD_TYPE_SINGLE_SELECT,
             choice_set=form_factor_choices,
             max_values=1,
         )
         self.power_max = make_core_field(
-            "power_consumption_max",
+            "test_power_consumption_max",
             label="Maximum rated power draw",
             field_type=CustomField.FIELD_TYPE_DECIMAL,
             quantity_kind="power",
@@ -253,9 +253,9 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
     def test_known_keys_group_typed_in_fieldset_and_position_order(self):
         panel = build_component_spec_panel(
             {
-                "weight": "0.882",
-                "form_factor": "module",
-                "power_consumption_max": "285",
+                "test_weight": "0.882",
+                "test_form_factor": "module",
+                "test_power_consumption_max": "285",
                 "cuda_cores": 16384,
             }
         )
@@ -264,7 +264,7 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
             ["Product and Physical", "Power and Battery", "Additional Specifications"],
         )
         physical = panel.groups[0].entries
-        self.assertEqual([entry.key for entry in physical], ["weight", "form_factor"])
+        self.assertEqual([entry.key for entry in physical], ["test_weight", "test_form_factor"])
         self.assertEqual(physical[0].text, "0.882")
         self.assertEqual(physical[0].unit, "kg")
         self.assertEqual((physical[1].kind, physical[1].text, physical[1].raw), ("choice", "Module", "module"))
@@ -273,10 +273,10 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
         self.assertEqual(panel.groups[2].entries[0].label, "CUDA Cores")
 
     def test_core_membership_uses_first_active_core_fieldset(self):
-        first = make_fieldset("compute-memory", "Compute and Memory")
-        second = make_fieldset("virtual-compute", "Virtual Compute")
+        first = make_fieldset("test-compute-memory", "Compute and Memory")
+        second = make_fieldset("test-virtual-compute", "Virtual Compute")
         memory_capacity = make_core_field(
-            "memory_capacity",
+            "test_memory_capacity",
             field_type=CustomField.FIELD_TYPE_DECIMAL,
             quantity_kind="digital_information",
             canonical_unit="GiB",
@@ -284,11 +284,11 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
         )
         attach(second, memory_capacity, 20)
         attach(first, memory_capacity, 30)
-        panel = build_component_spec_panel({"memory_capacity": "32"})
+        panel = build_component_spec_panel({"test_memory_capacity": "32"})
         self.assertEqual([group.label for group in panel.groups], ["Compute and Memory"])
 
     def test_invalid_core_value_keeps_typed_slot_with_invalid_state(self):
-        panel = build_component_spec_panel({"weight": "not-a-number"})
+        panel = build_component_spec_panel({"test_weight": "not-a-number"})
         entry = panel.groups[0].entries[0]
         self.assertEqual(entry.state, "invalid")
         self.assertEqual(entry.text, "not-a-number")
@@ -303,7 +303,7 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
         with translation.override("de"):
             translator = VocabularyTranslator(active_locale="de")
             panel = build_component_spec_panel(
-                {"weight": "0.882", "form_factor": "module", "power_consumption_max": "285"},
+                {"test_weight": "0.882", "test_form_factor": "module", "test_power_consumption_max": "285"},
                 translator=translator,
             )
             self.assertEqual([group.label for group in panel.groups], ["Product and Physical", "Stromversorgung"])
@@ -331,22 +331,24 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
             lifecycle=CustomFieldset.LIFECYCLE_DEPRECATED,
         )
         attach(inactive, field, 10)
-        panel = build_component_spec_panel({"weight": "1.5", "orphan_spec": "x", "deprecated_section_spec": "y"})
+        panel = build_component_spec_panel({"test_weight": "1.5", "orphan_spec": "x", "deprecated_section_spec": "y"})
         self.assertEqual([group.label for group in panel.groups], ["Product and Physical", "Other"])
         self.assertEqual([entry.key for entry in panel.groups[1].entries], ["deprecated_section_spec", "orphan_spec"])
         self.assertTrue(orphan.pk)
         with translation.override("de"):
-            german = build_component_spec_panel({"weight": "1.5", "orphan_spec": "x", "deprecated_section_spec": "y"})
+            german = build_component_spec_panel(
+                {"test_weight": "1.5", "orphan_spec": "x", "deprecated_section_spec": "y"}
+            )
         self.assertEqual([group.label for group in german.groups], ["Product and Physical", "Sonstige"])
 
     def test_section_headings_follow_active_language_after_import(self):
         with translation.override("de"):
-            german = build_component_spec_panel({"weight": "1.5", "cuda_cores": 16})
+            german = build_component_spec_panel({"test_weight": "1.5", "cuda_cores": 16})
         self.assertEqual(
             [group.label for group in german.groups], ["Product and Physical", "Zusätzliche Spezifikationen"]
         )
         with translation.override("en"):
-            english = build_component_spec_panel({"weight": "1.5", "cuda_cores": 16})
+            english = build_component_spec_panel({"test_weight": "1.5", "cuda_cores": 16})
         self.assertEqual(
             [group.label for group in english.groups], ["Product and Physical", "Additional Specifications"]
         )
@@ -372,9 +374,9 @@ class ComponentSpecPanelCollapseAndTemplateTests(TestCase):
         self.assertIsNone(over.collapsed_groups[0].label)
 
     def test_core_groups_come_first_and_split_continuation_has_no_duplicate_heading(self):
-        fieldset = make_fieldset("product-physical", "Product and Physical")
+        fieldset = make_fieldset("test-product-physical", "Product and Physical")
         weight = make_core_field(
-            "weight",
+            "test_weight",
             label="Product weight",
             field_type=CustomField.FIELD_TYPE_DECIMAL,
             quantity_kind="mass",
@@ -382,7 +384,7 @@ class ComponentSpecPanelCollapseAndTemplateTests(TestCase):
             decimal_scale=3,
         )
         attach(fieldset, weight, 10)
-        specs = {"weight": "1.5", **self._many(20)}
+        specs = {"test_weight": "1.5", **self._many(20)}
         panel = build_component_spec_panel(specs)
         self.assertEqual([group.label for group in panel.groups], ["Product and Physical", "Additional Specifications"])
         self.assertEqual(len(panel.visible_groups[0].entries), 1)
@@ -452,11 +454,11 @@ class ComponentSpecPanelCollapseAndTemplateTests(TestCase):
         self.assertIn("Nested &lt;x&gt;", html)
 
     def test_template_uses_german_translations(self):
-        fieldset = make_fieldset("product-physical", "Product and Physical")
-        weight = make_core_field("weight", label="Product weight", field_type=CustomField.FIELD_TYPE_TEXT)
+        fieldset = make_fieldset("test-product-physical", "Product and Physical")
+        weight = make_core_field("test_weight", label="Product weight", field_type=CustomField.FIELD_TYPE_TEXT)
         attach(fieldset, weight, 10)
         with translation.override("de"):
-            panel = build_component_spec_panel({"weight": "1.5", **self._many(16)})
+            panel = build_component_spec_panel({"test_weight": "1.5", **self._many(16)})
             html = render_to_string("inventory/includes/detail/component_specs.html", {"spec_panel": panel})
             body = render_to_string("extras/includes/detail/_spec_panel_body.html", {"panel": panel.visible_panel})
         self.assertIn("Zusätzliche Spezifikationen", body)
