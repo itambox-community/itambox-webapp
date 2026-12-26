@@ -17,7 +17,7 @@ from django.utils.translation import gettext_lazy as _
 from core.mixins import SoftDeleteMixin
 from core.models import ChangeLoggingMixin, Notification
 from core.schedules import SCHEDULED_REPORT_TASK_PATH, remove_schedule
-from extras.models import EventRule, ObjectWatch, ScheduledReport
+from extras.models import EventRule, ObjectWatch, ScheduledReport, WebhookEndpoint
 from extras.services.events import (
     _resolve_instance_tenant_id,
     capture_prior_predicate_values,
@@ -38,6 +38,8 @@ _POST_SAVE_UID = "extras.signals.event_on_save.v1"
 _POST_DELETE_UID = "extras.signals.event_on_delete.v1"
 _RULE_SAVE_UID = "extras.signals.invalidate_rule_index_on_save.v1"
 _RULE_DELETE_UID = "extras.signals.invalidate_rule_index_on_delete.v1"
+_ENDPOINT_SAVE_UID = "extras.signals.invalidate_rule_index_on_endpoint_save.v1"
+_ENDPOINT_DELETE_UID = "extras.signals.invalidate_rule_index_on_endpoint_delete.v1"
 
 # Models excluded from event dispatch + watcher-notify. Recursion guards
 # (ObjectChange/Event/Notification) plus high-frequency operational/archive rows
@@ -181,8 +183,10 @@ def event_on_save(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=EventRule, dispatch_uid=_RULE_SAVE_UID)
 @receiver(post_delete, sender=EventRule, dispatch_uid=_RULE_DELETE_UID)
+@receiver(post_save, sender=WebhookEndpoint, dispatch_uid=_ENDPOINT_SAVE_UID)
+@receiver(post_delete, sender=WebhookEndpoint, dispatch_uid=_ENDPOINT_DELETE_UID)
 def invalidate_event_rule_index(sender, **kwargs):
-    """Rule writes change which events are worth recording: drop the cached index now and at commit."""
+    """Rule and endpoint writes change which events need facts/snapshots: drop the cached index."""
     invalidate_rule_index()
     transaction.on_commit(invalidate_rule_index)
 

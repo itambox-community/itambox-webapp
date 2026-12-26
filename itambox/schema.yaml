@@ -49621,6 +49621,15 @@ components:
           maxLength: 2000
         http_method:
           $ref: '#/components/schemas/HttpMethodEnum'
+        payload_profile:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadProfileEnum'
+          description: |-
+            Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
+
+            * `metadata` - Metadata only
+            * `summary` - Curated summary
+            * `detailed` - Curated detailed
         headers: {}
         secret:
           type: string
@@ -52170,6 +52179,19 @@ components:
         test_send:
           type: boolean
           readOnly: true
+        target_payload_profile:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadProfileEnum'
+          readOnly: true
+          description: |-
+            Immutable payload profile snapshotted when this delivery was created.
+
+            * `metadata` - Metadata only
+            * `summary` - Curated summary
+            * `detailed` - Curated detailed
+        target_payload_profile_display:
+          type: string
+          readOnly: true
         redelivered_from:
           type: integer
           readOnly: true
@@ -52240,6 +52262,8 @@ components:
       - redelivered_from
       - response_code
       - status
+      - target_payload_profile
+      - target_payload_profile_display
       - tenant
       - test_send
       - updated_at
@@ -52290,6 +52314,18 @@ components:
         http_method_display:
           type: string
           readOnly: true
+        payload_profile:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadProfileEnum'
+          description: |-
+            Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
+
+            * `metadata` - Metadata only
+            * `summary` - Curated summary
+            * `detailed` - Curated detailed
+        payload_profile_display:
+          type: string
+          readOnly: true
         headers: {}
         enabled:
           type: boolean
@@ -52316,6 +52352,7 @@ components:
       - http_method_display
       - id
       - name
+      - payload_profile_display
       - target_url
       - updated_at
       - url
@@ -52333,6 +52370,15 @@ components:
           maxLength: 2000
         http_method:
           $ref: '#/components/schemas/HttpMethodEnum'
+        payload_profile:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadProfileEnum'
+          description: |-
+            Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
+
+            * `metadata` - Metadata only
+            * `summary` - Curated summary
+            * `detailed` - Curated detailed
         headers: {}
         secret:
           type: string
@@ -52352,6 +52398,16 @@ components:
       required:
       - name
       - target_url
+    WebhookPayloadProfileEnum:
+      enum:
+      - metadata
+      - summary
+      - detailed
+      type: string
+      description: |-
+        * `metadata` - Metadata only
+        * `summary` - Curated summary
+        * `detailed` - Curated detailed
   securitySchemes:
     SCIMBearerAuth:
       type: http

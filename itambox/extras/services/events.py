@@ -16,7 +16,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
-from django.db import connection, transaction
+from django.db import OperationalError, ProgrammingError, connection, transaction
 from django.db.models import Q
 from django.urls import NoReverseMatch
 from django.utils import timezone
@@ -35,6 +35,12 @@ from extras.services.event_catalog import (
     is_versioned_conditions,
     needs_fact_capture,
     version1_document_is_valid,
+)
+from extras.services.event_snapshots import (
+    PAYLOAD_PROFILE_METADATA,
+    build_event_snapshot,
+    endpoint_payload_profile,
+    endpoint_requires_snapshot,
 )
 from extras.tasks.webhooks import WEBHOOK_TASK_PATH, WebhookDeliveryAssertions
 
@@ -73,8 +79,11 @@ def _resolve_instance_tenant_id(instance):
 
 _RULE_INDEX_CACHE_KEY = "extras:event_rule_index:v1"
 _RULE_INDEX_GENERATION_KEY = "extras:event_rule_index:generation:v1"
-# Marker for index entries whose matching needs event-owned facts (conditional/snapshot rules).
+# Marker for index entries whose matching needs event-owned facts (conditional rules).
 _RULE_FACTS_MARKER = "facts"
+# Marker for index entries whose delivery target renders a curated object snapshot.
+_RULE_SNAPSHOT_MARKER = "snapshot"
+_FACT_CAPTURE_MARKERS = frozenset({_RULE_FACTS_MARKER, _RULE_SNAPSHOT_MARKER})
 # Short by design: if a cache outage swallows both the generation bump and the
 # delete, an old payload becomes readable again after recovery and is bounded here.
 _RULE_INDEX_TTL = 60
@@ -90,46 +99,108 @@ def _actionable(rule):
     return is_versioned_conditions(conditions) and version1_document_is_valid(conditions, rule.model)
 
 
+def _webhook_profile_column_ready():
+    """Whether the current WebhookEndpoint table has the 0010 profile column.
+
+    Data migrations in other apps run seed ``save()`` calls while the extras
+    schema is still being built, and migration rollback tests unapply the
+    schema in-process; signals then trigger an index rebuild while
+    ``0010_webhook_payload_snapshots`` is not applied. In that window the
+    profile column does not exist, so the index must not select it. Checking
+    the live schema on each rebuild (not per event) keeps rollback safe; the
+    cached index makes this a cold-path query only.
+    """
+    try:
+        with connection.cursor() as cursor:
+            columns = {
+                column.name
+                for column in connection.introspection.get_table_description(cursor, WebhookEndpoint._meta.db_table)
+            }
+    except (ProgrammingError, OperationalError):
+        return False
+    return "payload_profile" in columns
+
+
 def _build_rule_index():
     """Return index tuples for every actionable live rule.
 
     Three-tuples ``(content_type_id, tenant_id, action)`` keep the existing
     eligibility contract. Four-tuples with ``_RULE_FACTS_MARKER`` mark actions
-    whose rules need event facts captured at emission time.
+    whose rules need event facts captured at emission time, and
+    ``_RULE_SNAPSHOT_MARKER`` marks actions whose rule target needs a curated
+    object snapshot.
     """
     index = set()
+    profile_ready = _webhook_profile_column_ready()
     # unscoped: the index spans every tenant by design; it is keyed by tenant and never read ambiently
-    rules = (
-        EventRule._base_manager.filter(enabled=True, deleted_at__isnull=True)
-        .select_related("model")
-        .only("model_id", "tenant_id", "events", "action_type", "conditions", "model__app_label", "model__model")
-    )
+    rules = EventRule._base_manager.filter(enabled=True, deleted_at__isnull=True)
+    if profile_ready:
+        rules = rules.select_related("model", "webhook").only(
+            "model_id",
+            "tenant_id",
+            "events",
+            "action_type",
+            "conditions",
+            "webhook_id",
+            "webhook__payload_profile",
+            "model__app_label",
+            "model__model",
+        )
+    else:
+        rules = rules.select_related("model").only(
+            "model_id",
+            "tenant_id",
+            "events",
+            "action_type",
+            "conditions",
+            "model__app_label",
+            "model__model",
+        )
     for rule in rules:
         if not _actionable(rule):
             continue
         needs_facts = needs_fact_capture(rule.conditions)
+        needs_snapshot = (
+            profile_ready and rule.action_type == EventRule.ACTION_WEBHOOK and endpoint_requires_snapshot(rule.webhook)
+        )
         for action in rule.events or []:
             index.add((rule.model_id, rule.tenant_id, action))
             if needs_facts:
                 index.add((rule.model_id, rule.tenant_id, action, _RULE_FACTS_MARKER))
+            if needs_snapshot:
+                index.add((rule.model_id, rule.tenant_id, action, _RULE_SNAPSHOT_MARKER))
     return frozenset(index)
 
 
 def has_fact_capture_rules(content_type_id, tenant_id, action):
-    """Whether any active conditional rule needs facts for this event key."""
+    """Whether any active conditional or snapshot rule needs facts for this event key."""
     index = _rule_index()
-    return (content_type_id, tenant_id, action, _RULE_FACTS_MARKER) in index or (
+    for marker in _FACT_CAPTURE_MARKERS:
+        if (content_type_id, tenant_id, action, marker) in index or (
+            content_type_id,
+            None,
+            action,
+            marker,
+        ) in index:
+            return True
+    return False
+
+
+def has_snapshot_rules(content_type_id, tenant_id, action):
+    """Whether any active rule targeting a snapshot/chat endpoint matches this event key."""
+    index = _rule_index()
+    return (content_type_id, tenant_id, action, _RULE_SNAPSHOT_MARKER) in index or (
         content_type_id,
         None,
         action,
-        _RULE_FACTS_MARKER,
+        _RULE_SNAPSHOT_MARKER,
     ) in index
 
 
 def has_any_fact_capture_rules(content_type_id):
-    """Whether the cached index contains any conditional rule for this content type."""
+    """Whether the cached index contains any conditional or snapshot rule for this content type."""
     return any(
-        len(entry) == 4 and entry[0] == content_type_id and entry[3] == _RULE_FACTS_MARKER for entry in _rule_index()
+        len(entry) == 4 and entry[0] == content_type_id and entry[3] in _FACT_CAPTURE_MARKERS for entry in _rule_index()
     )
 
 
@@ -345,9 +416,17 @@ def dispatch_event(sender, instance, action, created=None, *, object_id=None):
     if not has_eligible_rules(ct.pk, instance_tenant_id, action):
         return
 
+    needs_snapshot = has_snapshot_rules(ct.pk, instance_tenant_id, action)
     facts = {}
-    if has_fact_capture_rules(ct.pk, instance_tenant_id, action):
+    if needs_snapshot or has_fact_capture_rules(ct.pk, instance_tenant_id, action):
         facts = _build_event_facts(instance, action)
+    snapshot = {}
+    if needs_snapshot:
+        snapshot = build_event_snapshot(
+            instance,
+            changes=facts.get("changes") if isinstance(facts, dict) else None,
+            object_id=event_object_id,
+        )
 
     event = Event.objects.create(
         model=ct,
@@ -359,6 +438,7 @@ def dispatch_event(sender, instance, action, created=None, *, object_id=None):
             "tenant_scope": "global" if instance_tenant_id is None else "tenant",
         },
         facts=facts,
+        snapshot=snapshot,
         tenant_id=instance_tenant_id,
         actor_id=getattr(get_current_user(), "pk", None),
     )
@@ -696,6 +776,7 @@ def _event_rule_target_snapshot(rule, instance_tenant_id):
         target_tenant_id = endpoint.tenant_id
         retry_count = endpoint.retry_count
         retry_backoff = endpoint.retry_backoff
+        payload_profile = endpoint_payload_profile(endpoint)
     else:
         config = rule.action_config or {}
         url = config.get("url")
@@ -707,6 +788,9 @@ def _event_rule_target_snapshot(rule, instance_tenant_id):
         if not url:
             return None
         retry_count, retry_backoff = _legacy_retry_policy(url, instance_tenant_id)
+        # Legacy URL-only targets have no endpoint configuration; they always use
+        # the metadata-only 1.x payload.
+        payload_profile = PAYLOAD_PROFILE_METADATA
 
     if not isinstance(url, str) or not isinstance(method, str) or not isinstance(headers, dict):
         return None
@@ -720,6 +804,7 @@ def _event_rule_target_snapshot(rule, instance_tenant_id):
         "target_tenant_id": target_tenant_id,
         "target_retry_count": retry_count,
         "target_retry_backoff": retry_backoff,
+        "target_payload_profile": payload_profile,
     }
 
 

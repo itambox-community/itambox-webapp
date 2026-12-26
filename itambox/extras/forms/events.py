@@ -17,7 +17,7 @@ from extras.models import (
 from extras.models.event_catalog import LEGACY_WITHDRAWN_ERROR, validate_rule_conditions
 from itambox.middleware import get_current_user
 
-from ._helpers import logged_content_types
+from ._helpers import _resolve_nonadmin_write_tenant, logged_content_types
 
 SLACK_PAYLOAD_PRESET = _json.dumps(
     {
@@ -105,6 +105,7 @@ class WebhookEndpointForm(TenantScopedFormMixin, forms.ModelForm):
             "http_method",
             "headers",
             "payload_preset",
+            "payload_profile",
             "secret",
             "enabled",
             "retry_count",
@@ -157,6 +158,7 @@ class WebhookEndpointForm(TenantScopedFormMixin, forms.ModelForm):
             ),
             Fieldset(
                 _("Payload"),
+                "payload_profile",
                 "payload_preset",
                 "headers",
             ),
@@ -180,6 +182,25 @@ class WebhookEndpointForm(TenantScopedFormMixin, forms.ModelForm):
             ),
         ]
         self.helper.layout = Layout(*layout_fields)
+
+    def clean(self):
+        cleaned = super().clean()
+        tenant = _resolve_nonadmin_write_tenant(self, get_current_user())
+        if tenant is not None:
+            # Bind the active tenant before model validation so a non-admin can
+            # never create a system-wide endpoint (tenant=None).
+            self.instance.tenant = tenant
+        return cleaned
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        tenant = _resolve_nonadmin_write_tenant(self, get_current_user())
+        if tenant is not None:
+            instance.tenant = tenant
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
 
     def clean_headers(self):
         data = self.cleaned_data["headers"]

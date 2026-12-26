@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core.context import get_current_user
 from core.crypto import decrypt_string, encrypt_string
 from core.managers import (
     ExplicitScopeAllObjectsManager,
@@ -51,6 +52,9 @@ class Event(BaseModel):
     timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
     data = models.JSONField(default=dict, blank=True, verbose_name=_("Data"))
     facts = models.JSONField(default=dict, blank=True, verbose_name=_("Facts"))
+    # Immutable, curated object snapshot captured at emission time for opt-in
+    # payload profiles. Empty unless an eligible rule targets a snapshot endpoint.
+    snapshot = models.JSONField(default=dict, blank=True, verbose_name=_("Snapshot"))
     # Transactional outbox state. The row is written in the business transaction;
     # ``pending`` rows are processed after commit and recovered by the coordinator.
     STATUS_PENDING = "pending"
@@ -223,6 +227,15 @@ class WebhookEndpoint(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
         (HTTP_PATCH, "PATCH"),
     ]
 
+    PAYLOAD_PROFILE_METADATA = "metadata"
+    PAYLOAD_PROFILE_SUMMARY = "summary"
+    PAYLOAD_PROFILE_DETAILED = "detailed"
+    PAYLOAD_PROFILE_CHOICES = [
+        (PAYLOAD_PROFILE_METADATA, _("Metadata only")),
+        (PAYLOAD_PROFILE_SUMMARY, _("Curated summary")),
+        (PAYLOAD_PROFILE_DETAILED, _("Curated detailed")),
+    ]
+
     name = models.CharField(max_length=255, verbose_name=_("Name"))
     url = models.URLField(max_length=2000, verbose_name=_("URL"))
     http_method = models.CharField(
@@ -233,6 +246,15 @@ class WebhookEndpoint(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
         max_length=255, blank=True, verbose_name=_("Secret"), help_text=_("Shared secret for HMAC payload signing")
     )
     enabled = models.BooleanField(default=True, verbose_name=_("Enabled"))
+    payload_profile = models.CharField(
+        max_length=20,
+        choices=PAYLOAD_PROFILE_CHOICES,
+        default=PAYLOAD_PROFILE_METADATA,
+        verbose_name=_("Payload Profile"),
+        help_text=_(
+            "Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed."
+        ),
+    )
     retry_count = models.PositiveSmallIntegerField(
         default=3, verbose_name=_("Retry Count"), help_text=_("Max retry attempts on failure")
     )
@@ -276,6 +298,16 @@ class WebhookEndpoint(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
             # SSRF guard at the WRITE boundary (forms/admin/full_clean), not only at dispatch:
             # reject loopback/link-local/private/metadata URLs before they are persisted.
             validate_external_url(self.url)
+        if self.tenant_id is None:
+            user = get_current_user()
+            # UI writes (this check and WebhookEndpointForm) accept superusers and
+            # staff as platform administrators, mirroring Django admin access.
+            # The generic REST create path (ITAMBoxModelViewSet._tenant_create_kwargs)
+            # exempts only superusers from active-tenant binding, so API creates by
+            # staff users stay tenant-bound. Aligning both definitions is a separate
+            # authorization decision, not a side effect of this feature.
+            if user is not None and not (getattr(user, "is_superuser", False) or getattr(user, "is_staff", False)):
+                raise ValidationError(_("Only platform administrators can configure system-wide webhook endpoints."))
 
     def save(self, *args, **kwargs):
         if self.secret and not self.secret.startswith("enc$"):
@@ -369,6 +401,13 @@ class WebhookDelivery(BaseModel):
         editable=False,
         verbose_name=_("Payload Timestamp"),
         help_text=_("Immutable timestamp used in every attempt of this delivery."),
+    )
+    target_payload_profile = models.CharField(
+        max_length=20,
+        choices=WebhookEndpoint.PAYLOAD_PROFILE_CHOICES,
+        default=WebhookEndpoint.PAYLOAD_PROFILE_METADATA,
+        verbose_name=_("Target Payload Profile"),
+        help_text=_("Immutable payload profile snapshotted when this delivery was created."),
     )
     target_url = models.URLField(max_length=2000, blank=True, verbose_name=_("Target URL"))
     target_http_method = models.CharField(

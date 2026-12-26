@@ -17653,3 +17653,30 @@ msgstr "Zurückgezogene Altbedingungen"
 
 msgid "Read the Event Rule conditions documentation and field catalog."
 msgstr "Lies die Dokumentation zu Ereignisregel-Bedingungen und den Feldkatalog."
+
+msgid "Metadata only"
+msgstr "Nur Metadaten"
+
+msgid "Curated summary"
+msgstr "Kuratierte Zusammenfassung"
+
+msgid "Curated detailed"
+msgstr "Kuratierte Details"
+
+msgid "Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed."
+msgstr "Kuratierter Objekt-Snapshot in Webhook-Payloads: nur Metadaten (1.x-Standard), Zusammenfassung oder Details."
+
+msgid "Only platform administrators can configure system-wide webhook endpoints."
+msgstr "Nur Plattform-Administratoren können systemweite Webhook-Endpunkte konfigurieren."
+
+msgid "Payload Profile"
+msgstr "Payload-Profil"
+
+msgid "Snapshot"
+msgstr "Snapshot"
+
+msgid "Target Payload Profile"
+msgstr "Ziel-Payload-Profil"
+
+msgid "Immutable payload profile snapshotted when this delivery was created."
+msgstr "Unveränderliches Payload-Profil, das beim Erstellen dieser Zustellung gespeichert wurde."

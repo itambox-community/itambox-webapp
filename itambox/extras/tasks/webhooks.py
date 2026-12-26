@@ -34,6 +34,13 @@ from core.errors import MAX_RETRY_AFTER_SECONDS
 from core.events import DeliveryDisposition, DeliveryResult, delivery_log_context, delivery_log_message
 from core.managers import Scope
 from extras.models import Event, WebhookDelivery, WebhookEndpoint
+from extras.services.event_snapshots import (
+    PAYLOAD_PROFILE_METADATA,
+    endpoint_payload_profile,
+    normalize_payload_profile,
+    snapshot_payload_data,
+    test_payload_data,
+)
 
 logger = logging.getLogger(__name__)
 WEBHOOK_ENVELOPE_SCHEMA_VERSION = 1
@@ -115,6 +122,7 @@ class _ExecutionPlan:
     event_object_id: int | str
     event_timestamp_iso: str
     event_data: Mapping[str, object]
+    payload_profile: str
 
 
 def _webhook_envelope(*, event_id, delivery_id, attempt, tenant_id):
@@ -380,7 +388,27 @@ def _execution_plan(delivery, event) -> _ExecutionPlan | None:
     ):
         return None
 
+    profile = normalize_payload_profile(delivery.target_payload_profile)
+    if profile is None:
+        return None
+
     action, app_label, model_name, object_id, timestamp_iso, data = payload_fields
+    if profile != PAYLOAD_PROFILE_METADATA:
+        if delivery.test_send:
+            data = test_payload_data(profile)
+        else:
+            # Attach a curated snapshot only when the immutable event belongs to
+            # the delivery's own tenant; a mismatch fails closed as a configuration error.
+            if event is None or event.tenant_id != delivery.tenant_id:
+                return None
+            snapshot = event.snapshot if isinstance(event.snapshot, dict) else {}
+            data = snapshot_payload_data(
+                event.data,
+                snapshot,
+                model_label=f"{app_label}.{model_name}",
+                profile=profile,
+                fallback_object_id=object_id,
+            )
     return _ExecutionPlan(
         url=url,
         method=method,
@@ -394,6 +422,7 @@ def _execution_plan(delivery, event) -> _ExecutionPlan | None:
         event_object_id=object_id,
         event_timestamp_iso=timestamp_iso,
         event_data=data,
+        payload_profile=profile,
     )
 
 
@@ -772,9 +801,10 @@ def send_webhook_task(
             "model": "extras.WebhookEndpoint",
             "object_id": plan.event_object_id,
             "timestamp": plan.event_timestamp_iso,
-            # The reserved test send of the endpoint itself keeps the minimal
-            # V1 ``data`` metadata promise (app_label/model_name).
-            "data": {"app_label": "extras", "model_name": "webhookendpoint"},
+            # The reserved test send keeps the minimal V1 ``data`` metadata
+            # promise for metadata endpoints; non-metadata profiles receive a
+            # synthetic sample object instead of real tenant data.
+            "data": test_payload_data(plan.payload_profile),
         }
         response = _dispatch_webhook_request(
             target_kind=target_kind,
@@ -1147,6 +1177,7 @@ def _endpoint_target_snapshot(endpoint) -> dict[str, object]:
     headers = endpoint.headers or {}
     if not isinstance(headers, Mapping):
         raise ValidationError(_SAFE_CONFIGURATION_MESSAGE)
+    profile = endpoint_payload_profile(endpoint)
     return {
         "target_url": endpoint.url,
         "target_http_method": (endpoint.http_method or WebhookEndpoint.HTTP_POST).upper(),
@@ -1156,6 +1187,7 @@ def _endpoint_target_snapshot(endpoint) -> dict[str, object]:
         "target_tenant_id": endpoint.tenant_id,
         "target_retry_count": endpoint.retry_count,
         "target_retry_backoff": endpoint.retry_backoff,
+        "target_payload_profile": profile,
     }
 
 
@@ -1213,6 +1245,7 @@ def redeliver_webhook_delivery(delivery_pk: int, *, actor_id: int | None = None)
             target_tenant_id=source.target_tenant_id,
             target_retry_count=source.target_retry_count,
             target_retry_backoff=source.target_retry_backoff,
+            target_payload_profile=source.target_payload_profile,
             delivery_id=str(uuid4()),
             status="pending",
             test_send=source.test_send,
