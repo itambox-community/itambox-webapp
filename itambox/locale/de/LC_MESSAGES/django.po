@@ -17593,9 +17593,6 @@ msgstr "Optionales strukturiertes Bedingungs-JSON (Version 1). Leer lassen für 
 msgid "Optional: enter a version 1 conditions document to filter events. Leave blank or {} for every subscribed event."
 msgstr "Optional: Gib ein Bedingungsdokument der Version 1 ein, um Ereignisse zu filtern. Leer lassen oder {} für jedes abonnierte Ereignis."
 
-msgid "Read the Event Rule conditions documentation and field catalog."
-msgstr "Lies die Dokumentation zu Ereignisregel-Bedingungen und den Feldkatalog."
-
 msgid "Structured version 1"
 msgstr "Strukturierte Version 1"
 
@@ -17614,3 +17611,7 @@ msgstr "Diese Regel wird nicht ausgelöst, bis ihre Bedingungen auf Version 1 mi
 
 msgid "Withdrawn legacy conditions"
 msgstr "Zurückgezogene Altbedingungen"
+
+
+msgid "Read the Event Rule conditions documentation."
+msgstr "Dokumentation zu Bedingungen für Ereignisregeln lesen."

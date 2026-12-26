@@ -15,6 +15,15 @@ from organization.models import Role, Tenant
 User = get_user_model()
 
 
+def create_legacy_rule(**kwargs):
+    """Seed a preserved legacy withdrawn row without passing model validation."""
+    conditions = kwargs.pop("conditions")
+    rule = EventRule.all_objects.create(conditions={}, **kwargs)
+    EventRule.all_objects.filter(pk=rule.pk).update(conditions=conditions)
+    rule.conditions = conditions
+    return rule
+
+
 class EventRuleFormWithdrawnGuardTests(TestCase):
     def setUp(self):
         self.model = ContentType.objects.get_for_model(EventRule)
@@ -46,7 +55,7 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
         self.assertEqual(form.cleaned_data["conditions"], {})
 
     def test_update_with_unchanged_conditions_is_valid_and_preserved(self):
-        rule = EventRule.objects.create(
+        rule = create_legacy_rule(
             name="Rule",
             model=self.model,
             events=["create"],
@@ -62,7 +71,7 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
         self.assertEqual(form.cleaned_data["conditions"], self.conditions)
 
     def test_update_without_conditions_field_is_valid_and_preserved(self):
-        rule = EventRule.objects.create(
+        rule = create_legacy_rule(
             name="Rule",
             model=self.model,
             events=["create"],
@@ -77,7 +86,7 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
         self.assertEqual(form.cleaned_data["conditions"], self.conditions)
 
     def test_update_with_changed_conditions_is_invalid(self):
-        rule = EventRule.objects.create(
+        rule = create_legacy_rule(
             name="Rule",
             model=self.model,
             events=["create"],
@@ -91,7 +100,7 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
         self.assertIn("withdrawn", str(form.errors["conditions"]))
 
     def test_update_with_cleared_conditions_is_valid_and_unconditional(self):
-        rule = EventRule.objects.create(
+        rule = create_legacy_rule(
             name="Rule",
             model=self.model,
             events=["create"],
@@ -104,7 +113,7 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
         self.assertEqual(form.cleaned_data["conditions"], {})
 
     def test_update_with_valid_version1_conditions_is_valid(self):
-        rule = EventRule.objects.create(
+        rule = create_legacy_rule(
             name="Rule",
             model=self.model,
             events=["create"],
@@ -160,7 +169,7 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
 class EventRuleWithdrawnUiStatusTests(TenantTestMixin, TestCase):
     def setUp(self):
         self.model = ContentType.objects.get_for_model(EventRule)
-        self.rule_with_conditions = EventRule.objects.create(
+        self.rule_with_conditions = create_legacy_rule(
             name="Withdrawn rule",
             model=self.model,
             events=["create"],
@@ -212,7 +221,7 @@ class EventRuleSerializerWithdrawnGuardTests(TenantTestMixin, APITestCase):
         self.membership_b = grant(self.user_b, self.tenant_b, role_b).membership
         self.model = ContentType.objects.get_for_model(EventRule)
         self.conditions = {"field": "model_name", "op": "eq", "value": "tenant-a-condition-secret"}
-        self.rule = EventRule.all_objects.create(
+        self.rule = create_legacy_rule(
             name="Tenant A Rule",
             model=self.model,
             events=["create"],

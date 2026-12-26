@@ -496,8 +496,10 @@ def _validate_document_members(conditions: dict[str, Any]) -> list[str]:
         errors.append(f"unknown condition member(s): {', '.join(sorted(unknown))}.")
     if "match" not in conditions:
         errors.append("match: required member 'match' is missing.")
-    elif conditions.get("match") not in MATCH_MODES:
-        errors.append("match: match must be 'all' or 'any'.")
+    else:
+        match = conditions.get("match")
+        if type(match) is not str or match not in MATCH_MODES:
+            errors.append("match: match must be 'all' or 'any'.")
     return errors
 
 

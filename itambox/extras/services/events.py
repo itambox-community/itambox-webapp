@@ -366,11 +366,14 @@ def dispatch_event(sender, instance, action, created=None, *, object_id=None):
     return event
 
 
+_TRANSITION_ACTIONS = frozenset({"update", "checkin"})
+
+
 def _build_event_facts(instance, action):
     """Build compact, allowlisted facts (current values and update transitions)."""
     values = extract_predicate_values(instance)
     changes = {}
-    if action == "update":
+    if action in _TRANSITION_ACTIONS:
         previous = getattr(instance, "_presave_fact_values", None)
         if isinstance(previous, dict):
             for field_name, current in values.items():

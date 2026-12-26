@@ -266,7 +266,9 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
             if self.instance.action_config:
                 self.initial["action_config"] = _json.dumps(self.instance.action_config, indent=2)
 
-        conditions_docs_url = static("docs/usage/event-rule-conditions.html")
+        conditions_docs_url = (
+            static("docs/usage/webhooks-and-automation.html") + "#event-rule-conditions-withdrawn-for-10"
+        )
         if self.instance and self.instance.pk and self.instance.conditions_withdrawn:
             conditions_block = format_html(
                 '<div class="alert alert-warning" role="alert">{}</div><p class="form-text">{}</p>',
@@ -292,9 +294,9 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
                 _CONDITIONS_EXAMPLE,
             )
         conditions_help = format_html(
-            '<a href="{}#version-1-schema">{}</a>',
+            '<a href="{}">{}</a>',
             conditions_docs_url,
-            _("Read the Event Rule conditions documentation and field catalog."),
+            _("Read the Event Rule conditions documentation."),
         )
 
         self.helper = FormHelper()
@@ -357,21 +359,15 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
         return data or {}
 
     def _effective_rule_tenant(self, cleaned):
-        tenant = cleaned.get("tenant") if "tenant" in self.fields else None
-        if tenant is None and self.instance and self.instance.tenant_id:
-            tenant = self.instance.tenant
-        if tenant is None and not (self.instance and self.instance.pk):
-            tenant = Scope.current().tenant
-        if tenant is None and self.data:
-            raw_tenant = self.data.get(self.add_prefix("tenant")) or self.data.get("tenant")
-            if raw_tenant:
-                tenant_model = EventRule._meta.get_field("tenant").related_model
-                try:
-                    # unscoped: validation compares the submitted tenant scope regardless of the active context.
-                    tenant = tenant_model._base_manager.filter(pk=raw_tenant).first()
-                except (TypeError, ValueError):
-                    tenant = None
-        return tenant
+        if "tenant" in self.fields:
+            # The exposed tenant field is authoritative, including an explicit blank (global) value.
+            return cleaned.get("tenant")
+        if self.instance and self.instance.pk:
+            return self.instance.tenant
+        if self.instance and self.instance.tenant_id:
+            return self.instance.tenant
+        # Non-admin creates cannot submit a tenant; the write path binds the active scope.
+        return Scope.current().tenant
 
     def _validate_conditions(self, cleaned):
         conditions = cleaned.get("conditions")

@@ -732,3 +732,174 @@ class ConditionCatalogInternalTests(TestCase):
         self.assertFalse(cat.evaluate_document(valid, None, model="assets.asset"))
         self.assertFalse(cat.evaluate_document(valid, {"values": "nope"}, model="assets.asset"))
         self.assertTrue(cat.evaluate_document(valid, {"values": {"status": "x"}}, model="assets.asset"))
+
+
+class ReviewRegressionTests(TestCase):
+    def test_unhashable_match_value_returns_validation_error(self):
+        from extras.models.event_catalog import validate_rule_conditions
+
+        for match in ([], {}, 1, True):
+            with self.subTest(match=match):
+                document = {
+                    "version": 1,
+                    "match": match,
+                    "predicates": [{"field": "status", "op": "eq", "value": "active"}],
+                }
+                errors = validate_rule_conditions(document, "procurement.contract")
+                self.assertTrue(any("match must be 'all' or 'any'" in error for error in errors))
+
+    def test_serializer_revalidates_conditions_when_only_model_changes(self):
+        ct = ContentType.objects.get_for_model(Contract)
+        rule = EventRule.all_objects.create(
+            name="Model-change rule",
+            model=ct,
+            events=["update"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions=_doc([{"field": "auto_renew", "op": "eq", "value": True}]),
+        )
+        serializer = EventRuleSerializer(
+            instance=rule,
+            data={"model": "assets.asset"},
+            partial=True,
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("conditions", serializer.errors)
+        self.assertIn("auto_renew", str(serializer.errors["conditions"]))
+
+    def test_serializer_create_superuser_uses_global_scope_not_ambient_tenant(self):
+        from core.managers import set_current_tenant
+        from organization.models import Tenant
+
+        active = Tenant.objects.create(name="Active Ambient", slug="active-ambient")
+        other = Tenant.objects.create(name="Other Target", slug="other-target")
+        admin = get_user_model().objects.create_superuser(
+            username="serializer-superuser", password="pw", email="ss@example.test"
+        )
+        self.addCleanup(set_current_tenant, None)
+        set_current_tenant(active)
+        serializer = EventRuleSerializer(
+            data={
+                "name": "Global API rule",
+                "model": "procurement.contract",
+                "events": ["update"],
+                "action_type": EventRule.ACTION_NOTIFICATION,
+                "conditions": _doc([{"field": "tenant", "op": "eq", "value": other.slug}]),
+                "action_config": {},
+                "enabled": True,
+            },
+            context={"request": type("Request", (), {"user": admin})()},
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
+    def test_form_superuser_global_scope_not_ambient_tenant(self):
+        from core.managers import set_current_tenant
+        from organization.models import Tenant
+
+        active = Tenant.objects.create(name="Active Form Tenant", slug="active-form-tenant")
+        other = Tenant.objects.create(name="Other Form Tenant", slug="other-form-tenant")
+        admin = get_user_model().objects.create_superuser(
+            username="form-global-superuser", password="pw", email="fg@example.test"
+        )
+        set_current_user(admin)
+        self.addCleanup(set_current_user, None)
+        self.addCleanup(set_current_tenant, None)
+        set_current_tenant(active)
+        form = EventRuleForm(
+            data={
+                "name": "Global form rule",
+                "model": ContentType.objects.get_for_model(Contract).pk,
+                "events": ["update"],
+                "action_type": EventRule.ACTION_NOTIFICATION,
+                "conditions": json.dumps(_doc([{"field": "tenant", "op": "eq", "value": other.slug}])),
+                "action_config": "{}",
+                "enabled": True,
+                "tenant": "",
+            }
+        )
+
+        form.is_valid()
+        self.assertNotIn("conditions", form.errors)
+
+
+class LegacyModelCleanTests(TestCase):
+    def setUp(self):
+        self.ct = ContentType.objects.get_for_model(Contract)
+        self.legacy = {"field": "status", "op": "eq", "value": "active"}
+
+    def _seed_legacy(self, conditions):
+        rule = EventRule.all_objects.create(
+            name="Legacy clean rule",
+            model=self.ct,
+            events=["update"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions={},
+        )
+        EventRule.all_objects.filter(pk=rule.pk).update(conditions=conditions)
+        rule.conditions = conditions
+        return rule
+
+    def test_new_legacy_rule_fails_model_validation(self):
+        rule = EventRule(
+            name="New legacy",
+            model=self.ct,
+            events=["update"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions=self.legacy,
+        )
+        with self.assertRaises(ValidationError):
+            rule.full_clean()
+
+    def test_unchanged_persisted_legacy_rule_remains_valid_but_mutation_fails(self):
+        rule = self._seed_legacy(self.legacy)
+        rule.full_clean()
+
+        rule.conditions = {**self.legacy, "value": "cancelled"}
+        with self.assertRaises(ValidationError):
+            rule.full_clean()
+
+    def test_clearing_or_migrating_persisted_legacy_rule_is_valid(self):
+        rule = self._seed_legacy(self.legacy)
+        rule.conditions = {}
+        rule.full_clean()
+
+        rule.conditions = _doc([{"field": "status", "op": "eq", "value": "active"}])
+        rule.full_clean()
+
+
+class CheckinTransitionCaptureTests(TransactionTestCase):
+    def test_checkin_event_captures_and_evaluates_is_active_transition(self):
+        from assets.models import Asset, AssetAssignment, StatusLabel
+        from assets.services import checkin_asset, checkout_asset
+        from organization.models import AssetHolder
+
+        root = get_user_model().objects.create_superuser(
+            username="checkin-facts-root", password="pw", email="checkin@example.test"
+        )
+        deployable = StatusLabel.objects.create(name="Checkin Deployable", slug="checkin-deployable", type="deployable")
+        StatusLabel.objects.create(name="Checkin Deployed", slug="checkin-deployed", type="deployed")
+        asset = baker.make(Asset, status=deployable, tenant=None)
+        holder = baker.make(AssetHolder, user=root, tenant=None)
+        ct = ContentType.objects.get_for_model(AssetAssignment)
+        conditions = _doc([{"field": "is_active", "op": "changed_from", "value": True}])
+        EventRule.objects.create(
+            name="Checkin transition rule",
+            model=ct,
+            events=["checkin"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            action_config={"subject": "CHECKIN-TRANSITION-FIRED", "body": "x"},
+            conditions=conditions,
+            enabled=True,
+        )
+
+        checkout_asset(asset=asset, holder=holder, user=root)
+        with patch("extras.services.events._publish_hint"):
+            checkin_asset(asset=asset, user=root)
+            event = Event.objects.filter(model=ct, action="checkin").latest("pk")
+
+        self.assertEqual(event.facts["values"]["is_active"], False)
+        self.assertEqual(event.facts["changes"]["is_active"], {"from": True, "to": False})
+        self.assertTrue(event_service._check_conditions(conditions, event))
+        self.assertTrue(event_service.process_event(event.pk))
+        self.assertTrue(Notification.objects.filter(subject="CHECKIN-TRANSITION-FIRED", user=root).exists())

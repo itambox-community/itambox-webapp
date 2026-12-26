@@ -19,12 +19,7 @@ from core.managers import (
 from core.mixins import SoftDeleteMixin
 from core.models import BaseModel, ChangeLoggingMixin
 from core.validators import validate_external_url
-from extras.models.event_catalog import (
-    has_authored_conditions,
-    is_empty_conditions,
-    is_versioned_conditions,
-    validate_rule_conditions,
-)
+from extras.models.event_catalog import has_authored_conditions, validate_rule_conditions
 
 
 # Machine-generated event-bus row. Intentionally NOT change-logged: it is
@@ -187,10 +182,10 @@ class EventRule(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
             raise ValidationError({"conditions": condition_errors})
 
     def _condition_errors(self):
-        if is_empty_conditions(self.conditions) or not is_versioned_conditions(self.conditions):
-            # Legacy/withdrawn conditions are preserved and fail closed at
-            # evaluation; the form and API reject creating or mutating them.
-            return []
+        existing_rows = []
+        if self.pk and not self._state.adding:
+            # unscoped: compare the incoming document with the stored row so unchanged legacy rows stay valid.
+            existing_rows = list(EventRule._base_manager.filter(pk=self.pk).values_list("conditions", flat=True)[:1])
         tenant_slug = None
         if self.tenant_id is not None:
             try:
@@ -203,6 +198,8 @@ class EventRule(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
             self.model if self.model_id else None,
             tenant_id=self.tenant_id,
             tenant_slug=tenant_slug,
+            existing_conditions=existing_rows[0] if existing_rows else None,
+            has_existing=bool(existing_rows),
         )
 
 

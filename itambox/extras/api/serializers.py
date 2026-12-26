@@ -6,6 +6,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from core.context import get_current_user
 from core.managers import get_current_tenant
 from core.validators import validate_external_url
 from extras.definition_contract import custom_field_definition_contract_errors
@@ -333,13 +334,28 @@ class EventRuleSerializer(BaseModelSerializer):
             return {}
         return value
 
+    def _effective_rule_tenant(self) -> object | None:
+        if self.instance is not None:
+            return self.instance.tenant
+        request = self.context.get("request") if hasattr(self, "context") else None
+        user = getattr(request, "user", None) or get_current_user()
+        if user is not None and getattr(user, "is_superuser", False):
+            # Superuser API creates do not bind a tenant: the rule is system-wide.
+            return None
+        return get_current_tenant()
+
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         attrs = super().validate(attrs)
-        if self.instance is not None and "conditions" not in attrs:
+        if self.instance is not None and "conditions" not in attrs and "model" not in attrs:
             return attrs
-        conditions = attrs.get("conditions", {})
+        if "conditions" in attrs:
+            conditions = attrs["conditions"]
+        elif self.instance is not None:
+            conditions = self.instance.conditions
+        else:
+            conditions = {}
         model = attrs.get("model") or (self.instance.model if self.instance is not None else None)
-        tenant = self.instance.tenant if self.instance is not None else get_current_tenant()
+        tenant = self._effective_rule_tenant()
         existing = self.instance.conditions if self.instance is not None else None
         errors = validate_rule_conditions(
             conditions,

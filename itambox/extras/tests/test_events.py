@@ -26,6 +26,15 @@ def dispatch_event(sender, instance, action, **kwargs):
         return event_service.dispatch_event(sender, instance, action, **kwargs)
 
 
+def create_legacy_rule(**kwargs):
+    """Seed a preserved legacy withdrawn row without passing model validation."""
+    conditions = kwargs.pop("conditions")
+    rule = EventRule.objects.create(conditions={}, **kwargs)
+    EventRule.all_objects.filter(pk=rule.pk).update(conditions=conditions)
+    rule.conditions = conditions
+    return rule
+
+
 class EventsSystemTestCase(TransactionTestCase):
     def setUp(self):
         super().setUp()
@@ -135,7 +144,7 @@ class EventsSystemTestCase(TransactionTestCase):
     def test_event_rule_conditions_evaluation(self):
         """B7: authored conditions now fail closed for 1.0, so no notification is dispatched."""
         # Create a rule with an "and" condition
-        EventRule.objects.create(
+        create_legacy_rule(
             name="Test Rule with Conditions",
             model=self.manufacturer_ct,
             events=["create"],
@@ -177,7 +186,7 @@ class EventsSystemTestCase(TransactionTestCase):
 
         for index, conditions in enumerate(cases):
             with self.subTest(conditions=conditions):
-                rule = EventRule.objects.create(
+                rule = create_legacy_rule(
                     name=f"Fail-closed condition rule {index}",
                     model=self.manufacturer_ct,
                     events=["create"],
@@ -236,7 +245,7 @@ class EventsSystemTestCase(TransactionTestCase):
         self.assertTrue(_check_conditions(None, event))
 
     def test_flat_condition_does_not_dispatch(self):
-        rule = EventRule.objects.create(
+        rule = create_legacy_rule(
             name="Flat condition rule",
             model=self.manufacturer_ct,
             events=["create"],
@@ -258,7 +267,7 @@ class EventsSystemTestCase(TransactionTestCase):
 
     @patch("extras.services.events.async_task")
     def test_webhook_rule_with_conditions_does_not_enqueue_task(self, mock_async_task):
-        EventRule.objects.create(
+        create_legacy_rule(
             name="Webhook condition rule",
             model=self.manufacturer_ct,
             events=["create"],
@@ -741,6 +750,8 @@ class LeanEventPipelineTests(TransactionTestCase):
             "enabled": True,
         }
         values.update(overrides)
+        if "conditions" in values:
+            return create_legacy_rule(**values)
         return EventRule.objects.create(**values)
 
     def test_no_rules_writes_no_event_and_opens_no_locked_transaction(self):

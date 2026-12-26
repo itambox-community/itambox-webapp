@@ -120,8 +120,11 @@ def capture_prior_predicate_facts(sender, instance, **kwargs):
     if not has_any_fact_capture_rules(ct.pk):
         return
     action, _watch_action = _resolve_save_action(instance, created=False)
+    capture_actions = [action]
+    if sender.__name__ == "AssetAssignment" and not instance.is_active and instance.checked_in_at:
+        capture_actions.append("checkin")
     tenant_id = _resolve_instance_tenant_id(instance)
-    if not has_fact_capture_rules(ct.pk, tenant_id, action):
+    if not any(has_fact_capture_rules(ct.pk, tenant_id, candidate) for candidate in capture_actions):
         return
     instance._presave_fact_values = capture_prior_predicate_values(sender, instance.pk)
 
