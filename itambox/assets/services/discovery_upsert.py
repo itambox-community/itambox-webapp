@@ -624,7 +624,7 @@ def _validate_batch_controls(
 
 
 def _max_batch_size() -> int:
-    return int(getattr(settings, "ITAMBOX_DISCOVERY_MAX_BATCH_SIZE", MAX_BATCH_SIZE))
+    return max(1, int(getattr(settings, "ITAMBOX_DISCOVERY_MAX_BATCH_SIZE", MAX_BATCH_SIZE)))
 
 
 def _validated_items(items: object) -> tuple[_NormalizedItem, ...]:

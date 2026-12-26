@@ -9,24 +9,30 @@ all matching, validation and writes run through
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, NoReturn
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from assets.models import StatusLabel
 from assets.services.discovery_upsert import (
     MAX_BATCH_SIZE,
+    MAX_FACTS_BYTES,
+    MAX_FACTS_KEYS,
     MAX_INSTALLED_SOFTWARE,
     DiscoveryUpsertInputError,
     upsert_discovered_assets,
@@ -68,6 +74,35 @@ class StrictCharField(serializers.CharField):
         return super().to_internal_value(data)
 
 
+class DiscoveryInstalledSoftwareListSerializer(serializers.ListSerializer):
+    """List serializer for the bounded installed-software payload."""
+
+
+class DiscoveryItemListSerializer(serializers.ListSerializer):
+    """List serializer for the bounded discovery batch payload."""
+
+
+class _DiscoveryInstalledSoftwareListSchema(OpenApiSerializerFieldExtension):
+    target_class = DiscoveryInstalledSoftwareListSerializer
+
+    def map_serializer_field(self, auto_schema: Any, direction: Any) -> dict[str, Any]:
+        schema = auto_schema._unwrap_list_serializer(self.target, direction)
+        assert schema is not None
+        schema["maxItems"] = MAX_INSTALLED_SOFTWARE
+        return schema
+
+
+class _DiscoveryItemListSchema(OpenApiSerializerFieldExtension):
+    target_class = DiscoveryItemListSerializer
+
+    def map_serializer_field(self, auto_schema: Any, direction: Any) -> dict[str, Any]:
+        schema = auto_schema._unwrap_list_serializer(self.target, direction)
+        assert schema is not None
+        schema["minItems"] = 1
+        schema["maxItems"] = MAX_BATCH_SIZE
+        return schema
+
+
 class DiscoverySpecificationPatchSerializer(StrictDiscoveryInputSerializer):
     set = serializers.JSONField(required=False, allow_null=True)
     clear = serializers.ListField(
@@ -84,6 +119,9 @@ class DiscoveryInstalledSoftwareSerializer(StrictDiscoveryInputSerializer):
     version = StrictCharField(required=False, allow_null=True, allow_blank=True)
     install_date = StrictCharField(required=False, allow_null=True, allow_blank=True)
     last_seen_at = StrictCharField(required=False, allow_null=True, allow_blank=True)
+
+    class Meta:
+        list_serializer_class = DiscoveryInstalledSoftwareListSerializer
 
 
 def _reject_unknown_keys(data: Mapping[str, Any], allowed: Mapping[str, Any] | tuple[str, ...]) -> None:
@@ -103,6 +141,9 @@ class DiscoveryItemSerializer(StrictDiscoveryInputSerializer):
     patches and software entries pass through raw so the service reports them
     as structured per-item ``error`` results.
     """
+
+    class Meta:
+        list_serializer_class = DiscoveryItemListSerializer
 
     external_id = StrictCharField(required=False, allow_null=True, allow_blank=True)
     serial_number = StrictCharField(required=False, allow_null=True, allow_blank=True)
@@ -157,7 +198,12 @@ class DiscoveryUpsertInputSerializer(StrictDiscoveryInputSerializer):
     )
     create_missing_catalog = StrictBooleanField(required=False, default=False)
     default_status = StrictCharField(required=False, allow_null=True, allow_blank=True)
-    items = DiscoveryItemSerializer(many=True, allow_empty=False)
+    items = DiscoveryItemSerializer(
+        many=True,
+        allow_empty=False,
+        min_length=1,
+        max_length=MAX_BATCH_SIZE,
+    )
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -301,12 +347,43 @@ def _resolve_dry_run(request: Any, *, body_has_value: bool, body_value: bool) ->
     return query_value
 
 
-def _input_error_response(exc: DiscoveryUpsertInputError) -> Response:
-    errors = exc.errors or [str(exc)]
-    return Response(
-        {"detail": errors[0], "errors": errors},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
+def _validate_batch_input(data: Mapping[str, Any]) -> list[str]:
+    """Validate batch-level bounds the item serializer intentionally passes through.
+
+    Item value errors stay per-item service results; values that can reject the
+    entire batch (facts size, software list length, unknown default status) are
+    reported here from request data so no exception-derived text reaches the API.
+    """
+    errors: list[str] = []
+    for index, item in enumerate(data.get("items", ())):
+        facts = item.get("facts")
+        if isinstance(facts, dict):
+            if len(facts) > MAX_FACTS_KEYS:
+                errors.append(f"items[{index}].facts must not contain more than {MAX_FACTS_KEYS} top-level keys.")
+            else:
+                encoded = json.dumps(
+                    facts,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                if len(encoded) > MAX_FACTS_BYTES:
+                    errors.append(f"items[{index}].facts must not exceed {MAX_FACTS_BYTES} bytes of JSON.")
+        software = item.get("installed_software")
+        if isinstance(software, list) and len(software) > MAX_INSTALLED_SOFTWARE:
+            errors.append(
+                f"items[{index}].installed_software must not contain more than {MAX_INSTALLED_SOFTWARE} entries."
+            )
+    default_status = data.get("default_status")
+    if isinstance(default_status, str):
+        normalized_status = default_status.strip()
+        if normalized_status and not StatusLabel.objects.filter(slug=normalized_status).exists():
+            errors.append(f"Unknown default_status '{normalized_status}'.")
+    return errors
+
+
+def _raise_validation_errors(errors: list[str]) -> NoReturn:
+    raise DRFValidationError({"detail": errors[0], "errors": errors})
 
 
 def _report_response(report: Mapping[str, Any]) -> Response:
@@ -367,6 +444,9 @@ class AssetDiscoveryUpsertView(APIView):
             body_value=data["dry_run"],
         )
         tenant = _resolve_single_tenant(request)
+        input_errors = _validate_batch_input(data)
+        if input_errors:
+            _raise_validation_errors(input_errors)
         try:
             report = upsert_discovered_assets(
                 tenant,
@@ -380,6 +460,6 @@ class AssetDiscoveryUpsertView(APIView):
                 create_missing_catalog=data["create_missing_catalog"],
                 default_status=data.get("default_status"),
             )
-        except DiscoveryUpsertInputError as exc:
-            return _input_error_response(exc)
+        except DiscoveryUpsertInputError:
+            _raise_validation_errors([str(_("Invalid discovery upsert request."))])
         return _report_response(report)

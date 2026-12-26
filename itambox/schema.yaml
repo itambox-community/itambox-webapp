@@ -43897,6 +43897,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DiscoveryInstalledSoftwareRequest'
+          maxItems: 2000
           nullable: true
     DiscoveryResultResponse:
       type: object
@@ -44064,6 +44065,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DiscoveryItemRequest'
+          minItems: 1
+          maxItems: 200
       required:
       - items
       - source

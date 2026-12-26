@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from datetime import timezone as dt_timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -12,6 +13,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, OperationalError
 from django.test import override_settings
 from django.urls import reverse
@@ -19,6 +21,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework.throttling import ScopedRateThrottle
 
+from assets.api import discovery as discovery_api
 from assets.models import (
     Asset,
     AssetAssignment,
@@ -32,6 +35,7 @@ from assets.models import (
     StatusLabel,
 )
 from assets.services import discovery_upsert as discovery_upsert_service
+from assets.services.discovery_upsert import MAX_BATCH_SIZE, MAX_INSTALLED_SOFTWARE
 from core.models import ObjectChange
 from core.tests.mixins import TenantTestMixin
 from organization.models import AssetHolder, CostCenter, Location, Role, Site, Tenant, TenantGroup
@@ -580,6 +584,69 @@ class TenantIsolationTests(DiscoveryUpsertAPITestCase):
         created = Asset.objects.get(pk=body["results"][0]["asset_id"])
         self.assertEqual(created.tenant_id, self.tenant.pk)
         self.assertFalse(Asset.objects.filter(tenant=self.other_tenant).exclude(pk=self.other_asset.pk).exists())
+
+
+class TenantBindingDefenseInDepthTests(DiscoveryUpsertAPITestCase):
+    def _request(self, *, auth=None, active_tenant=None):
+        return SimpleNamespace(
+            auth=auth,
+            active_tenant=active_tenant,
+            active_tenant_group=None,
+            active_all_accessible=False,
+        )
+
+    def _tenant(self, pk, **extra):
+        values = {"pk": pk, "deleted_at": None}
+        values.update(extra)
+        return SimpleNamespace(**values)
+
+    def test_token_tenant_without_matching_bound_tenant_is_rejected(self):
+        for auth in (
+            SimpleNamespace(tenant_id=self.tenant.pk, tenant=None),
+            SimpleNamespace(tenant_id=self.tenant.pk, tenant=self._tenant(self.tenant.pk + 1)),
+        ):
+            with self.subTest(auth=auth):
+                with self.assertRaises(PermissionDenied):
+                    discovery_api._resolve_single_tenant(self._request(auth=auth))
+
+    def test_token_tenant_conflict_with_active_tenant_is_rejected(self):
+        token_tenant = self._tenant(self.tenant.pk)
+        other = self._tenant(self.tenant.pk + 1)
+        auth = SimpleNamespace(tenant_id=token_tenant.pk, tenant=token_tenant)
+        with (
+            patch.object(discovery_api, "get_current_tenant_group", return_value=None),
+            patch.object(discovery_api, "get_current_all_accessible", return_value=False),
+            patch.object(discovery_api, "get_current_tenant", return_value=other),
+        ):
+            with self.assertRaises(PermissionDenied):
+                discovery_api._resolve_single_tenant(self._request(auth=auth))
+
+    def test_token_tenant_conflict_with_request_tenant_is_rejected(self):
+        token_tenant = self._tenant(self.tenant.pk)
+        other = self._tenant(self.tenant.pk + 1)
+        auth = SimpleNamespace(tenant_id=token_tenant.pk, tenant=token_tenant)
+        with (
+            patch.object(discovery_api, "get_current_tenant_group", return_value=None),
+            patch.object(discovery_api, "get_current_all_accessible", return_value=False),
+            patch.object(discovery_api, "get_current_tenant", return_value=token_tenant),
+        ):
+            with self.assertRaises(PermissionDenied):
+                discovery_api._resolve_single_tenant(self._request(auth=auth, active_tenant=other))
+
+    def test_missing_or_deleted_resolved_tenant_is_rejected(self):
+        cases = (
+            self._tenant(None),
+            self._tenant(self.tenant.pk, deleted_at=datetime(2026, 12, 25, tzinfo=dt_timezone.utc)),
+        )
+        for tenant in cases:
+            with self.subTest(tenant=tenant):
+                with (
+                    patch.object(discovery_api, "get_current_tenant_group", return_value=None),
+                    patch.object(discovery_api, "get_current_all_accessible", return_value=False),
+                    patch.object(discovery_api, "get_current_tenant", return_value=tenant),
+                ):
+                    with self.assertRaises(PermissionDenied):
+                        discovery_api._resolve_single_tenant(self._request(active_tenant=tenant))
 
 
 class DryRunContractTests(DiscoveryUpsertAPITestCase):
@@ -1229,6 +1296,70 @@ class SchemaAndBoundsAPITests(DiscoveryUpsertAPITestCase):
             self.assertTrue(result["errors"])
         self.assertEqual(body["summary"]["errors"], len(items))
         self.assertEqual(Asset.all_objects.filter(tenant=self.tenant).count(), 0)
+
+    def test_openapi_documents_batch_and_software_bounds(self):
+        # Lazy import: drf_spectacular must not load before DRF has finished initializing.
+        from drf_spectacular.generators import SchemaGenerator
+
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        components = schema["components"]["schemas"]
+        items = components["DiscoveryUpsertInputRequest"]["properties"]["items"]
+        self.assertEqual(items["minItems"], 1)
+        self.assertEqual(items["maxItems"], MAX_BATCH_SIZE)
+        installed = components["DiscoveryItemRequest"]["properties"]["installed_software"]
+        self.assertEqual(installed["maxItems"], MAX_INSTALLED_SOFTWARE)
+
+    def test_batch_bound_clamps_non_positive_setting_to_one(self):
+        item = {"external_id": "clamp-1", "serial_number": "CLAMP-SN-1"}
+        with override_settings(ITAMBOX_DISCOVERY_MAX_BATCH_SIZE=0):
+            accepted = self.post(self.payload([item], dry_run=True))
+            self.assertEqual(accepted.status_code, status.HTTP_200_OK, accepted.data)
+            rejected = self.post(
+                self.payload(
+                    [item, {"external_id": "clamp-2", "serial_number": "CLAMP-SN-2"}],
+                    dry_run=True,
+                )
+            )
+            self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST, rejected.data)
+
+    def test_service_level_input_errors_use_structured_400_payload(self):
+        cases = [
+            self.payload([{"external_id": "facts-shape", "facts": {"blob": "a" * (64 * 1024)}}]),
+            self.payload([{"external_id": "status-shape"}], default_status="no-such-status"),
+        ]
+        for payload in cases:
+            with self.subTest(external_id=payload["items"][0]["external_id"]):
+                response = self.post(payload)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                body = response.json()
+                self.assertEqual(set(body), {"detail", "errors"})
+                self.assertEqual(body["detail"], body["errors"][0])
+
+    def test_unexpected_service_input_error_does_not_leak_exception_details(self):
+        payload = self.payload([{"external_id": "fallback-1", "serial_number": "FALLBACK-SN"}], dry_run=True)
+        with patch.object(
+            discovery_api,
+            "upsert_discovered_assets",
+            side_effect=discovery_api.DiscoveryUpsertInputError("sensitive internal detail"),
+        ):
+            response = self.post(payload)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        body = response.json()
+        self.assertEqual(set(body), {"detail", "errors"})
+        self.assertNotIn("sensitive internal detail", str(body))
+        self.assertEqual(body["detail"], body["errors"][0])
+
+    def test_default_status_validation_accepts_blank_and_known_slug(self):
+        for index, default_status in enumerate(("", None, "available")):
+            with self.subTest(default_status=default_status):
+                response = self.post(
+                    self.payload(
+                        [{"external_id": f"status-ok-{index}", "serial_number": f"STATUS-OK-{index}"}],
+                        dry_run=True,
+                        default_status=default_status,
+                    )
+                )
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
 
     def test_facts_and_installed_software_bounds_return_400(self):
         cases = [

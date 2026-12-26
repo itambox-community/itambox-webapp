@@ -17620,3 +17620,7 @@ msgstr "dry_run muss 'true' oder 'false' sein."
 #: itambox/assets/api/discovery.py
 msgid "Conflicting dry_run values in the query string and request body."
 msgstr "Widersprüchliche dry_run-Werte in Query-String und Request-Body."
+
+#: itambox/assets/api/discovery.py
+msgid "Invalid discovery upsert request."
+msgstr "Ungültige Discovery-Upsert-Anfrage."
