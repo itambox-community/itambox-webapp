@@ -70,3 +70,8 @@ are not auto-approved and stay pending. Invalid
 JSON, unknown keys, or boolean/negative thresholds do **not** fail soft: they
 abort startup with a configuration error, so verify the JSON syntax before
 deploying a change.
+
+Thresholds can also be managed in the Admin Config UI under
+**Authentication & Integrations → Requisition Auto-Approval** (superusers only).
+An environment value is authoritative and overrides UI-managed thresholds; see
+[Admin Config UI](../../usage/sso-and-mfa.md#admin-config-ui).

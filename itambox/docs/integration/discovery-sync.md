@@ -22,7 +22,7 @@ lookup-then-create workflow, not a server-side upsert.
 6. Note the **Application (client) ID** and **Directory (tenant) ID** from the
    app's Overview blade.
 
-### 1.2  Environment variable
+### 1.2  Environment variable or Admin Config UI
 
 Set `ITAMBOX_TENANT_INTUNE_CONFIGS` to a JSON object keyed by ITAMbox **tenant
 slug**:
@@ -40,6 +40,21 @@ slug**:
 }
 ```
 
+Alternatively, configure a tenant's Intune connector in
+**Admin → Authentication & Integrations → Tenant Integrations & SSO** (also
+reachable from the tenant's **Integrations & SSO** tab). A UI-managed
+configuration stores `client_secret` encrypted at rest with
+`ITAMBOX_FIELD_ENCRYPTION_KEYS` and is covered by
+`python manage.py rotate_encryption_keys`. See
+[Admin Config UI](../usage/sso-and-mfa.md#admin-config-ui) for secret
+rotation, test-connection, permission, and audit details.
+
+Environment precedence is whole-entry: an `ITAMBOX_TENANT_INTUNE_CONFIGS`
+entry for a tenant is authoritative, overrides any UI-managed configuration for
+that tenant, and renders it read-only (**Managed by environment**). There is no
+field-level merging. Configuring Intune in `.env` remains fully supported and
+is not deprecated.
+
 | Key | Type | Default | Purpose |
 |-----|------|---------|---------|
 | `azure_tenant_id` | string | required | Azure Directory (tenant) ID |
@@ -48,11 +63,15 @@ slug**:
 | `create_missing` | bool | `false` | Create an Asset when no tenant-local serial-number match exists |
 | `default_status` | string | `"deployable"` | StatusLabel slug assigned to newly created assets |
 | `sync_software` | bool | `true` | Process detected apps into InstalledSoftware records |
+| `schedule_enabled` | bool | `false` | Enable the in-app django-q2 schedule for this connector (UI-managed) |
+| `schedule_cron` | string | `"0 3 * * *"` | 5-field cron expression for the in-app schedule; env-managed entries that set it are reconciled idempotently |
 
-Secrets stay in the environment — never store them in the database. The keys
-are lowercase and case-sensitive; uppercase variants are not aliases. The
-`globex` example below is a separate tenant configuration, not a provider token
-that can cross tenant boundaries.
+When configured through `ITAMBOX_TENANT_INTUNE_CONFIGS`, the client secret
+stays in the environment. When configured through the Admin Config UI, only
+encrypted ciphertext is stored in the database and the plaintext is never
+rendered back. The keys are lowercase and case-sensitive; uppercase variants
+are not aliases. The `globex` example below is a separate tenant
+configuration, not a provider token that can cross tenant boundaries.
 
 Multiple tenants are supported by adding additional top-level keys:
 
@@ -72,23 +91,54 @@ python manage.py sync_intune --tenant acme --now
 ```
 
 `--dry-run` simulates the sync without writing. The command requires a
-tenant slug that exists, a matching `ITAMBOX_TENANT_INTUNE_CONFIGS` entry, and an
-existing superuser to attribute the resulting changes to. Without `--now` it
-creates a Job and enqueues the sync with django-q2; `--now` runs it inline and
-blocks until finished.
+tenant slug that exists, a matching effective Intune configuration (an
+`ITAMBOX_TENANT_INTUNE_CONFIGS` entry or a UI-managed Intune configuration for
+the tenant), and an existing superuser to attribute the resulting changes to.
+Without `--now` it creates a Job and enqueues the sync with django-q2; `--now`
+runs it inline and blocks until finished.
 
-**Schedule nightly:**
+**Test the connection and run a dry-run sync in the Admin UI:**
 
-Use your host/container scheduler to run the synchronous command once per
-night, for example at 03:00:
+The Intune connector's **Test Connection** action validates the current form
+payload without saving it and probes Microsoft Graph with a token request that
+bypasses the token cache. Raw tokens and response bodies are never returned.
+A saved UI-managed configuration also offers **Run Dry-Run Sync**, which
+enqueues `sync_tenant_intune(..., dry_run=True)` with a fresh Job and performs
+no writes. See [Test Connection (dry-run)](../usage/sso-and-mfa.md#test-connection-dry-run).
+
+**Schedule nightly in the Admin UI (django-q2):**
+
+A UI-managed Intune configuration with `schedule_enabled` set and a valid
+5-field `schedule_cron` registers a django-q2 `Schedule` row named
+`intune-sync-tenant-<tenant pk>` on save (on transaction commit). Each run
+calls `assets.tasks.intune_sync.run_scheduled_intune_sync(tenant_id)`, which:
+
+1. acquires a PostgreSQL transaction advisory lock and skips the run while a
+   `PENDING` or `RUNNING` Intune `Job` exists for the tenant;
+2. verifies the tenant is live and its effective Intune configuration is
+   enabled;
+3. resolves an active actor and verifies authorization, failing closed if the
+   actor is no longer authorized; and
+4. creates a fresh `Job` (`intune-sync:<tenant slug>`) and invokes the sync.
+
+Disabling the schedule or the connector, deleting the configuration, or
+soft-deleting the tenant removes the `Schedule` row. An env-managed entry may
+also set `schedule_cron`; its schedule is reconciled idempotently and removed
+once the setting is no longer present.
+
+**Schedule nightly with the host/container scheduler:**
+
+The synchronous command remains available as a fallback. Use your host or
+container scheduler to run it once per night, for example at 03:00:
 
 ```cron
 0 3 * * * cd /path/to/itambox && python manage.py sync_intune --tenant acme --now
 ```
 
 The command creates and updates its own Job. Do not schedule
-`Command.handle` or call the task directly: the task requires the tenant, actor,
-and Job IDs established by the command. Monitor the resulting Job in ITAMbox.
+`Command.handle` or call `sync_tenant_intune` directly: that task requires the
+tenant, actor, and Job IDs established by the command or by
+`run_scheduled_intune_sync`. Monitor the resulting Job in ITAMbox.
 
 ### 1.4  What the sync does
 
