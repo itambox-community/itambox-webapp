@@ -25,6 +25,12 @@ VALUE_OPERATORS = frozenset({"eq", "neq", "in", "not_in", "exists", "contains"})
 TRANSITION_OPERATORS = frozenset({"changed", "changed_to", "changed_from"})
 ALL_OPERATORS = VALUE_OPERATORS | TRANSITION_OPERATORS
 TRANSITION_EVENTS = frozenset({"update", "checkin"})
+# Only AssetAssignment emits a checkin event; every other model can carry
+# transition records exclusively on update events.
+MODEL_TRANSITION_EVENTS: dict[str, frozenset[str]] = {
+    "assets.assetassignment": frozenset({"update", "checkin"}),
+}
+DEFAULT_TRANSITION_EVENTS = frozenset({"update"})
 
 FIELD_KINDS = frozenset({"slug", "slug_or_id", "bool", "tags"})
 _KIND_OPERATORS = {
@@ -211,11 +217,6 @@ MODEL_FIELD_CATALOG: dict[str, dict[str, FieldSpec]] = {
         "status": _spec("slug", _slug_field("status")),
         "tenant": _spec("slug_or_id", _tenant_ref),
     },
-    "assets.maintenance": {
-        "maintenance_type": _spec("slug", _slug_field("maintenance_type")),
-        "status": _spec("slug", _slug_field("status")),
-        "tenant": _spec("slug_or_id", _tenant_ref),
-    },
     "assets.warranty": {
         "warranty_type": _spec("slug", _slug_field("warranty_type")),
         "tenant": _spec("slug_or_id", _tenant_ref),
@@ -299,6 +300,12 @@ def model_label_for(model: Any) -> str | None:
     if model is not None and hasattr(model, "app_label") and hasattr(model, "model"):
         return f"{model.app_label}.{model.model}"
     return None
+
+
+def transition_events_for(model: Any) -> frozenset[str]:
+    """Return the events that can carry transition records for ``model``."""
+    label = model_label_for(model) if model is not None else None
+    return MODEL_TRANSITION_EVENTS.get(label, DEFAULT_TRANSITION_EVENTS)
 
 
 def field_specs(model: Any) -> dict[str, FieldSpec]:
@@ -539,20 +546,23 @@ def validate_version1_conditions(
     return errors + _validate_predicate_list(conditions.get("predicates"), model, tenant_id, tenant_slug)
 
 
-def _transition_event_errors(conditions: Any, events: Any) -> list[str]:
+def _transition_event_errors(conditions: Any, events: Any, model: Any = None) -> list[str]:
     if not isinstance(events, (list, tuple, set, frozenset)):
         return []
-    if set(events) & TRANSITION_EVENTS:
+    subscribed = {event for event in events if type(event) is str}
+    transition_events = transition_events_for(model)
+    if subscribed & transition_events:
         return []
     predicates = conditions.get("predicates") if isinstance(conditions, dict) else None
     if not isinstance(predicates, list):
         return []
+    joined = "/".join(sorted(transition_events))
     errors: list[str] = []
     for index, predicate in enumerate(predicates):
         if isinstance(predicate, dict) and predicate.get("op") in TRANSITION_OPERATORS:
             errors.append(
                 f"predicates[{index}]: transition operator '{predicate.get('op')}' requires at least one "
-                f"subscribed '{'/'.join(sorted(TRANSITION_EVENTS))}' event."
+                f"subscribed '{joined}' event."
             )
     return errors
 
@@ -575,7 +585,7 @@ def validate_rule_conditions(
             return []
         return [LEGACY_WITHDRAWN_ERROR]
     errors = validate_version1_conditions(conditions, model, tenant_id=tenant_id, tenant_slug=tenant_slug)
-    errors.extend(_transition_event_errors(conditions, events))
+    errors.extend(_transition_event_errors(conditions, events, model))
     return errors
 
 

@@ -62,10 +62,13 @@ time: the rule is skipped and does not dispatch.
 | `changed_from` | Transition | Matches when the previous value equals the configured value and the new value is different. |
 
 Transition operators require a recorded previous and new value. A rule that
-uses a transition operator must subscribe to at least one `update` or `checkin`
-event; write validation rejects transition predicates for rules whose events
-are only `create`, `delete`, `restore`, or `checkout`. When an event has no
-transition record for the field, transition predicates do not match.
+uses a transition operator must subscribe to a transition-capable event:
+`update` for every model, or `checkin` for Asset Assignment rules
+(`assets.assetassignment`), which is the only model that emits `checkin`.
+Write validation rejects transition predicates for rules subscribed only to
+`create`, `delete`, `restore`, `checkout`, or to `checkin` on any other model.
+When an event has no transition record for the field, transition predicates do
+not match.
 
 ### Value bounds
 
@@ -95,7 +98,7 @@ for that model.
 | `assets.asset` (Asset) | `status` (slug), `status_type` (slug), `asset_type` (slug/ID), `category` (slug/ID), `location` (slug/ID), `manufacturer` (slug/ID), `assigned_to_present` (bool), `tags` (slugs), `tenant` (slug/ID) |
 | `assets.assetassignment` (Asset Assignment) | `is_active` (bool), `asset_status` (slug), `asset_type` (slug/ID), `tenant` (slug/ID) |
 | `assets.assetrequest` (Asset Request) | `status` (slug), `priority` (slug), `asset_type` (slug/ID), `tenant` (slug/ID) |
-| `assets.maintenance` (Maintenance) | `maintenance_type` (slug), `status` (slug), `tenant` (slug/ID) |
+| `assets.assetmaintenance` (Asset Maintenance) | `maintenance_type` (slug), `status` (slug), `tenant` (slug/ID) |
 | `assets.warranty` (Warranty) | `warranty_type` (slug), `tenant` (slug/ID) |
 | `procurement.purchaseorder` (Purchase Order) | `status` (slug), `supplier` (slug/ID), `tenant` (slug/ID) |
 | `procurement.contract` (Contract) | `status` (slug), `contract_type` (slug), `auto_renew` (bool), `tenant` (slug/ID) |
@@ -198,8 +201,9 @@ A non-empty conditions object **without** `"version": 1` - for example
 **A condition with `changed_to` or `changed_from` never matches**
 
 : Transition predicates need a recorded previous and new value. Verify the rule
-  listens for `update` and that the field is in the model's catalog. Events
-  without a transition record for the field do not match transition predicates.
+  listens for `update`, or `checkin` for Asset Assignment rules, and that the
+  field is in the model's catalog. Events without a transition record for the
+  field do not match transition predicates.
 
 **A tenant rule cannot use a tenant filter for another tenant**
 

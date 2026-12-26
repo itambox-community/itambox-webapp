@@ -322,7 +322,11 @@ class EventRuleSerializer(BaseModelSerializer):
         valid = {choice[0] for choice in Event.ACTION_CHOICES}
         if not isinstance(value, list):
             raise serializers.ValidationError("events must be a list of action strings.")
-        unknown = [v for v in value if v not in valid]
+        unknown = [
+            item if isinstance(item, str) else repr(item)
+            for item in value
+            if not isinstance(item, str) or item not in valid
+        ]
         if unknown:
             raise serializers.ValidationError(
                 f"Unsupported event action(s): {', '.join(unknown)}. Accepted values: {', '.join(sorted(valid))}."

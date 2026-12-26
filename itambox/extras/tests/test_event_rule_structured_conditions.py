@@ -112,6 +112,13 @@ class ConditionCatalogValidationTests(TestCase):
         self.assertEqual(allowed_fields("organization.location"), ("tenant",))
         self.assertEqual(allowed_fields("extras.tag"), ())
 
+    def test_maintenance_catalog_uses_actual_content_type_label(self):
+        from assets.models import AssetMaintenance
+
+        self.assertEqual(set(allowed_fields("assets.assetmaintenance")), {"maintenance_type", "status", "tenant"})
+        self.assertEqual(allowed_fields(AssetMaintenance), ("maintenance_type", "status", "tenant"))
+        self.assertEqual(allowed_fields("assets.maintenance"), ())
+
     def test_rule_model_clean_rejects_invalid_structured_conditions(self):
         ct = ContentType.objects.get_for_model(Contract)
         rule = EventRule(
@@ -579,7 +586,6 @@ class ConditionCatalogInternalTests(TestCase):
             ),
             ("assets", "assetrequest", {"status": "pending", "asset_type": relation}),
             ("assets", "assetmaintenance", {"maintenance_type": "repair", "status": "scheduled"}),
-            ("assets", "maintenance", {"maintenance_type": "repair", "status": "scheduled"}),
             ("assets", "warranty", {"warranty_type": "hardware"}),
             ("procurement", "purchaseorder", {"status": "draft", "supplier": relation}),
             ("procurement", "contract", {"status": "active", "contract_type": "support", "auto_renew": False}),
@@ -979,3 +985,103 @@ class TransitionEventCompatibilityTests(TestCase):
 
         self.assertFalse(serializer.is_valid())
         self.assertIn("transition operator", str(serializer.errors["conditions"]))
+
+    def test_non_scalar_events_members_fail_validation_instead_of_raising_type_error(self):
+        for events in ([{}], [["update"]], ["update", {}]):
+            with self.subTest(events=events):
+                errors = validate_rule_conditions(self.transition, "procurement.contract", events=events)
+                if events == ["update", {}]:
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertTrue(errors)
+                    self.assertIn("transition operator", errors[0])
+
+        rule = EventRule(
+            name="Malformed events rule",
+            model=self.ct,
+            events=[{}],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions=self.transition,
+        )
+        with self.assertRaises(ValidationError):
+            rule.full_clean()
+
+        serializer = EventRuleSerializer(
+            data={
+                "name": "Malformed events API rule",
+                "model": "procurement.contract",
+                "events": [{}],
+                "action_type": EventRule.ACTION_NOTIFICATION,
+                "conditions": self.transition,
+                "action_config": {},
+                "enabled": True,
+            }
+        )
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("events", serializer.errors)
+
+    def test_transition_check_tolerates_malformed_documents_and_missing_model(self):
+        non_list = {"version": 1, "match": "all", "predicates": "nope"}
+        self.assertTrue(validate_rule_conditions(non_list, "procurement.contract", events=["create"]))
+        non_dict = {"version": 1, "match": "all", "predicates": ["not-object"]}
+        self.assertTrue(validate_rule_conditions(non_dict, "procurement.contract", events=["create"]))
+        self.assertEqual(validate_rule_conditions(self.transition, events=["update"]), [])
+        self.assertTrue(validate_rule_conditions(self.transition, events=["checkin"]))
+
+    def test_checkin_transition_capability_is_scoped_to_asset_assignment(self):
+        from assets.models import AssetAssignment
+
+        contract_errors = validate_rule_conditions(self.transition, "procurement.contract", events=["checkin"])
+        self.assertTrue(contract_errors)
+        self.assertIn("transition operator", contract_errors[0])
+
+        contract_rule = EventRule(
+            name="Contract checkin transition rule",
+            model=self.ct,
+            events=["checkin"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions=self.transition,
+        )
+        with self.assertRaises(ValidationError):
+            contract_rule.full_clean()
+
+        assignment_ct = ContentType.objects.get_for_model(AssetAssignment)
+        assignment_condition = _doc([{"field": "is_active", "op": "changed_from", "value": True}])
+        self.assertEqual(
+            validate_rule_conditions(assignment_condition, "assets.assetassignment", events=["checkin"]), []
+        )
+        assignment_rule = EventRule(
+            name="Assignment checkin transition rule",
+            model=assignment_ct,
+            events=["checkin"],
+            action_type=EventRule.ACTION_NOTIFICATION,
+            conditions=assignment_condition,
+        )
+        assignment_rule.full_clean()
+
+        contract_serializer = EventRuleSerializer(
+            data={
+                "name": "Contract checkin API rule",
+                "model": "procurement.contract",
+                "events": ["checkin"],
+                "action_type": EventRule.ACTION_NOTIFICATION,
+                "conditions": self.transition,
+                "action_config": {},
+                "enabled": True,
+            }
+        )
+        self.assertFalse(contract_serializer.is_valid())
+        self.assertIn("transition operator", str(contract_serializer.errors["conditions"]))
+
+        assignment_serializer = EventRuleSerializer(
+            data={
+                "name": "Assignment checkin API rule",
+                "model": "assets.assetassignment",
+                "events": ["checkin"],
+                "action_type": EventRule.ACTION_NOTIFICATION,
+                "conditions": assignment_condition,
+                "action_config": {},
+                "enabled": True,
+            }
+        )
+        self.assertTrue(assignment_serializer.is_valid(), assignment_serializer.errors)
