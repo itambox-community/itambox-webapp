@@ -179,6 +179,7 @@ nav:
       - Bulk CSV Import Guide: 'integration/bulk_import_guide.md'
       - Asset Type YAML Authoring: 'integration/asset-type-catalogue.md'
       - Migrate from Snipe-IT: 'integration/migrate-from-snipe-it.md'
+      - Discovery Upsert API: 'integration/discovery-upsert-api.md'
       - Discovery Sync (Intune): 'integration/discovery-sync.md'
       - SCIM Provisioning: 'integration/scim.md'
       - Plugin Development:

@@ -1,8 +1,11 @@
 # Discovery sync
 
 ITAMbox can pull device inventory from Microsoft Intune. Other discovery systems
-can integrate through the REST resources documented below; the example is a
-lookup-then-create workflow, not a server-side upsert.
+can push inventory through the [Discovery Upsert API](discovery-upsert-api.md),
+the idempotent `POST /api/assets/discovery/upsert/` endpoint with dry-run
+previews and structured per-item results. The lookup-then-create REST recipe
+in section 2 remains available as a fallback, but it is not a server-side
+upsert.
 
 ---
 
@@ -114,6 +117,13 @@ Results are stored in a `Job` record visible in the Jobs UI.
 ---
 
 ## 2  Generic "push from anything" recipe
+
+For new integrations, prefer the
+[Discovery Upsert API](discovery-upsert-api.md): it provides deterministic
+matching, dry-run previews, per-item conflict reporting and optional software
+sync in one request. The recipe below uses plain resource endpoints for
+environments that cannot call the upsert endpoint; it is a lookup-then-create
+workflow and is not atomic.
 
 Any system with HTTP access can use the REST API, subject to the token owner's
 permissions and the tenant boundary. Adapt the pattern for your discovery
