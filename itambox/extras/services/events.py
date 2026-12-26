@@ -27,7 +27,15 @@ from core.context import get_current_request_id, get_current_user
 from core.crypto import encrypt_string
 from core.models import ChangeLoggingMixin, Notification
 from core.tenant_scope import tenant_notification_recipients
-from extras.models import Event, EventRule, WebhookDelivery, WebhookEndpoint, has_authored_conditions
+from extras.models import Event, EventRule, WebhookDelivery, WebhookEndpoint
+from extras.services.event_catalog import (
+    evaluate_document,
+    extract_predicate_values,
+    is_empty_conditions,
+    is_versioned_conditions,
+    needs_fact_capture,
+    version1_document_is_valid,
+)
 from extras.tasks.webhooks import WEBHOOK_TASK_PATH, WebhookDeliveryAssertions
 
 logger = logging.getLogger(__name__)
@@ -65,6 +73,8 @@ def _resolve_instance_tenant_id(instance):
 
 _RULE_INDEX_CACHE_KEY = "extras:event_rule_index:v1"
 _RULE_INDEX_GENERATION_KEY = "extras:event_rule_index:generation:v1"
+# Marker for index entries whose matching needs event-owned facts (conditional/snapshot rules).
+_RULE_FACTS_MARKER = "facts"
 # Short by design: if a cache outage swallows both the generation bump and the
 # delete, an old payload becomes readable again after recovery and is bounded here.
 _RULE_INDEX_TTL = 60
@@ -72,24 +82,64 @@ _RULE_INDEX_TTL = 60
 
 def _actionable(rule):
     """Whether a rule can ever act: the same gates ``_eligible_rules`` applies per event."""
-    return rule.action_type in (EventRule.ACTION_WEBHOOK, EventRule.ACTION_NOTIFICATION) and _check_conditions(
-        rule.conditions, None
-    )
+    if rule.action_type not in (EventRule.ACTION_WEBHOOK, EventRule.ACTION_NOTIFICATION):
+        return False
+    conditions = rule.conditions
+    if is_empty_conditions(conditions):
+        return True
+    return is_versioned_conditions(conditions) and version1_document_is_valid(conditions, rule.model)
 
 
 def _build_rule_index():
-    """Return ``{(content_type_id, tenant_id | None, action)}`` for every actionable live rule."""
+    """Return index tuples for every actionable live rule.
+
+    Three-tuples ``(content_type_id, tenant_id, action)`` keep the existing
+    eligibility contract. Four-tuples with ``_RULE_FACTS_MARKER`` mark actions
+    whose rules need event facts captured at emission time.
+    """
     index = set()
     # unscoped: the index spans every tenant by design; it is keyed by tenant and never read ambiently
-    rules = EventRule._base_manager.filter(enabled=True, deleted_at__isnull=True).only(
-        "model_id", "tenant_id", "events", "action_type", "conditions"
+    rules = (
+        EventRule._base_manager.filter(enabled=True, deleted_at__isnull=True)
+        .select_related("model")
+        .only("model_id", "tenant_id", "events", "action_type", "conditions", "model__app_label", "model__model")
     )
     for rule in rules:
         if not _actionable(rule):
             continue
+        needs_facts = needs_fact_capture(rule.conditions)
         for action in rule.events or []:
             index.add((rule.model_id, rule.tenant_id, action))
+            if needs_facts:
+                index.add((rule.model_id, rule.tenant_id, action, _RULE_FACTS_MARKER))
     return frozenset(index)
+
+
+def has_fact_capture_rules(content_type_id, tenant_id, action):
+    """Whether any active conditional rule needs facts for this event key."""
+    index = _rule_index()
+    return (content_type_id, tenant_id, action, _RULE_FACTS_MARKER) in index or (
+        content_type_id,
+        None,
+        action,
+        _RULE_FACTS_MARKER,
+    ) in index
+
+
+def has_any_fact_capture_rules(content_type_id):
+    """Whether the cached index contains any conditional rule for this content type."""
+    return any(
+        len(entry) == 4 and entry[0] == content_type_id and entry[3] == _RULE_FACTS_MARKER for entry in _rule_index()
+    )
+
+
+def capture_prior_predicate_values(sender, object_id):
+    """Extract allowlisted predicate values from the persisted pre-save row."""
+    # unscoped: transition capture reads the prior row by pk before the write commits.
+    prior = sender._base_manager.filter(pk=object_id).first()
+    if prior is None:
+        return None
+    return extract_predicate_values(prior)
 
 
 def _rule_index_generation():
@@ -295,6 +345,10 @@ def dispatch_event(sender, instance, action, created=None, *, object_id=None):
     if not has_eligible_rules(ct.pk, instance_tenant_id, action):
         return
 
+    facts = {}
+    if has_fact_capture_rules(ct.pk, instance_tenant_id, action):
+        facts = _build_event_facts(instance, action)
+
     event = Event.objects.create(
         model=ct,
         object_id=event_object_id,
@@ -304,11 +358,25 @@ def dispatch_event(sender, instance, action, created=None, *, object_id=None):
             "model_name": ct.model,
             "tenant_scope": "global" if instance_tenant_id is None else "tenant",
         },
+        facts=facts,
         tenant_id=instance_tenant_id,
         actor_id=getattr(get_current_user(), "pk", None),
     )
     transaction.on_commit(lambda: _publish_hint(event.pk), robust=True)
     return event
+
+
+def _build_event_facts(instance, action):
+    """Build compact, allowlisted facts (current values and update transitions)."""
+    values = extract_predicate_values(instance)
+    changes = {}
+    if action == "update":
+        previous = getattr(instance, "_presave_fact_values", None)
+        if isinstance(previous, dict):
+            for field_name, current in values.items():
+                if field_name in previous:
+                    changes[field_name] = {"from": previous[field_name], "to": current}
+    return {"values": values, "changes": changes}
 
 
 def _record_failure(event_pk, error):
@@ -445,7 +513,7 @@ def _eligible_rules(event, instance_tenant_id):
             deleted_at__isnull=True,
         )
         .filter(Q(tenant_id=instance_tenant_id) | Q(tenant__isnull=True))
-        .select_related("webhook")
+        .select_related("webhook", "tenant")
     )
 
     for rule in rules:
@@ -460,7 +528,8 @@ def _eligible_rules(event, instance_tenant_id):
             )
             continue
 
-        if not _check_conditions(rule.conditions, event):
+        tenant_slug = getattr(rule.tenant, "slug", None) if rule.tenant_id else None
+        if not _check_conditions(rule.conditions, event, rule_tenant_id=rule.tenant_id, tenant_slug=tenant_slug):
             continue
 
         yield rule
@@ -521,21 +590,28 @@ def process_event_rules(event, instance_tenant_id=None):
         locked_event.save(update_fields=["status", "processed_at", "rule_errors", "last_error_class"])
 
 
-def _check_conditions(conditions, event):
-    """Fail-closed evaluation of optional JSON conditions on the event.
+def _check_conditions(conditions, event, *, rule_tenant_id=None, tenant_slug=None):
+    """Fail-closed evaluation of optional JSON conditions over recorded event facts.
 
-    WP-15 (D4): the condition feature is withdrawn for 1.0. Any authored
-    condition expression (or an unexpected, non-dict payload) fails closed so
-    the rule never matches on the near-empty v1 event envelope. Truly empty
-    condition payloads (``None``, ``{}``, or a dict whose ``rules`` list is
-    empty) preserve the historical unconditional-match behavior.
+    Empty payloads (``None``, ``{}``, or historical empty ``rules`` structures)
+    remain unconditional. Legacy authored conditions without ``"version": 1``
+    are withdrawn and never match. Version 1 documents are pure in-memory
+    predicates over ``event.facts``; an invalid document, missing facts, or an
+    out-of-scope tenant predicate returns ``False``.
     """
-
-    if conditions is None or conditions == {}:
+    if is_empty_conditions(conditions):
         return True
-    if not isinstance(conditions, dict):
+    if not isinstance(conditions, dict) or not is_versioned_conditions(conditions):
         return False
-    return not has_authored_conditions(conditions)
+    if event is None:
+        return False
+    return evaluate_document(
+        conditions,
+        getattr(event, "facts", None) or {},
+        model=getattr(event, "model", None),
+        tenant_id=rule_tenant_id,
+        tenant_slug=tenant_slug,
+    )
 
 
 def _execute_event_action(rule, event, instance_tenant_id=None):

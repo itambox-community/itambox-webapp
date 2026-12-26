@@ -14,6 +14,7 @@ from extras.models import (
     EventRule,
     WebhookEndpoint,
 )
+from extras.models.event_catalog import LEGACY_WITHDRAWN_ERROR, validate_rule_conditions
 from itambox.middleware import get_current_user
 
 from ._helpers import logged_content_types
@@ -79,9 +80,9 @@ PRESET_PAYLOADS = {
     "teams": TEAMS_PAYLOAD_PRESET,
 }
 
-_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE = _(
-    "Event rule conditions are withdrawn for the 1.0 release. Existing conditions are preserved and remain readable; "
-    "new or changed conditions cannot be submitted."
+_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE = _(LEGACY_WITHDRAWN_ERROR)
+_CONDITIONS_EXAMPLE = (
+    '{"version": 1, "match": "all", "predicates": [{"field": "status", "op": "changed_to", "value": "retired"}]}'
 )
 
 
@@ -221,7 +222,15 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
             "tenant",
         ]
         widgets = {
-            "conditions": forms.Textarea(attrs={"rows": 3}),
+            "conditions": forms.Textarea(
+                attrs={
+                    "rows": 6,
+                    "class": "font-monospace",
+                    "spellcheck": "false",
+                    "data-condition-editor": "json",
+                    "placeholder": _CONDITIONS_EXAMPLE,
+                }
+            ),
             "action_config": forms.Textarea(attrs={"rows": 4}),
             "tenant": forms.Select(attrs={"class": "form-select"}),
         }
@@ -243,6 +252,11 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
             'Leave blank only if you supply a "url" in Action Configuration below.'
         )
         self.fields["conditions"].required = False
+        self.fields["conditions"].label = _("Conditions")
+        self.fields["conditions"].help_text = _(
+            "Optional structured conditions JSON (version 1). Leave blank for an unconditional rule. "
+            "Use match all/any with 1-10 predicates from the field catalog for the target model."
+        )
         self.fields["action_config"].required = False
         if self.instance and self.instance.pk:
             if self.instance.events:
@@ -252,24 +266,36 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
             if self.instance.action_config:
                 self.initial["action_config"] = _json.dumps(self.instance.action_config, indent=2)
 
-        if self.instance and self.instance.pk and self.instance.conditions:
+        conditions_docs_url = static("docs/usage/event-rule-conditions.html")
+        if self.instance and self.instance.pk and self.instance.conditions_withdrawn:
             conditions_block = format_html(
-                '<div class="alert alert-warning" role="alert">{}</div>'
-                '<pre class="bg-light border rounded p-3">{}</pre>'
-                '<a href="{}">{}</a>',
+                '<div class="alert alert-warning" role="alert">{}</div><p class="form-text">{}</p>',
                 _(
-                    "Conditions are withdrawn for the 1.0 release. Existing conditions are preserved and remain "
-                    "readable; new or changed conditions cannot be submitted."
+                    "These legacy conditions are preserved read-only in meaning and will not dispatch. "
+                    "Rewrite them as a version 1 document or clear the field to migrate this rule."
                 ),
-                self.instance.conditions_json,
-                static("docs/usage/webhooks-and-automation.html") + "#event-rule-conditions-withdrawn-for-10",
-                _("Read the Event Rule conditions documentation."),
+                _("A non-empty conditions object without integer version 1 is withdrawn and fails closed."),
+            )
+        elif self.instance and self.instance.pk and self.instance.conditions:
+            conditions_block = format_html(
+                '<div class="alert alert-info" role="status">{}</div>',
+                _("This rule uses version 1 structured conditions validated against the target model field catalog."),
             )
         else:
             conditions_block = format_html(
-                '<div class="alert alert-secondary" role="status">{}</div>',
-                _("Conditions are not available for the 1.0 release."),
+                '<div class="alert alert-secondary" role="status">{}</div>'
+                '<pre class="bg-light border rounded p-3 small">{}</pre>',
+                _(
+                    "Optional: enter a version 1 conditions document to filter events. "
+                    "Leave blank or {} for every subscribed event."
+                ),
+                _CONDITIONS_EXAMPLE,
             )
+        conditions_help = format_html(
+            '<a href="{}#version-1-schema">{}</a>',
+            conditions_docs_url,
+            _("Read the Event Rule conditions documentation and field catalog."),
+        )
 
         self.helper = FormHelper()
         layout_fields = [
@@ -291,10 +317,15 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
                 "events",
             ),
             Fieldset(
+                _("Conditions"),
+                HTML(conditions_block),
+                "conditions",
+                HTML(conditions_help),
+            ),
+            Fieldset(
                 _("Action"),
                 "webhook",
                 "payload_preset",
-                HTML(conditions_block),
                 "action_config",
             ),
         ]
@@ -314,7 +345,7 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
         if self.instance and self.instance.pk and self.add_prefix("conditions") not in self.data:
             return self.instance.conditions
 
-        data = self.cleaned_data["conditions"]
+        data = self.cleaned_data.get("conditions")
         if isinstance(data, str):
             if not data.strip():
                 data = {}
@@ -323,15 +354,44 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
                     data = _json.loads(data)
                 except _json.JSONDecodeError as exc:
                     raise forms.ValidationError(_("Conditions must be valid JSON.")) from exc
-        data = data or {}
+        return data or {}
 
-        if self.instance and self.instance.pk:
-            if data != self.instance.conditions:
-                raise forms.ValidationError(_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE)
-        elif data:
-            raise forms.ValidationError(_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE)
+    def _effective_rule_tenant(self, cleaned):
+        tenant = cleaned.get("tenant") if "tenant" in self.fields else None
+        if tenant is None and self.instance and self.instance.tenant_id:
+            tenant = self.instance.tenant
+        if tenant is None and not (self.instance and self.instance.pk):
+            tenant = Scope.current().tenant
+        if tenant is None and self.data:
+            raw_tenant = self.data.get(self.add_prefix("tenant")) or self.data.get("tenant")
+            if raw_tenant:
+                tenant_model = EventRule._meta.get_field("tenant").related_model
+                try:
+                    # unscoped: validation compares the submitted tenant scope regardless of the active context.
+                    tenant = tenant_model._base_manager.filter(pk=raw_tenant).first()
+                except (TypeError, ValueError):
+                    tenant = None
+        return tenant
 
-        return data
+    def _validate_conditions(self, cleaned):
+        conditions = cleaned.get("conditions")
+        if conditions is None:
+            return
+        model = cleaned.get("model")
+        if model is None and self.instance and self.instance.model_id:
+            model = self.instance.model
+        tenant = self._effective_rule_tenant(cleaned)
+        existing = self.instance.conditions if self.instance and self.instance.pk else None
+        errors = validate_rule_conditions(
+            conditions,
+            model,
+            tenant_id=getattr(tenant, "pk", None),
+            tenant_slug=getattr(tenant, "slug", None),
+            existing_conditions=existing,
+            has_existing=bool(self.instance and self.instance.pk),
+        )
+        for error in errors:
+            self.add_error("conditions", error)
 
     def clean_action_config(self):
         data = self.cleaned_data["action_config"]
@@ -354,4 +414,5 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
                     "webhook",
                     'Select a Webhook Endpoint (or provide a "url" in Action Configuration) for a Webhook rule.',
                 )
+        self._validate_conditions(cleaned)
         return cleaned

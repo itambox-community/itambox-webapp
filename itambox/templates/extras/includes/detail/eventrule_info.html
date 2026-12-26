@@ -53,18 +53,23 @@
   {% if object.conditions_withdrawn %}
     <dt class="col-sm-3">{% translate "Matching Conditions:" %}</dt>
     <dd class="col-sm-9">
-      <span class="badge bg-warning">{% translate "Withdrawn for 1.0" %}</span>
+      <span class="badge bg-warning">{% translate "Withdrawn legacy conditions" %}</span>
       <p class="mt-2">
-        {% translate "Conditions cannot be evaluated for 1.0 because the v1 event envelope carries only app_label and model_name." %}
-        {% translate "This rule will not dispatch." %}
-        {% translate "The conditions are preserved and remain readable." %}
-        {% translate "A v2 snapshot version is planned, but there is no 1.0 snapshot contract." %}
+        {% translate "Legacy conditions without integer version 1 are withdrawn and fail closed." %}
+        {% translate "This rule will not dispatch until its conditions are migrated to version 1 or cleared." %}
+        {% translate "The legacy conditions are preserved and remain readable." %}
       </p>
       <p>
         <a href="{% static 'docs/usage/webhooks-and-automation.html' %}#event-rule-conditions-withdrawn-for-10">
           {% translate "Read the event rule conditions documentation" %}
         </a>
       </p>
+      <pre class="bg-dark text-light p-3 rounded font-monospace u-scroll-150-code">{{ object.conditions_json }}</pre>
+    </dd>
+  {% elif object.conditions %}
+    <dt class="col-sm-3">{% translate "Matching Conditions:" %}</dt>
+    <dd class="col-sm-9">
+      <span class="badge bg-blue-lt">{% translate "Structured version 1" %}</span>
       <pre class="bg-dark text-light p-3 rounded font-monospace u-scroll-150-code">{{ object.conditions_json }}</pre>
     </dd>
   {% endif %}

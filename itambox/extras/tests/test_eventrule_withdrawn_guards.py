@@ -90,7 +90,7 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("withdrawn", str(form.errors["conditions"]))
 
-    def test_update_with_cleared_conditions_is_invalid(self):
+    def test_update_with_cleared_conditions_is_valid_and_unconditional(self):
         rule = EventRule.objects.create(
             name="Rule",
             model=self.model,
@@ -100,8 +100,48 @@ class EventRuleFormWithdrawnGuardTests(TestCase):
         )
         form = EventRuleForm(data=self.form_data(conditions=""), instance=rule)
 
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["conditions"], {})
+
+    def test_update_with_valid_version1_conditions_is_valid(self):
+        rule = EventRule.objects.create(
+            name="Rule",
+            model=self.model,
+            events=["create"],
+            conditions=self.conditions,
+            action_type=EventRule.ACTION_NOTIFICATION,
+        )
+        structured = {
+            "version": 1,
+            "match": "all",
+            "predicates": [{"field": "tenant", "op": "exists", "value": False}],
+        }
+        form = EventRuleForm(data=self.form_data(conditions=json.dumps(structured)), instance=rule)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["conditions"], structured)
+
+    def test_create_with_valid_version1_conditions_is_valid(self):
+        conditions = {
+            "version": 1,
+            "match": "all",
+            "predicates": [{"field": "tenant", "op": "exists", "value": False}],
+        }
+        form = EventRuleForm(data=self.form_data(conditions=json.dumps(conditions)))
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["conditions"], conditions)
+
+    def test_create_with_invalid_version1_conditions_is_invalid(self):
+        conditions = {
+            "version": 1,
+            "match": "all",
+            "predicates": [{"field": "unknown_field", "op": "eq", "value": "x"}],
+        }
+        form = EventRuleForm(data=self.form_data(conditions=json.dumps(conditions)))
+
         self.assertFalse(form.is_valid())
-        self.assertIn("withdrawn", str(form.errors["conditions"]))
+        self.assertIn("not allowed", str(form.errors["conditions"]))
 
     def test_post_with_conditions_on_existing_empty_rule_is_invalid(self):
         rule = EventRule.objects.create(

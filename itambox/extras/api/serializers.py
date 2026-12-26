@@ -25,6 +25,7 @@ from extras.models import (
     WebhookEndpoint,
     alert_rule_channel_scope_errors,
 )
+from extras.models.event_catalog import validate_rule_conditions
 from itambox.api.base import BaseModelSerializer
 from itambox.api.fields import ContentTypeField, validate_gfk_content_type_limit, validate_gfk_target_tenant
 from itambox.registry import registry
@@ -35,10 +36,6 @@ from itambox.registry import registry
 # does not persist the mask. Mirrors WebhookEndpoint.secret being write-only.
 _SECRET_CONFIG_HINTS = ("webhook_url", "secret", "password", "token", "api_key", "apikey", "auth")
 _REDACTED_PLACEHOLDER = "•" * 8  # eight bullets
-_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE = _(
-    "Event rule conditions are withdrawn for the 1.0 release. Existing conditions are preserved and remain readable; "
-    "new or changed conditions cannot be submitted."
-)
 
 
 def _is_secret_config_key(key):
@@ -331,13 +328,30 @@ class EventRuleSerializer(BaseModelSerializer):
             )
         return value
 
-    def validate_conditions(self, value: dict[str, object] | None) -> dict[str, object] | None:
-        if self.instance is None:
-            if value:
-                raise serializers.ValidationError(_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE)
-        elif value != self.instance.conditions:
-            raise serializers.ValidationError(_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE)
+    def validate_conditions(self, value: object) -> object:
+        if value is None:
+            return {}
         return value
+
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        attrs = super().validate(attrs)
+        if self.instance is not None and "conditions" not in attrs:
+            return attrs
+        conditions = attrs.get("conditions", {})
+        model = attrs.get("model") or (self.instance.model if self.instance is not None else None)
+        tenant = self.instance.tenant if self.instance is not None else get_current_tenant()
+        existing = self.instance.conditions if self.instance is not None else None
+        errors = validate_rule_conditions(
+            conditions,
+            model,
+            tenant_id=getattr(tenant, "pk", None),
+            tenant_slug=getattr(tenant, "slug", None),
+            existing_conditions=existing,
+            has_existing=self.instance is not None,
+        )
+        if errors:
+            raise serializers.ValidationError({"conditions": errors})
+        return attrs
 
     conditions_withdrawn = serializers.BooleanField(read_only=True)
 
