@@ -1,5 +1,6 @@
 """Opt-in webhook object snapshot coverage (#1259 PR 2)."""
 
+import decimal
 import json
 from datetime import date
 from types import SimpleNamespace
@@ -10,8 +11,9 @@ import requests
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
-from django.test import TestCase, TransactionTestCase, override_settings
-from django.urls import reverse
+from django.db import OperationalError, ProgrammingError, connection
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.urls import NoReverseMatch, reverse
 from rest_framework import status
 from rest_framework.test import APIRequestFactory, APITestCase
 
@@ -21,14 +23,16 @@ from core.tests.mixins import TenantTestMixin, grant
 from extras.api.serializers import WebhookDeliverySerializer, WebhookEndpointSerializer
 from extras.forms import WebhookEndpointForm
 from extras.models import Event, EventRule, WebhookDelivery, WebhookEndpoint
+from extras.services import event_snapshots
 from extras.services.event_snapshots import (
     MAX_SNAPSHOT_BYTES,
     build_event_snapshot,
     enforce_snapshot_cap,
     object_url_for,
+    sanitize_snapshot,
     snapshot_payload_data,
 )
-from extras.services.events import _event_rule_target_snapshot
+from extras.services.events import _event_rule_target_snapshot, _webhook_profile_column_ready
 from extras.tasks.webhooks import (
     WebhookDeliveryAssertions,
     redeliver_webhook_delivery,
@@ -295,6 +299,254 @@ class SnapshotProjectorTests(SnapshotFixtureMixin, TestCase):
             ),
             {"app_label": "assets", "model_name": "asset"},
         )
+
+
+class _EmptyStr:
+    """Object whose string form is empty and which carries no attributes."""
+
+    def __str__(self):
+        return ""
+
+
+class _StrRaises:
+    def __str__(self):
+        raise ValueError("no string form")
+
+
+class SnapshotHelperDefenseTests(SimpleTestCase):
+    """Direct exercises of the defensive branches in the snapshot helpers."""
+
+    def test_safe_get_returns_default_for_none_and_missing_attrs(self):
+        self.assertEqual(event_snapshots._safe_get(None, "pk", "fallback"), "fallback")
+        self.assertIsNone(event_snapshots._safe_get(None, "pk"))
+        self.assertEqual(event_snapshots._safe_get(SimpleNamespace(), "missing", 7), 7)
+
+    def test_safe_text_returns_none_when_str_raises_or_is_blank(self):
+        self.assertIsNone(event_snapshots._safe_text(_StrRaises()))
+        self.assertIsNone(event_snapshots._safe_text(None))
+        self.assertIsNone(event_snapshots._safe_text("   "))
+
+    def test_safe_display_falls_back_to_model_label_when_str_empty(self):
+        class _NoStr:
+            _meta = SimpleNamespace(model_name="widget")
+            pk = 3
+
+            def __str__(self):
+                return ""
+
+        self.assertEqual(event_snapshots._safe_display(_NoStr()), "widget 3")
+
+    def test_asset_display_falls_back_when_tag_or_name_missing(self):
+        bare = SimpleNamespace(asset_tag="", name=None, pk=5)
+        self.assertEqual(event_snapshots._asset_display(bare), event_snapshots._safe_display(bare))
+        tagged = SimpleNamespace(asset_tag="AST-1", name="Laptop")
+        self.assertEqual(event_snapshots._asset_display(tagged), "AST-1 — Laptop")
+
+    def test_entity_ref_handles_none_and_sparse_objects(self):
+        self.assertIsNone(event_snapshots._entity_ref(None))
+        named = SimpleNamespace(pk=None, slug=None, name=None)
+        ref = event_snapshots._entity_ref(named)
+        self.assertNotIn("id", ref)
+        self.assertEqual(ref["name"], str(named))
+        self.assertIsNone(event_snapshots._entity_ref(_EmptyStr()))
+
+    def test_slug_ref_handles_none_sparse_and_empty(self):
+        self.assertIsNone(event_snapshots._slug_ref(None))
+        self.assertEqual(event_snapshots._slug_ref(SimpleNamespace(name="Only Name")), {"name": "Only Name"})
+        self.assertIsNone(event_snapshots._slug_ref(_EmptyStr()))
+
+    def test_tenant_ref_handles_none_and_sparse_objects(self):
+        self.assertIsNone(event_snapshots._tenant_ref(None))
+        self.assertEqual(event_snapshots._tenant_ref(SimpleNamespace(pk=11)), {"id": 11})
+        self.assertIsNone(event_snapshots._tenant_ref(_EmptyStr()))
+
+    def test_resolve_tenant_object_lookup_paths(self):
+        holder = SimpleNamespace(tenant=SimpleNamespace(pk=1, slug="t", name="T"))
+        self.assertEqual(event_snapshots._resolve_tenant_object(holder).pk, 1)
+
+        class _LookupHolder:
+            tenant = None
+            tenant_lookup = "owner__tenant"
+
+            def __init__(self, owner):
+                self.owner = owner
+
+        resolved = event_snapshots._resolve_tenant_object(_LookupHolder(SimpleNamespace(tenant=SimpleNamespace(pk=2))))
+        self.assertEqual(resolved.pk, 2)
+        self.assertIsNone(event_snapshots._resolve_tenant_object(_LookupHolder(None)))
+        self.assertIsNone(event_snapshots._tenant_of(SimpleNamespace(tenant=None)))
+
+    def test_slug_rel_extractor_returns_none_for_missing_path(self):
+        self.assertIsNone(event_snapshots._slug_rel("missing__deep")(SimpleNamespace()))
+        extract = event_snapshots._slug_rel("status")
+        self.assertEqual(
+            extract(SimpleNamespace(status=SimpleNamespace(slug="s", name="S"))),
+            {"slug": "s", "name": "S"},
+        )
+
+    def test_tag_slugs_returns_none_when_tags_not_a_manager(self):
+        self.assertIsNone(event_snapshots._tag_slugs(SimpleNamespace(tags=None)))
+        self.assertIsNone(event_snapshots._tag_slugs(SimpleNamespace(tags="not-a-manager")))
+
+    def test_model_snapshot_label_variants(self):
+        self.assertIsNone(event_snapshots.model_snapshot_label(None))
+        self.assertEqual(
+            event_snapshots.model_snapshot_label(SimpleNamespace(app_label="assets", model="asset")),
+            "assets.asset",
+        )
+        self.assertEqual(event_snapshots.model_snapshot_label(Asset), "assets.asset")
+        self.assertIsNone(event_snapshots.model_snapshot_label(SimpleNamespace()))
+
+    def test_summary_field_names_falls_back_to_essentials_for_unknown_label(self):
+        self.assertEqual(event_snapshots.summary_field_names("unknown.model"), ("id", "display"))
+        self.assertEqual(event_snapshots.summary_field_names(None), ("id", "display"))
+        self.assertIn("asset_tag", event_snapshots.summary_field_names("assets.asset"))
+
+    def test_clean_scalar_drops_deep_nesting(self):
+        clean = event_snapshots._clean_scalar
+        self.assertIsNone(clean([[[[["x"]]]]]))
+        self.assertIsNone(clean({"a": {"a": {"a": {"a": {"a": 1}}}}}))
+
+    def test_clean_mapping_skips_non_str_forbidden_and_empty_values(self):
+        cleaned = event_snapshots._clean_scalar({1: "x", "secret": "y", "enc": "enc$abc", "ok": "z"})
+        self.assertEqual(cleaned, {"ok": "z"})
+
+    def test_clean_scalar_handles_float_decimal_uuid_and_bytes_leaves(self):
+        clean = event_snapshots._clean_scalar
+        self.assertEqual(clean(1.5), 1.5)
+        self.assertIsNone(clean(float("nan")))
+        self.assertIsNone(clean(float("inf")))
+        self.assertEqual(clean(decimal.Decimal("1.50")), "1.50")
+        self.assertEqual(clean(UUID("12345678-1234-5678-1234-567812345678")), "12345678-1234-5678-1234-567812345678")
+        self.assertIsNone(clean(b"bytes"))
+        self.assertIsNone(clean(bytearray(b"bytes")))
+        self.assertIsNone(clean(memoryview(b"bytes")))
+
+    def test_clean_scalar_falls_back_to_safe_text_for_unknown_types(self):
+        self.assertEqual(event_snapshots._clean_scalar({1, 2}), "{1, 2}")
+
+    def test_normalize_changes_skips_malformed_entries(self):
+        changes = {
+            1: {"from": "a", "to": "b"},
+            "notadict": "x",
+            "missing_to": {"from": "a"},
+            "same": {"from": "v", "to": "v"},
+            "secret": {"from": "a", "to": "b"},
+            "ok": {"from": "a", "to": "b"},
+        }
+        self.assertEqual(
+            event_snapshots._normalize_changes(changes, frozenset()),
+            {"ok": {"from": "a", "to": "b"}},
+        )
+
+    @override_settings(ITAMBOX_BASE_URL="https://itam.example.com")
+    def test_object_url_returns_none_when_get_absolute_url_raises(self):
+        class _Broken:
+            def get_absolute_url(self):
+                raise NoReverseMatch("no route")
+
+        self.assertIsNone(object_url_for(_Broken()))
+
+    def test_build_event_snapshot_uses_object_id_when_pk_missing(self):
+        fake = SimpleNamespace(_meta=SimpleNamespace(app_label="assets", model_name="asset"))
+        snapshot = build_event_snapshot(fake, object_id=42)
+        self.assertEqual(snapshot["object"]["id"], 42)
+
+    def test_build_event_snapshot_skips_excluded_fields_and_raising_extractors(self):
+        class _ExcludedName:
+            _meta = SimpleNamespace(app_label="assets", model_name="asset")
+            _change_logging_excluded_fields = ("name",)
+            pk = 7
+            asset_tag = "AST-7"
+            name = "Should Not Appear"
+
+        snapshot = build_event_snapshot(_ExcludedName())
+        self.assertNotIn("name", snapshot["object"])
+        self.assertEqual(snapshot["object"]["asset_tag"], "AST-7")
+
+        def _boom(instance):
+            raise ValueError("boom")
+
+        fake_spec = event_snapshots._SnapshotSpec(summary=(("boom_field", _boom),))
+        with patch.dict(event_snapshots._SNAPSHOT_SPECS, {"assets.asset": fake_spec}):
+            snapshot = build_event_snapshot(_ExcludedName())
+        self.assertNotIn("boom_field", snapshot["object"])
+
+    def test_sanitize_snapshot_handles_non_dict_and_sparse_input(self):
+        self.assertEqual(sanitize_snapshot(None), {})
+        self.assertEqual(sanitize_snapshot(["x"]), {})
+        self.assertEqual(sanitize_snapshot("text"), {})
+        self.assertEqual(
+            sanitize_snapshot({"changes": {"a": {"from": 1, "to": 2}}}),
+            {"object": {}, "changes": {"a": {"from": 1, "to": 2}}},
+        )
+        cleaned = sanitize_snapshot({"object": {1: "x", "secret": "y", "ok": "z"}})
+        self.assertEqual(cleaned["object"], {"ok": "z"})
+        cleaned = sanitize_snapshot({"object": {"id": 1}, "changes": {}, "truncated": True})
+        self.assertTrue(cleaned["truncated"])
+
+    def test_cap_shrinkers_pass_through_non_dict_structures(self):
+        snap = {"object": "not-a-dict", "changes": {}}
+        self.assertIs(event_snapshots._drop_object_tail(snap, limit=1), snap)
+        snap = {"object": {}, "changes": "not-a-dict"}
+        self.assertIs(event_snapshots._drop_change_tail(snap, limit=1), snap)
+        snap = {"object": {"id": 1}, "changes": {}}
+        self.assertIs(event_snapshots._trim_display(snap, limit=1), snap)
+        reduced = event_snapshots._reduce_to_essentials({"object": {"id": 1}, "changes": {}}, limit=1)
+        self.assertEqual(reduced, {"object": {"id": 1}, "changes": {}, "truncated": True})
+
+    def test_enforce_snapshot_cap_runs_full_shrinker_chain_at_tiny_limit(self):
+        snapshot = {
+            "object": {"id": 7, "display": "A" * 500, "optional": "x" * 100},
+            "changes": {"status": {"from": "a", "to": "b"}},
+            "object_url": "https://itam.example.com/assets/7/",
+        }
+        capped = enforce_snapshot_cap(snapshot, limit=10)
+        self.assertEqual(capped, {"object": {}, "changes": {}, "truncated": True})
+
+    def test_snapshot_payload_data_applies_fallback_id_and_truncated_marker(self):
+        data = snapshot_payload_data(
+            {"app_label": "assets", "model_name": "asset"},
+            {"object": {}, "changes": {}, "truncated": True},
+            model_label="assets.asset",
+            profile="summary",
+            fallback_object_id=99,
+        )
+        self.assertEqual(data["object"], {"id": 99})
+        self.assertTrue(data["truncated"])
+
+    def test_enforce_data_cap_shrinks_oversized_payload(self):
+        huge_base = {"app_label": "assets", "model_name": "asset", "blob": "x" * 20000}
+        data = snapshot_payload_data(
+            huge_base,
+            {"object": {"id": 1, "display": "d", "extra": "e" * 100}, "changes": {"f": {"from": "a", "to": "b"}}},
+            model_label="assets.asset",
+            profile="detailed",
+        )
+        self.assertTrue(data["truncated"])
+        self.assertEqual(data["object"], {"id": 1, "display": "d"})
+        self.assertEqual(data["changes"], {})
+
+        # Big object plus a moderate base block: the snapshot cap shrinks the
+        # object first, the data cap then drops object tail fields until the
+        # whole payload fits again (844/846 false arcs).
+        big_object = {f"field_{index}": "v" * 500 for index in range(40)}
+        big_object["id"] = 1
+        big_object["display"] = "d"
+        data = snapshot_payload_data(
+            {"app_label": "assets", "blob": "x" * 2000},
+            {"object": big_object, "changes": {}},
+            model_label="assets.asset",
+            profile="detailed",
+        )
+        self.assertTrue(data["truncated"])
+        self.assertEqual(data["object"]["id"], 1)
+        encoded = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+        self.assertLessEqual(len(encoded), MAX_SNAPSHOT_BYTES)
+
+        direct = event_snapshots._enforce_data_cap({"object": "not-a-dict", "blob": "x" * 20000}, limit=100)
+        self.assertTrue(direct["truncated"])
+        self.assertEqual(direct["object"], {})
 
 
 class EventSnapshotDeliveryTests(SnapshotFixtureMixin, TransactionTestCase):
@@ -631,6 +883,49 @@ class EventSnapshotDeliveryTests(SnapshotFixtureMixin, TransactionTestCase):
         self.assertEqual(delivery.status, WebhookDelivery.STATUS_DEAD)
         self.assertNotIn("CROSS-TENANT-MARKER", delivery.error_message)
 
+    def test_delivery_with_unknown_target_profile_fails_closed(self):
+        endpoint = self.make_endpoint("summary")
+        event = Event._base_manager.create(
+            model=self.asset_ct,
+            object_id=1002,
+            action=Event.ACTION_UPDATE,
+            data={"app_label": "assets", "model_name": "asset", "tenant_scope": "tenant"},
+            snapshot={"object": {"id": 1002, "display": "PROFILE-MARKER"}, "changes": {}},
+            tenant_id=self.tenant.pk,
+        )
+        delivery = WebhookDelivery._base_manager.create(
+            tenant=self.tenant,
+            endpoint=endpoint,
+            event=event,
+            delivery_id=str(uuid4()),
+            status=WebhookDelivery.STATUS_PENDING,
+            payload_timestamp=event.timestamp,
+            target_url=endpoint.url,
+            target_http_method="POST",
+            target_headers={},
+            target_secret="",
+            target_enabled=True,
+            target_tenant_id=self.tenant.pk,
+            target_retry_count=0,
+            target_retry_backoff=0,
+            target_payload_profile="bogus-profile",
+        )
+        assertions = WebhookDeliveryAssertions(
+            delivery_pk=delivery.pk,
+            delivery_id=UUID(delivery.delivery_id),
+            webhook_endpoint_id=endpoint.pk,
+            event_id=event.pk,
+            tenant_id=self.tenant.pk,
+            test_send=False,
+        )
+        with patch("core.http.request_pinned") as request_pinned:
+            result = send_webhook_task(assertions=assertions)
+        self.assertEqual(result.disposition.value, "terminal")
+        request_pinned.assert_not_called()
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, WebhookDelivery.STATUS_DEAD)
+        self.assertNotIn("PROFILE-MARKER", delivery.error_message or "")
+
     def test_cross_tenant_endpoint_target_is_not_snapshotted(self):
         endpoint = self.make_endpoint("summary")
         rule = self.make_rule(endpoint)
@@ -750,6 +1045,40 @@ class SnapshotSystemWideEndpointTests(SnapshotFixtureMixin, TestCase):
         self.assertFalse(form.is_valid())
         self.assertTrue(form.non_field_errors())
         self.assertEqual(WebhookEndpoint._base_manager.filter(name="Operator global attempt").count(), 0)
+
+    def test_form_admin_create_keeps_explicit_tenant_choice_and_save_commit_false(self):
+        set_current_user(self.actor)
+        set_current_tenant(self.tenant)
+        form = WebhookEndpointForm(
+            data={
+                "name": "Admin chosen endpoint",
+                "url": "http://8.8.8.8/admin-chosen",
+                "http_method": "POST",
+                "payload_profile": "metadata",
+                "payload_preset": "",
+                "secret": "",
+                "headers": "{}",
+                "enabled": "on",
+                "retry_count": 0,
+                "retry_backoff": 0,
+                "tenant": str(self.tenant.pk),
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        endpoint = form.save(commit=False)
+        self.assertIsNone(endpoint.pk)
+        endpoint.save()
+        self.assertIsNotNone(endpoint.pk)
+        self.assertEqual(endpoint.tenant_id, self.tenant.pk)
+
+
+class WebhookProfileColumnReadyTests(TestCase):
+    def test_introspection_failure_fails_closed(self):
+        introspection_class = type(connection.introspection)
+        for exc in (OperationalError("gone"), ProgrammingError("gone")):
+            with patch.object(introspection_class, "get_table_description", side_effect=exc):
+                self.assertFalse(_webhook_profile_column_ready())
+        self.assertTrue(_webhook_profile_column_ready())
 
 
 class SnapshotApiTests(SnapshotFixtureMixin, TenantTestMixin, APITestCase):

@@ -300,6 +300,12 @@ class WebhookEndpoint(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
             validate_external_url(self.url)
         if self.tenant_id is None:
             user = get_current_user()
+            # UI writes (this check and WebhookEndpointForm) accept superusers and
+            # staff as platform administrators, mirroring Django admin access.
+            # The generic REST create path (ITAMBoxModelViewSet._tenant_create_kwargs)
+            # exempts only superusers from active-tenant binding, so API creates by
+            # staff users stay tenant-bound. Aligning both definitions is a separate
+            # authorization decision, not a side effect of this feature.
             if user is not None and not (getattr(user, "is_superuser", False) or getattr(user, "is_staff", False)):
                 raise ValidationError(_("Only platform administrators can configure system-wide webhook endpoints."))
 
