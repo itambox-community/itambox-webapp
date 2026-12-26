@@ -50,6 +50,7 @@ from .choices import RequestStatusChoices
 from .models import (
     Asset,
     AssetAssignment,
+    AssetDiscoveryLink,
     AssetMaintenance,
     AssetRequest,
     AssetReservation,
@@ -142,6 +143,7 @@ def _archivable_rows(asset: Asset) -> list[QuerySet]:
         _scoped(Warranty).filter(asset=asset),
         _scoped(AssetReservation).filter(asset=asset).exclude(status__in=_LIVE_RESERVATION_STATUSES),
         _scoped(_installed_software()).filter(asset=asset),
+        _scoped(AssetDiscoveryLink).filter(asset=asset),
     ]
 
 
@@ -271,7 +273,14 @@ def _archived_rows(asset: Asset) -> list:
     A row deleted on its own, or by another operation, carries a different
     ``deleted_at`` and is never resurrected here.
     """
-    models = (AssetAssignment, AssetMaintenance, Warranty, AssetReservation, _installed_software())
+    models = (
+        AssetAssignment,
+        AssetMaintenance,
+        Warranty,
+        AssetReservation,
+        _installed_software(),
+        AssetDiscoveryLink,
+    )
     rows: list = []
     for model in models:
         rows.extend(
@@ -308,6 +317,28 @@ def _assert_restore_slots_free(asset: Asset, rows: Sequence) -> None:
             raise ArchiveBlocked(
                 _("Cannot restore %(object)s: an installed software entry was recorded again after the archive.")
                 % {"object": str(asset)}
+            )
+    _assert_discovery_slots_free(asset, rows)
+
+
+def _assert_discovery_slots_free(asset: Asset, rows: Sequence) -> None:
+    """Refuse a restore whose discovery links were re-claimed while archived."""
+    for row in rows:
+        if not isinstance(row, AssetDiscoveryLink):
+            continue
+        conflicting = (
+            _scoped(AssetDiscoveryLink)
+            .filter(tenant_id=row.tenant_id, source=row.source)
+            .filter(Q(external_id=row.external_id) | Q(asset_id=row.asset_id))
+            .exists()
+        )
+        if conflicting:
+            raise ArchiveBlocked(
+                _(
+                    "Cannot restore %(object)s: discovery source '%(source)s' now has an active link "
+                    "for this asset or external identifier."
+                )
+                % {"object": str(asset), "source": row.source}
             )
 
 
