@@ -38,6 +38,7 @@ for installed-software records.
 | Request format | JSON object (`Content-Type: application/json`) |
 | Batch size | 1–200 items per request (configurable with `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE`, default `200`) |
 | Dry-run control | `dry_run` body field, `?dry_run=true` query parameter, or both when they agree |
+| Rate limit | Dedicated `discovery_upsert` scope: `120/min` per authenticated user by default, in addition to the standard `user` throttle (`1000/hour`) |
 | OpenAPI | `GET /api/schema/`, Swagger UI at `/api/schema/swagger-ui/`, ReDoc at `/api/schema/redoc/` |
 
 The deployed OpenAPI schema is authoritative for the revision you run. The
@@ -133,14 +134,21 @@ rather than silently skipping the item.
 
 Envelope rules:
 
-- Unknown top-level keys, wrong types, or an empty/oversized `items` list fail
-  the request with `HTTP 400`; unknown keys are not silently dropped.
+- Unknown top-level keys, unknown keys inside an item, `specification_patch`,
+  or an `installed_software` entry, wrong types, a non-object item, or an
+  empty/oversized `items` list fail the request with `HTTP 400`; unknown keys
+  are not silently dropped.
 - If both the query parameter and the body supply `dry_run` and the values
   disagree, the request fails closed with `HTTP 400` so an accidental write
-  cannot result from conflicting controls.
+  cannot result from conflicting controls. The query parameter accepts only
+  `true` or `false` (case-insensitive); any other value is rejected with
+  `HTTP 400` on the `dry_run` field. The body `dry_run` must be a JSON boolean.
 - A malformed `source` (for example uppercase, whitespace, or too short)
   fails with `HTTP 400`.
-- Boolean fields must be JSON booleans, not strings such as `"true"`.
+- Boolean fields must be JSON booleans, not strings such as `"true"` or
+  numbers.
+- Invalid `mode`, `software_sync_mode`, or wrong-typed `default_status` values
+  fail with `HTTP 400`.
 
 ### 3.2  Item fields
 
@@ -163,9 +171,21 @@ Each item must provide at least one match key: `external_id` and/or
 | `cost_center` | string, ≤ 100 | Cost-center slug, resolved in the active tenant only. |
 | `primary_user_upn` | string, ≤ 255 | Holder hint. Stored in the discovery link's facts as `primary_user_upn`, with `primary_user_matched` set by a case-insensitive lookup against tenant `AssetHolder.upn`. Never creates or changes an `AssetAssignment`. |
 | `last_seen_at` | ISO-8601 datetime | Source observation timestamp. Defaults to ingestion time when omitted; naive timestamps are treated as UTC. Heartbeats update the link without creating `ObjectChange` rows. |
-| `facts` | object, ≤ 100 top-level keys and ≤ 64 KiB serialized per item | Free-form discovery telemetry with finite JSON values. Merged into the link's existing facts; key names in `facts_updated` show what changed. The merged facts object must also stay within 100 top-level keys and 64 KiB of serialized JSON. |
+| `facts` | object, ≤ 100 top-level keys and ≤ 64 KiB serialized per item | Free-form discovery telemetry with finite JSON values. Merged into the link's existing facts; key names in `facts_updated` show what changed. See the payload and merged-result bounds below. |
 | `specification_patch` | object | `{"set": {<field_key>: <value>}, "clear": [<field_key>, ...]}`. Applied through the canonical specification service, enforcing Asset Type fieldsets, types, required fields and choice sets. Only `set` and `clear` are accepted. |
 | `installed_software` | array, ≤ 2000 entries | Software entries, each with `name` (required, ≤ 255), `publisher` (≤ 255), `version` (≤ 100, defaults to empty), `install_date` (`YYYY-MM-DD`), and `last_seen_at` (ISO-8601; defaults to the item `last_seen_at`). Duplicate `(name, version)` entries within one item are rejected. |
+
+Payload bounds enforced while parsing:
+
+- A `facts` payload with more than 100 top-level keys or more than 64 KiB of
+  serialized JSON, or an `installed_software` array with more than 2000
+  entries, rejects the entire request with `HTTP 400` (also in non-atomic
+  mode). The merged facts object stored on an existing link must also stay
+  within 100 top-level keys and 64 KiB; exceeding the merged bound is an
+  item-level error for that item instead.
+- Unknown keys inside `specification_patch` or an `installed_software` entry
+  are envelope errors (`HTTP 400`). Unknown custom-field keys inside
+  `specification_patch.set` are item-level validation errors.
 
 Reference resolution:
 
@@ -255,8 +275,8 @@ reported in `errors[]` and write nothing for that item. Common causes include:
 - missing required match key (`external_id` and `serial_number` both absent);
 - missing `name` when creating;
 - wrong field types, oversized strings, invalid dates/timestamps, non-finite
-  numbers or non-object `facts`, or merged discovery facts that exceed the key
-  or byte limits;
+  numbers or non-object `facts`, or a merged discovery-facts object that
+  exceeds the key or byte limits;
 - unknown `status`, `asset_role`, `location`, `cost_center`, `category`, or a
   category that contradicts the Asset Type;
 - unknown `manufacturer`/`model` without `create_missing_catalog`;
@@ -264,6 +284,12 @@ reported in `errors[]` and write nothing for that item. Common causes include:
 - unknown software publisher when creating a new catalog entry without
   `create_missing_catalog`;
 - conflicting publishers for the same new software name in one request.
+
+Some input problems are request-level instead of item-level and are rejected
+with `HTTP 400` before any item is processed: a malformed envelope or unknown
+key, invalid batch control values, an unknown `default_status`, a `facts`
+payload over 100 top-level keys or 64 KiB, or an `installed_software` array
+over 2000 entries.
 
 ---
 
@@ -363,11 +389,28 @@ A processed request returns `HTTP 200` with:
 | Status | When |
 |---|---|
 | `200 OK` | The request was processed, live or dry-run. With `atomic=false`, individual items may be `conflict` or `error`. |
-| `400 Bad Request` | Malformed envelope, unknown fields, invalid `source`, empty or oversized batch, contradictory `dry_run` flags, unknown `default_status`, or an `atomic=true` batch that failed validation. The per-item report is included where available. |
+| `400 Bad Request` | Malformed envelope, unknown fields (including nested item/patch/software keys), invalid `source` or batch-control values, empty or oversized batch, contradictory or invalid `dry_run`, unknown `default_status`, `facts` payload over 100 keys or 64 KiB, `installed_software` over 2000 entries, or an `atomic=true` batch with item validation errors (full per-item report). |
 | `401 Unauthorized` | Missing, invalid, expired, or read-only token. |
 | `403 Forbidden` | Tenant-group, all-accessible, or unbound request scope, or missing RBAC permissions. |
-| `409 Conflict` | `atomic=true` and at least one item is a conflict; the entire batch was rolled back and the per-item report is returned. |
-| `429 Too Many Requests` | The caller exceeded the API or endpoint throttle. Respect `Retry-After` before retrying. |
+| `409 Conflict` | `atomic=true` and at least one item is a conflict; the entire batch was rolled back and the per-item report is returned. If the same atomic batch also contains item errors, `409` takes precedence. |
+| `429 Too Many Requests` | The caller exceeded the API or endpoint throttle (`discovery_upsert` scope: `120/min` by default, plus the standard `user` throttle). Respect any `Retry-After` response header before retrying. |
+
+Error body shapes:
+
+- **Strict serializer errors** (malformed envelope, unknown keys, wrong
+  envelope types, invalid controls, invalid `source`, invalid `dry_run`, batch
+  bounds): a JSON object keyed by the offending field(s), for example
+  `{"dry_run": ["dry_run must be 'true' or 'false'."]}` or
+  `{"source": ["source must match ^[a-z0-9][a-z0-9_-]{1,63}$."]}`.
+- **Service input errors** (for example unknown `default_status`, over-limit
+  `facts` or `installed_software` payloads): `{"detail": "<first message>",
+  "errors": ["<message>", "..."]}`.
+- **Authentication, tenant-binding, RBAC and throttle failures**:
+  `{"detail": "<message>"}` (for example `Discovery upsert requires a single
+  active tenant.`).
+- **Atomic item failures**: the normal response envelope with `summary` and
+  `results`, returned with `409` for conflicts or `400` for item errors; the
+  transaction is rolled back.
 
 ---
 
@@ -376,7 +419,9 @@ A processed request returns `HTTP 200` with:
 ### 6.1  `dry_run`
 
 Set `"dry_run": true` in the body or append `?dry_run=true` to the URL. If
-both are supplied, they must agree; a contradiction returns `HTTP 400`.
+both are supplied, they must agree; a contradiction returns `HTTP 400`. The
+query parameter accepts only `true` or `false` (case-insensitive); the body
+value must be a JSON boolean.
 
 Dry-run mode executes the same planning and validation path as a live request:
 
@@ -408,8 +453,9 @@ scheduling the live push.
 - `true` — the whole batch runs in one transaction. If any item is a conflict
   or error, all changes are rolled back and the response contains the full
   per-item report: `HTTP 409` when the cause is a conflict, `HTTP 400` when it
-  is a validation error. Use this when a partially applied inventory snapshot
-  would be worse than no update.
+  is a validation error (`409` takes precedence if an atomic batch contains
+  both). Use this when a partially applied inventory snapshot would be worse
+  than no update.
 
 ### 6.4  `software_sync_mode`
 
@@ -475,12 +521,13 @@ after fixing a conflict or validation error, resend only the corrected items.
 
 | Limit | Value |
 |---|---|
-| Items per request | 1–200 (or the deployment's `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE`) |
-| `installed_software` entries per item | 2,000 |
-| `facts` top-level keys per item (and merged result) | 100 |
-| `facts` serialized size per item (and merged result) | 64 KiB (65,536 bytes) |
+| Items per request | 1–200 (or the deployment's `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE`, documented in the [installation reference](../operations/installation.md)); larger batches are rejected with `HTTP 400` |
+| `installed_software` entries per item | 2,000; a larger array rejects the request with `HTTP 400` |
+| `facts` top-level keys | 100 per payload and for the merged result; an over-limit payload is `HTTP 400`, an over-limit merged result is an item error |
+| `facts` serialized size | 64 KiB (65,536 bytes) per payload and for the merged result; same error distinction as above |
 | `source` length / pattern | 2–64 characters, `^[a-z0-9][a-z0-9_-]{1,63}$` |
 | String lengths | `external_id`, `name`, `manufacturer`, `model`, `primary_user_upn`: 255; `serial_number`: 100; `asset_tag`: 50; `category`, `asset_role`, `status`, `location`, `cost_center`: 100; software `name`/`publisher`: 255; software `version`: 100 |
+| Throttle | `discovery_upsert` scope: `120/min` per authenticated user by default, plus the standard `user` throttle (`1000/hour`); exceeding either returns `HTTP 429` |
 | Job granularity | Synchronous request; keep batches small enough for the request timeout and throttle budget |
 
 Fields must be finite JSON values. Booleans, integers, strings, arrays and
