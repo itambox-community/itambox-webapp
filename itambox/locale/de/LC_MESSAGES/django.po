@@ -17592,3 +17592,9 @@ msgstr "Spezifikationen dürfen höchstens %(max)s Ebenen tief verschachtelt sei
 
 msgid "Specification values must be finite JSON values."
 msgstr "Spezifikationswerte müssen endliche JSON-Werte sein."
+
+msgid "Specification lists may contain at most %(max)s items."
+msgstr "Spezifikationslisten dürfen höchstens %(max)s Einträge enthalten."
+
+msgid "Specification text values may be at most %(max)s characters long."
+msgstr "Spezifikations-Textwerte dürfen höchstens %(max)s Zeichen lang sein."

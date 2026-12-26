@@ -137,6 +137,16 @@ class ComponentSpecsModelValidationTests(TestCase):
         self._assert_invalid({"nested": {"metric": float("-inf")}}, message)
         self._assert_invalid({"nested": {"metric": ("a", "b")}}, message)
 
+    def test_rejects_unbounded_nested_keys_list_items_and_strings(self):
+        boundary = {f"root_{index}": index for index in range(197)} | {"nested": {"a": 1, "b": 2}}
+        self._component(boundary).clean()
+        over_keys = {f"root_{index}": index for index in range(198)} | {"nested": {"a": 1, "b": 2}}
+        self._assert_invalid(over_keys, "Specifications may contain at most 200 keys.")
+        self._component({"items": list(range(200))}).clean()
+        self._assert_invalid({"items": list(range(201))}, "Specification lists may contain at most 200 items.")
+        self._component({"note": "x" * 4096}).clean()
+        self._assert_invalid({"note": "x" * 4097}, "Specification text values may be at most 4096 characters long.")
+
     def test_save_enforces_validation_and_normalizes_none(self):
         with self.assertRaises(ValidationError):
             Component.objects.create(
@@ -155,6 +165,30 @@ class ComponentSpecsModelValidationTests(TestCase):
         )
         saved.refresh_from_db()
         self.assertEqual(saved.specs, {})
+
+    def test_legacy_invalid_specs_stay_editable_until_specs_change(self):
+        component = Component.objects.create(
+            name="Legacy Specs",
+            slug="legacy-specs",
+            manufacturer=self.manufacturer,
+            category=self.category,
+            specs={},
+        )
+        legacy = {"power": {"limits": {"max_w": 285}}}
+        Component.objects.filter(pk=component.pk).update(specs=legacy)
+        component.refresh_from_db()
+
+        component.clean()
+        self.assertEqual(component.specs, legacy)
+        component.name = "Edited Legacy"
+        component.save()
+        component.refresh_from_db()
+        self.assertEqual(component.name, "Edited Legacy")
+        self.assertEqual(component.specs, legacy)
+
+        component.specs = {"power": {"limits": {"max_w": 286}}}
+        with self.assertRaises(ValidationError):
+            component.save()
 
 
 class ComponentSpecsRestApiTests(TestCase):
@@ -226,6 +260,8 @@ class ComponentSpecsRestApiTests(TestCase):
             ({f"key_{index}": index for index in range(201)}, "Specifications may contain at most 200 keys."),
             ({"k" * 129: "value"}, "Specification keys may be at most 128 characters long."),
             ({"": "value"}, "Specification keys must not be empty."),
+            ({"items": list(range(201))}, "Specification lists may contain at most 200 items."),
+            ({"note": "x" * 4097}, "Specification text values may be at most 4096 characters long."),
         )
         for index, (specs, message) in enumerate(cases):
             with self.subTest(message=message):
@@ -257,6 +293,30 @@ class ComponentSpecsRestApiTests(TestCase):
                 response = self.client.post(self.list_url, json.dumps(payload), content_type="application/json")
                 self.assertEqual(response.status_code, 201, response.content)
                 self.assertEqual(response.json()["specs"], specs)
+
+    def test_patch_other_field_on_legacy_invalid_specs_preserves_specs(self):
+        response = self.client.post(
+            self.list_url,
+            self._payload({"ok": 1}, name="Legacy API", slug="legacy-api"),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        etag = response["ETag"]
+        component = Component.objects.get(pk=response.json()["id"])
+        legacy = {"power": {"limits": {"max_w": 285}}}
+        Component.objects.filter(pk=component.pk).update(specs=legacy)
+
+        patch_url = reverse("api:inventory_api:component-detail", args=[component.pk])
+        response = self.client.patch(
+            patch_url,
+            json.dumps({"name": "Renamed Legacy"}),
+            content_type="application/json",
+            HTTP_IF_MATCH=etag,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        component.refresh_from_db()
+        self.assertEqual(component.name, "Renamed Legacy")
+        self.assertEqual(component.specs, legacy)
 
 
 class ComponentDetailSpecsViewTests(TestCase):
@@ -307,6 +367,16 @@ class ComponentDetailSpecsViewTests(TestCase):
         self.assertNotContains(response, "Further stored values")
         self.assertNotContains(response, "Not in current specification")
         self.assertEqual(response.context["spec_panel"].count, 4)
+        content = response.content.decode()
+        self.assertEqual(content.count("Technical Specifications"), 1)
+        self.assertContains(response, 'class="mdi mdi-chip me-2 text-primary"')
+        self.assertContains(response, '<span class="badge bg-blue-lt ms-2">4</span>')
+        specs_panels = [
+            panel for row in response.context["layout"] for column in row for panel in column if panel.name == "specs"
+        ]
+        self.assertEqual(len(specs_panels), 1)
+        self.assertEqual(specs_panels[0].badge, "4")
+        self.assertEqual(specs_panels[0].icon, "mdi-chip")
 
     def test_empty_specs_hide_panel(self):
         component = self._component({}, slug="empty-specs-component")
@@ -315,6 +385,9 @@ class ComponentDetailSpecsViewTests(TestCase):
         self.assertContains(response, "Component Details")
         self.assertNotContains(response, "Technical Specifications")
         self.assertFalse(response.context["spec_panel"])
+        self.assertFalse(
+            [panel for row in response.context["layout"] for column in row for panel in column if panel.name == "specs"]
+        )
 
     def test_more_than_sixteen_entries_render_collapse_controls(self):
         specs = {f"attr_{index:02d}": index for index in range(20)}
@@ -357,6 +430,28 @@ class ComponentDetailSpecsViewTests(TestCase):
         component.refresh_from_db()
         self.assertEqual(component.name, "Edited Component")
         self.assertEqual(component.specs, specs)
+
+    def test_editing_legacy_invalid_specs_preserves_specs(self):
+        component = self._component({"placeholder": 1}, slug="legacy-edit-preserves-specs")
+        legacy = {"power": {"limits": {"max_w": 285}}}
+        Component.objects.filter(pk=component.pk).update(specs=legacy)
+        response = self.client.post(
+            reverse("inventory:component_update", kwargs={"pk": component.pk}),
+            {
+                "manufacturer": self.manufacturer.pk,
+                "name": "Edited Legacy Component",
+                "slug": "legacy-edit-preserves-specs",
+                "category": self.category.pk,
+                "min_qty": 0,
+                "tags": [],
+            },
+        )
+        self.assertEqual(
+            response.status_code, 302, getattr(response, "context", None) and response.context["form"].errors
+        )
+        component.refresh_from_db()
+        self.assertEqual(component.name, "Edited Legacy Component")
+        self.assertEqual(component.specs, legacy)
 
 
 class ComponentSpecsGraphQLTests(TestCase):

@@ -16,9 +16,11 @@ from extras.models import (
     CustomFieldTranslation,
 )
 from extras.services.vocabulary_translations import VocabularyTranslator
+from extras.spec_display import TEXT_DISPLAY_LIMIT
 from extras.spec_display import build_spec_panel as extras_build_spec_panel
 from inventory.spec_display import (
     COLLAPSE_THRESHOLD,
+    TOOLTIP_DISPLAY_LIMIT,
     build_component_spec_panel,
     humanize_spec_key,
 )
@@ -139,6 +141,19 @@ class ComponentSpecPanelFreeFormTests(TestCase):
         self.assertLess(len(entries["weight_note"].text), 130)
         for skipped in ("empty_text", "empty_list", "empty_none"):
             self.assertNotIn(skipped, entries)
+
+    def test_long_values_are_bounded_in_text_chips_and_tooltips(self):
+        long_text = "x" * 2000
+        panel = build_component_spec_panel(
+            {"note": long_text, "legacy": {"nested": [long_text]}, "ports": [long_text, "hdmi"]}
+        )
+        entries = {entry.key: entry for entry in panel.groups[-1].entries}
+        self.assertEqual(len(entries["note"].text), TEXT_DISPLAY_LIMIT)
+        self.assertEqual(len(entries["note"].raw), TOOLTIP_DISPLAY_LIMIT)
+        self.assertEqual(len(entries["ports"].items[0].text), TEXT_DISPLAY_LIMIT)
+        self.assertEqual(len(entries["ports"].raw), TOOLTIP_DISPLAY_LIMIT)
+        nested_group = next(group for group in panel.groups if group.label == "Legacy")
+        self.assertEqual(len(nested_group.entries[0].raw), TOOLTIP_DISPLAY_LIMIT)
 
     def test_german_locale_formats_numbers(self):
         panel = build_component_spec_panel({"cuda_cores": 16384, "gpu_boost_ghz": 2.5})
@@ -320,6 +335,21 @@ class ComponentSpecPanelCoreVocabularyTests(TestCase):
         self.assertEqual([group.label for group in panel.groups], ["Product and Physical", "Other"])
         self.assertEqual([entry.key for entry in panel.groups[1].entries], ["deprecated_section_spec", "orphan_spec"])
         self.assertTrue(orphan.pk)
+        with translation.override("de"):
+            german = build_component_spec_panel({"weight": "1.5", "orphan_spec": "x", "deprecated_section_spec": "y"})
+        self.assertEqual([group.label for group in german.groups], ["Product and Physical", "Sonstige"])
+
+    def test_section_headings_follow_active_language_after_import(self):
+        with translation.override("de"):
+            german = build_component_spec_panel({"weight": "1.5", "cuda_cores": 16})
+        self.assertEqual(
+            [group.label for group in german.groups], ["Product and Physical", "Zusätzliche Spezifikationen"]
+        )
+        with translation.override("en"):
+            english = build_component_spec_panel({"weight": "1.5", "cuda_cores": 16})
+        self.assertEqual(
+            [group.label for group in english.groups], ["Product and Physical", "Additional Specifications"]
+        )
 
 
 class ComponentSpecPanelCollapseAndTemplateTests(TestCase):
@@ -379,8 +409,8 @@ class ComponentSpecPanelCollapseAndTemplateTests(TestCase):
     def test_template_renders_count_collapse_controls_and_accessibility(self):
         panel = build_component_spec_panel(self._many(20))
         html = render_to_string("inventory/includes/detail/component_specs.html", {"spec_panel": panel})
-        self.assertIn("Technical Specifications", html)
-        self.assertIn('<span class="badge bg-blue-lt ms-2">20</span>', html)
+        self.assertNotIn("Technical Specifications", html)
+        self.assertNotIn("<h4", html)
         self.assertIn("Show all 20 specifications", html)
         self.assertIn("Show fewer", html)
         self.assertIn('id="component-specs-more"', html)
@@ -389,12 +419,11 @@ class ComponentSpecPanelCollapseAndTemplateTests(TestCase):
         self.assertIn('data-bs-target="#component-specs-more"', html)
         self.assertIn('aria-expanded="false"', html)
         self.assertIn('aria-controls="component-specs-more"', html)
-        self.assertIn('aria-hidden="true"', html)
 
     def test_template_has_no_collapse_control_up_to_threshold(self):
         panel = build_component_spec_panel(self._many(COLLAPSE_THRESHOLD))
         html = render_to_string("inventory/includes/detail/component_specs.html", {"spec_panel": panel})
-        self.assertIn("Technical Specifications", html)
+        self.assertNotIn("<h4", html)
         self.assertNotIn("component-specs-more", html)
         self.assertNotIn("Show all", html)
 
@@ -423,9 +452,19 @@ class ComponentSpecPanelCollapseAndTemplateTests(TestCase):
         self.assertIn("Nested &lt;x&gt;", html)
 
     def test_template_uses_german_translations(self):
+        fieldset = make_fieldset("product-physical", "Product and Physical")
+        weight = make_core_field("weight", label="Product weight", field_type=CustomField.FIELD_TYPE_TEXT)
+        attach(fieldset, weight, 10)
         with translation.override("de"):
-            panel = build_component_spec_panel(self._many(17))
+            panel = build_component_spec_panel({"weight": "1.5", **self._many(16)})
             html = render_to_string("inventory/includes/detail/component_specs.html", {"spec_panel": panel})
-        self.assertIn("Technische Spezifikationen", html)
+            body = render_to_string("extras/includes/detail/_spec_panel_body.html", {"panel": panel.visible_panel})
+        self.assertIn("Zusätzliche Spezifikationen", body)
         self.assertIn("Alle 17 Spezifikationen anzeigen", html)
         self.assertIn("Weniger anzeigen", html)
+
+    def test_template_truncates_long_tooltips(self):
+        long_value = "x" * 1000
+        panel = build_component_spec_panel({"note": long_value, "ports": [long_value]})
+        html = render_to_string("inventory/includes/detail/component_specs.html", {"spec_panel": panel})
+        self.assertNotIn("x" * 301, html)

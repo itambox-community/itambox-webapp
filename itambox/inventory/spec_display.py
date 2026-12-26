@@ -21,6 +21,7 @@ from decimal import Decimal
 from django.utils.formats import number_format
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from extras.models import CustomField, CustomFieldset
 from extras.services.vocabulary_translations import BASE_LABELS
@@ -39,8 +40,9 @@ from extras.spec_display import (
 )
 
 COLLAPSE_THRESHOLD = 16
-ADDITIONAL_SPECIFICATIONS = _("Additional Specifications")
-OTHER_GROUP = _("Other")
+TOOLTIP_DISPLAY_LIMIT = 300
+ADDITIONAL_SPECIFICATIONS = gettext_lazy("Additional Specifications")
+OTHER_GROUP = gettext_lazy("Other")
 
 _TOKEN_SEPARATOR = re.compile(r"[_\-\s]+")
 _HARDWARE_ACRONYMS = {
@@ -166,6 +168,10 @@ def _scalar_text(value) -> str:
     return _compact_json(value)
 
 
+def _tooltip(raw: str) -> str:
+    return Truncator(raw).chars(TOOLTIP_DISPLAY_LIMIT)
+
+
 def _free_form_entry(key: str, label: str, value) -> SpecDisplayEntry:
     """Build one entry for a free-form value without an unknown-field warning."""
     if isinstance(value, bool):
@@ -189,14 +195,19 @@ def _free_form_entry(key: str, label: str, value) -> SpecDisplayEntry:
         )
     if isinstance(value, list):
         items = tuple(
-            SpecItem(key=_compact_json(item), text=_scalar_text(item)) for item in value if item not in (None, "")
+            SpecItem(
+                key=_tooltip(_compact_json(item)),
+                text=Truncator(_scalar_text(item)).chars(TEXT_DISPLAY_LIMIT),
+            )
+            for item in value
+            if item not in (None, "")
         )
         return SpecDisplayEntry(
             key=key,
             label=label,
             kind=KIND_CHIPS,
             items=items,
-            raw=_compact_json(value),
+            raw=_tooltip(_compact_json(value)),
             label_title=key,
         )
     if isinstance(value, str):
@@ -206,7 +217,7 @@ def _free_form_entry(key: str, label: str, value) -> SpecDisplayEntry:
             label=label,
             kind=KIND_TEXT,
             text=shown,
-            raw=value if shown != value else "",
+            raw=_tooltip(value) if shown != value else "",
             label_title=key,
         )
     # Defensive fallback for legacy or deeper structures: compact JSON text.
@@ -216,7 +227,7 @@ def _free_form_entry(key: str, label: str, value) -> SpecDisplayEntry:
         label=label,
         kind=KIND_TEXT,
         text=Truncator(rendered).chars(TEXT_DISPLAY_LIMIT),
-        raw=rendered,
+        raw=_tooltip(rendered),
         state=STATE_INVALID,
         label_title=key,
     )
@@ -276,7 +287,9 @@ def _core_groups(values: dict, definitions: dict, buckets: list[dict], translato
     groups = []
     for bucket in buckets:
         fieldset = bucket["fieldset"]
-        label = translator.fieldset_label(fieldset) if fieldset is not None else (OTHER_GROUP if labelled else None)
+        label = (
+            translator.fieldset_label(fieldset) if fieldset is not None else (str(OTHER_GROUP) if labelled else None)
+        )
         entries = []
         for _position, _name, key, definition in sorted(bucket["entries"], key=lambda item: (item[0], item[1])):
             entry = build_entry(definition, values[key], translator=translator)
@@ -292,7 +305,7 @@ def _json_text_entry(key: str, label: str, value) -> SpecDisplayEntry:
         label=label,
         kind=KIND_TEXT,
         text=Truncator(rendered).chars(TEXT_DISPLAY_LIMIT),
-        raw=rendered,
+        raw=_tooltip(rendered),
         label_title=key,
     )
 
@@ -366,7 +379,7 @@ def build_component_spec_panel(
     groups.extend(_nested_groups(values, core_keys))
     additional = _additional_entries(values, core_keys)
     if additional:
-        label = ADDITIONAL_SPECIFICATIONS if groups else None
+        label = str(ADDITIONAL_SPECIFICATIONS) if groups else None
         groups.append(SpecGroup(label=label, entries=additional))
     count = sum(len(group.entries) for group in groups)
     visible, collapsed = _split_groups(groups, visible_limit)

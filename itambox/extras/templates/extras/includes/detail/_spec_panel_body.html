@@ -6,7 +6,7 @@
     {% for entry in group.entries %}
       <div class="col-md-6">
         <div class="text-muted small"
-             {% if entry.label_title %} title="{{ entry.label_title }}"{% endif %}>{{ entry.label }}</div>
+             {% if entry.label_title %} title="{{ entry.label_title|truncatechars:300 }}"{% endif %}>{{ entry.label }}</div>
         <div class="fw-semibold">{% include "extras/includes/detail/_spec_value.html" %}</div>
       </div>
     {% endfor %}

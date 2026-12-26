@@ -27,7 +27,7 @@ The component detail view renders `specs` as a **Technical Specifications** pane
 
 - Keys that match the shared core specification vocabulary are shown with the same translated label, canonical unit, choice label, badge and fieldset section as Asset Type specifications.
 - Free-form keys (for example plugin attributes such as `cuda_cores` or `graphics_card_memory_type`) are humanised into readable labels without an unknown-field warning. The original key remains available as the label tooltip.
-- Booleans render as badges, numbers as locale-formatted values, lists as chips and long text is truncated with the full value available as a tooltip.
+- Booleans render as badges, numbers as locale-formatted values, lists as chips and long text is truncated; list chips and tooltips are bounded so large values cannot bloat the detail page.
 - One level of nested objects (for example `{"Memory": {"vram_gb": 48}}`) renders as its own section. Empty values are skipped and unexpected deeper structures render safely as compact JSON text.
 - More than 16 entries are progressively disclosed: the first 16 stay visible and the rest expand through an accessible collapse control.
 
@@ -38,11 +38,13 @@ Writes through the model (`Component.clean()`) and the REST API (`ComponentSeria
 | Rule | Limit |
 | --- | --- |
 | Root value | JSON object; `null` is normalised to `{}` |
-| Keys | Non-empty strings, at most 128 characters (maximum 200 keys) |
+| Keys | Non-empty strings, at most 128 characters (at most 200 keys across all object levels) |
 | Nesting | At most 2 container levels (the root object plus one nested object or list) |
+| Lists | At most 200 items in total |
+| Text values | At most 4096 characters each |
 | Values | Finite JSON values only (no `NaN`, `Infinity` or non-JSON types) |
 
-Valid existing `Component.specs` objects are preserved as stored. A lightweight data migration resets legacy non-object values (for example a bare scalar or list) to `{}` so the structured renderer always has an object root.
+Valid existing `Component.specs` objects are preserved as stored. A lightweight data migration resets legacy non-object values (for example a bare scalar or list) to `{}` so the structured renderer always has an object root. Legacy objects that exceed the write limits remain readable and editable as long as `specs` is unchanged; any write to `specs` must satisfy the rules above.
 
 ### API exposure
 

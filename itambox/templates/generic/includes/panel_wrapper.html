@@ -2,7 +2,11 @@
 <div class="card mb-3 shadow-sm">
   {% if panel.display_label %}
     <div class="card-header border-0 bg-transparent pb-0">
-      <h3 class="card-title text-secondary">{{ panel.display_label }}</h3>
+      <h3 class="card-title text-secondary">
+        {% if panel.icon %}<i class="mdi {{ panel.icon }} me-2 text-primary" aria-hidden="true"></i>{% endif %}
+        {{ panel.display_label }}
+        {% if panel.badge %}<span class="badge bg-blue-lt ms-2">{{ panel.badge }}</span>{% endif %}
+      </h3>
       {% if panel.description %}
         <div class="text-muted small">{{ panel.description }}</div>
       {% endif %}
