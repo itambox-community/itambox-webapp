@@ -83,6 +83,7 @@ DECLARATIONS = {
     # assets
     "assets.asset": _allow(SCOPE_MANAGER, import_=True),
     "assets.assetassignment": _allow(SCOPE_MANAGER),
+    "assets.assetdiscoverylink": _deny(R_SYSTEM, "internal discovery identity mapping managed by the upsert service"),
     "assets.assetdisposal": _allow(SCOPE_MANAGER),
     "assets.assetmaintenance": _allow(SCOPE_MANAGER, import_=True),
     "assets.assetrequest": _allow(SCOPE_MANAGER),
