@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "canonical_python": "3.12",
-  "policy_sha256": "9380bba9b09edfc312c3888c812d3558bbea3aceb62de5de5993c7f77945d0dd",
+  "policy_sha256": "017f9324d292553e6c5f86f39010a36fa290b74c937f090e52091d72c46999eb",
   "cycles": [],
   "layer_exceptions": [],
   "unsupported_cycle_claims": []

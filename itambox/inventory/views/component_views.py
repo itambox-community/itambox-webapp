@@ -1,13 +1,18 @@
+from dataclasses import replace
+
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
+from extras.services.vocabulary_translations import VocabularyTranslator
 from inventory.services import (
     checkin_component,
     create_component_allocation,
     update_component_allocation,
 )
+from inventory.spec_display import build_component_spec_panel
 from itambox.panels import Panel
 from itambox.quick_add import QuickAddMixin
 from itambox.views.generic import (
@@ -50,7 +55,32 @@ class ComponentDetailView(InventoryItemDetailView):
     layout = (
         ((Panel("metrics", _("Metrics Overview")),),),
         ((Panel("info", _("Component Details")),),),
+        ((Panel("specs", _("Technical Specifications")),),),
     )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        translator = VocabularyTranslator(active_locale=get_language())
+        spec_panel = build_component_spec_panel(context["object"].specs, translator=translator)
+        context["spec_panel"] = spec_panel
+        context["layout"] = self._specs_layout(spec_panel)
+        return context
+
+    def _specs_layout(self, spec_panel):
+        """Hide an empty specifications panel and carry its count/icon in the header."""
+        rows = []
+        for row in self.layout:
+            columns = []
+            for column in row:
+                panels = []
+                for panel in column:
+                    if panel.name != "specs":
+                        panels.append(panel)
+                    elif spec_panel:
+                        panels.append(replace(panel, badge=str(spec_panel.count), icon="mdi-chip"))
+                columns.append(tuple(panels))
+            rows.append(tuple(columns))
+        return tuple(rows)
 
 
 class ComponentEditView(ObjectEditView):

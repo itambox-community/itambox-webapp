@@ -36,6 +36,8 @@ class Panel:
     template_name: str = "generic/includes/panel_wrapper.html"
     position: str = "left"
     extra_context: dict = field(default_factory=dict)
+    badge: str = ""
+    icon: str = ""
 
     @property
     def display_label(self):

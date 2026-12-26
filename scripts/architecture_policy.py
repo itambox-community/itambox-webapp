@@ -202,6 +202,8 @@ MODULE_LAYER_OVERRIDES = {
     "assets.specification_adapters": "presentation",
     # Read-only display projection of stored specification values for templates.
     "assets.spec_display": "presentation",
+    # Shared domain-neutral specification display model (re-exported by assets.spec_display).
+    "extras.spec_display": "presentation",
     "assets.customfields": "domain-service",
     "assets.depreciation": "domain-service",
     # GraphQL transport and DTO adapters are domain presentation, even though
@@ -227,6 +229,10 @@ MODULE_LAYER_OVERRIDES = {
     "extras.dashboard.utils": "presentation",
     "extras.management.commands.eventrule_withdrawn_report": "composition",
     "extras.utils": "domain-service",
+    # Component specification display adapter (presentation, reads core definitions).
+    "inventory.spec_display": "presentation",
+    # Structural validator shared by Component.clean() and the REST serializer.
+    "inventory.spec_validation": "domain-model",
     "organization.access": "domain-service",
     "organization.rbac": "domain-service",
     "procurement.management.commands.reconcile_procurement_legacy": "composition",
