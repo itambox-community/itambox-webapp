@@ -6,6 +6,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from core.context import get_current_user
 from core.managers import get_current_tenant
 from core.validators import validate_external_url
 from extras.definition_contract import custom_field_definition_contract_errors
@@ -25,6 +26,7 @@ from extras.models import (
     WebhookEndpoint,
     alert_rule_channel_scope_errors,
 )
+from extras.models.event_catalog import validate_rule_conditions
 from itambox.api.base import BaseModelSerializer
 from itambox.api.fields import ContentTypeField, validate_gfk_content_type_limit, validate_gfk_target_tenant
 from itambox.registry import registry
@@ -35,10 +37,6 @@ from itambox.registry import registry
 # does not persist the mask. Mirrors WebhookEndpoint.secret being write-only.
 _SECRET_CONFIG_HINTS = ("webhook_url", "secret", "password", "token", "api_key", "apikey", "auth")
 _REDACTED_PLACEHOLDER = "•" * 8  # eight bullets
-_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE = _(
-    "Event rule conditions are withdrawn for the 1.0 release. Existing conditions are preserved and remain readable; "
-    "new or changed conditions cannot be submitted."
-)
 
 
 def _is_secret_config_key(key):
@@ -324,20 +322,60 @@ class EventRuleSerializer(BaseModelSerializer):
         valid = {choice[0] for choice in Event.ACTION_CHOICES}
         if not isinstance(value, list):
             raise serializers.ValidationError("events must be a list of action strings.")
-        unknown = [v for v in value if v not in valid]
+        unknown = [
+            item if isinstance(item, str) else repr(item)
+            for item in value
+            if not isinstance(item, str) or item not in valid
+        ]
         if unknown:
             raise serializers.ValidationError(
                 f"Unsupported event action(s): {', '.join(unknown)}. Accepted values: {', '.join(sorted(valid))}."
             )
         return value
 
-    def validate_conditions(self, value: dict[str, object] | None) -> dict[str, object] | None:
-        if self.instance is None:
-            if value:
-                raise serializers.ValidationError(_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE)
-        elif value != self.instance.conditions:
-            raise serializers.ValidationError(_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE)
+    def validate_conditions(self, value: object) -> object:
+        if value is None:
+            return {}
         return value
+
+    def _effective_rule_tenant(self) -> object | None:
+        if self.instance is not None:
+            return self.instance.tenant
+        request = self.context.get("request") if hasattr(self, "context") else None
+        user = getattr(request, "user", None) or get_current_user()
+        if user is not None and getattr(user, "is_superuser", False):
+            # Superuser API creates do not bind a tenant: the rule is system-wide.
+            return None
+        return get_current_tenant()
+
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        attrs = super().validate(attrs)
+        if self.instance is not None and "conditions" not in attrs and "model" not in attrs and "events" not in attrs:
+            return attrs
+        if "conditions" in attrs:
+            conditions = attrs["conditions"]
+        elif self.instance is not None:
+            conditions = self.instance.conditions
+        else:
+            conditions = {}
+        model = attrs.get("model") or (self.instance.model if self.instance is not None else None)
+        events = attrs.get("events")
+        if events is None and self.instance is not None:
+            events = self.instance.events
+        tenant = self._effective_rule_tenant()
+        existing = self.instance.conditions if self.instance is not None else None
+        errors = validate_rule_conditions(
+            conditions,
+            model,
+            events=events,
+            tenant_id=getattr(tenant, "pk", None),
+            tenant_slug=getattr(tenant, "slug", None),
+            existing_conditions=existing,
+            has_existing=self.instance is not None,
+        )
+        if errors:
+            raise serializers.ValidationError({"conditions": errors})
+        return attrs
 
     conditions_withdrawn = serializers.BooleanField(read_only=True)
 

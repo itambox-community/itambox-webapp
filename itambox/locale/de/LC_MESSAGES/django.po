@@ -12960,17 +12960,6 @@ msgstr "Benutzergruppen"
 msgid "Appended to the download filename (without a leading dot)."
 msgstr "Wird an den Dateinamen des Downloads angehängt (ohne führenden Punkt)."
 
-msgid "Conditions are not available for the 1.0 release."
-msgstr "Bedingungen sind in Version 1.0 nicht verfügbar."
-
-msgid ""
-"Conditions are withdrawn for the 1.0 release. Existing conditions are "
-"preserved and remain readable; new or changed conditions cannot be submitted."
-msgstr ""
-"Bedingungen wurden für Version 1.0 zurückgezogen. Bestehende Bedingungen "
-"bleiben erhalten und lesbar; neue oder geänderte Bedingungen können nicht "
-"übermittelt werden."
-
 msgid ""
 "Download the result as a file. Disable to render inline in the browser "
 "(useful for previewing)."
@@ -12978,20 +12967,8 @@ msgstr ""
 "Lädt das Ergebnis als Datei herunter. Deaktivieren Sie diese Option, um es "
 "direkt im Browser anzuzeigen, etwa für eine Vorschau."
 
-msgid ""
-"Event rule conditions are withdrawn for the 1.0 release. Existing conditions "
-"are preserved and remain readable; new or changed conditions cannot be "
-"submitted."
-msgstr ""
-"Bedingungen für Ereignisregeln wurden für Version 1.0 zurückgezogen. "
-"Bestehende Bedingungen bleiben erhalten und lesbar; neue oder geänderte "
-"Bedingungen können nicht übermittelt werden."
-
 msgid "Output"
 msgstr "Ausgabe"
-
-msgid "Read the Event Rule conditions documentation."
-msgstr "Dokumentation zu Bedingungen für Ereignisregeln lesen."
 
 msgid "Save Export Template"
 msgstr "Exportvorlage speichern"
@@ -13756,12 +13733,6 @@ msgstr ""
 "Eine Rolle gehört zu dem Mandanten, in dem sie erstellt wurde, und kann "
 "nicht verschoben werden."
 
-msgid ""
-"A v2 snapshot version is planned, but there is no 1.0 snapshot contract."
-msgstr ""
-"Eine Snapshot-Version v2 ist geplant, für 1.0 gibt es jedoch keinen Snapshot-"
-"Vertrag."
-
 msgid "Access Control / User Groups"
 msgstr "Zugriffssteuerung / Benutzergruppen"
 
@@ -13800,13 +13771,6 @@ msgstr "Zurück zur Gruppe"
 
 msgid "Back to Tenant"
 msgstr "Zurück zum Mandanten"
-
-msgid ""
-"Conditions cannot be evaluated for 1.0 because the v1 event envelope carries "
-"only app_label and model_name."
-msgstr ""
-"Bedingungen können für 1.0 nicht ausgewertet werden, da der v1-"
-"Ereignisumschlag nur app_label und model_name enthält."
 
 msgid "Counts"
 msgstr "Anzahlen"
@@ -13993,9 +13957,6 @@ msgstr "Gespeicherter Geltungsbereich: %(stored)s"
 msgid "Table row selection"
 msgstr "Auswahl von Tabellenzeilen"
 
-msgid "The conditions are preserved and remain readable."
-msgstr "Die Bedingungen bleiben erhalten und lesbar."
-
 #, python-format
 msgid ""
 "The schedule %(schedule)s compiles report data across more than one tenant. "
@@ -14034,9 +13995,6 @@ msgstr ""
 msgid "This account is disabled and cannot currently sign in."
 msgstr "Dieses Konto ist deaktiviert und kann sich derzeit nicht anmelden."
 
-msgid "This rule will not dispatch."
-msgstr "Diese Regel wird nicht ausgeführt."
-
 msgid ""
 "This schedule is single-tenant and does not require a cross-tenant scope "
 "approval."
@@ -14069,9 +14027,6 @@ msgstr "Über Gruppe %(group)s"
 
 msgid "Who Has Access"
 msgstr "Wer hat Zugriff?"
-
-msgid "Withdrawn for 1.0"
-msgstr "Für 1.0 zurückgezogen"
 
 msgid ""
 "Your cross-tenant permission does not cover every tenant in this scope, so "
@@ -17624,3 +17579,38 @@ msgstr "Widersprüchliche dry_run-Werte in Query-String und Request-Body."
 #: itambox/assets/api/discovery.py
 msgid "Invalid discovery upsert request."
 msgstr "Ungültige Discovery-Upsert-Anfrage."
+
+
+msgid "A non-empty conditions object without integer version 1 is withdrawn and fails closed."
+msgstr "Ein nicht leeres Bedingungsobjekt ohne ganzzahlige Version 1 ist zurückgezogen und schlägt geschlossen fehl."
+
+msgid "Legacy conditions without integer version 1 are withdrawn and fail closed."
+msgstr "Altbedingungen ohne ganzzahlige Version 1 sind zurückgezogen und schlagen geschlossen fehl."
+
+msgid "Optional structured conditions JSON (version 1). Leave blank for an unconditional rule. Use match all/any with 1-10 predicates from the field catalog for the target model."
+msgstr "Optionales strukturiertes Bedingungs-JSON (Version 1). Leer lassen für eine bedingungslose Regel. Verwende match all/any mit 1-10 Prädikaten aus dem Feldkatalog des Zielmodells."
+
+msgid "Optional: enter a version 1 conditions document to filter events. Leave blank or {} for every subscribed event."
+msgstr "Optional: Gib ein Bedingungsdokument der Version 1 ein, um Ereignisse zu filtern. Leer lassen oder {} für jedes abonnierte Ereignis."
+
+msgid "Structured version 1"
+msgstr "Strukturierte Version 1"
+
+msgid "The legacy conditions are preserved and remain readable."
+msgstr "Die Altbedingungen bleiben erhalten und lesbar."
+
+msgid "These legacy conditions are preserved read-only in meaning and will not dispatch. Rewrite them as a version 1 document or clear the field to migrate this rule."
+msgstr "Diese Altbedingungen bleiben in ihrer Bedeutung schreibgeschützt erhalten und werden nicht ausgelöst. Schreibe sie als Dokument der Version 1 neu oder leere das Feld, um diese Regel zu migrieren."
+
+msgid "This rule uses version 1 structured conditions validated against the target model field catalog."
+msgstr "Diese Regel verwendet strukturierte Bedingungen der Version 1, geprüft gegen den Feldkatalog des Zielmodells."
+
+msgid "This rule will not dispatch until its conditions are migrated to version 1 or cleared."
+msgstr "Diese Regel wird nicht ausgelöst, bis ihre Bedingungen auf Version 1 migriert oder geleert wurden."
+
+
+msgid "Withdrawn legacy conditions"
+msgstr "Zurückgezogene Altbedingungen"
+
+msgid "Read the Event Rule conditions documentation and field catalog."
+msgstr "Lies die Dokumentation zu Ereignisregel-Bedingungen und den Feldkatalog."

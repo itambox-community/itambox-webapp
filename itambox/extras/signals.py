@@ -18,7 +18,14 @@ from core.mixins import SoftDeleteMixin
 from core.models import ChangeLoggingMixin, Notification
 from core.schedules import SCHEDULED_REPORT_TASK_PATH, remove_schedule
 from extras.models import EventRule, ObjectWatch, ScheduledReport
-from extras.services.events import dispatch_event, invalidate_rule_index
+from extras.services.events import (
+    _resolve_instance_tenant_id,
+    capture_prior_predicate_values,
+    dispatch_event,
+    has_any_fact_capture_rules,
+    has_fact_capture_rules,
+    invalidate_rule_index,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +33,7 @@ logger = logging.getLogger(__name__)
 # INSTALLED_APPS, a module reload) must reconnect the same receiver rather than
 # add a second copy that would double every event and notification.
 _PRE_SAVE_UID = "extras.signals.capture_prior_soft_delete_state.v1"
+_PRE_SAVE_FACTS_UID = "extras.signals.capture_prior_predicate_facts.v1"
 _POST_SAVE_UID = "extras.signals.event_on_save.v1"
 _POST_DELETE_UID = "extras.signals.event_on_delete.v1"
 _RULE_SAVE_UID = "extras.signals.invalidate_rule_index_on_save.v1"
@@ -88,6 +96,37 @@ def capture_prior_soft_delete_state(sender, instance, **kwargs):
     instance._presave_deleted_at = (
         sender._base_manager.filter(pk=instance.pk).values_list("deleted_at", flat=True).first()
     )
+
+
+@receiver(pre_save, dispatch_uid=_PRE_SAVE_FACTS_UID)
+def capture_prior_predicate_facts(sender, instance, **kwargs):
+    """Capture pre-update allowlisted predicate values when a conditional rule needs them.
+
+    The fast path (no conditional rule for the model) returns without querying:
+    the cached rule index is checked in memory before any prior row is read.
+    """
+    instance._presave_fact_values = None
+    if kwargs.get("raw"):
+        return
+    if not issubclass(sender, ChangeLoggingMixin):
+        return
+    if sender.__name__ in _SIGNAL_SKIP_MODELS:
+        return
+    if not _table_exists("extras_event") or not _table_exists("extras_eventrule"):
+        return
+    if instance._state.adding or instance.pk is None:
+        return
+    ct = ContentType.objects.get_for_model(sender)
+    if not has_any_fact_capture_rules(ct.pk):
+        return
+    action, _watch_action = _resolve_save_action(instance, created=False)
+    capture_actions = [action]
+    if sender.__name__ == "AssetAssignment" and not instance.is_active and instance.checked_in_at:
+        capture_actions.append("checkin")
+    tenant_id = _resolve_instance_tenant_id(instance)
+    if not any(has_fact_capture_rules(ct.pk, tenant_id, candidate) for candidate in capture_actions):
+        return
+    instance._presave_fact_values = capture_prior_predicate_values(sender, instance.pk)
 
 
 def _resolve_save_action(instance, created):
