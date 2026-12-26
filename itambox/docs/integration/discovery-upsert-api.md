@@ -163,7 +163,7 @@ Each item must provide at least one match key: `external_id` and/or
 | `cost_center` | string, ≤ 100 | Cost-center slug, resolved in the active tenant only. |
 | `primary_user_upn` | string, ≤ 255 | Holder hint. Stored in the discovery link's facts as `primary_user_upn`, with `primary_user_matched` set by a case-insensitive lookup against tenant `AssetHolder.upn`. Never creates or changes an `AssetAssignment`. |
 | `last_seen_at` | ISO-8601 datetime | Source observation timestamp. Defaults to ingestion time when omitted; naive timestamps are treated as UTC. Heartbeats update the link without creating `ObjectChange` rows. |
-| `facts` | object, ≤ 100 top-level keys and ≤ 64 KiB serialized | Free-form discovery telemetry with finite JSON values. Merged into the link's existing facts; key names in `facts_updated` show what changed. |
+| `facts` | object, ≤ 100 top-level keys and ≤ 64 KiB serialized per item | Free-form discovery telemetry with finite JSON values. Merged into the link's existing facts; key names in `facts_updated` show what changed. The merged facts object must also stay within 100 top-level keys and 64 KiB of serialized JSON. |
 | `specification_patch` | object | `{"set": {<field_key>: <value>}, "clear": [<field_key>, ...]}`. Applied through the canonical specification service, enforcing Asset Type fieldsets, types, required fields and choice sets. Only `set` and `clear` are accepted. |
 | `installed_software` | array, ≤ 2000 entries | Software entries, each with `name` (required, ≤ 255), `publisher` (≤ 255), `version` (≤ 100, defaults to empty), `install_date` (`YYYY-MM-DD`), and `last_seen_at` (ISO-8601; defaults to the item `last_seen_at`). Duplicate `(name, version)` entries within one item are rejected. |
 
@@ -255,7 +255,8 @@ reported in `errors[]` and write nothing for that item. Common causes include:
 - missing required match key (`external_id` and `serial_number` both absent);
 - missing `name` when creating;
 - wrong field types, oversized strings, invalid dates/timestamps, non-finite
-  numbers or non-object `facts`;
+  numbers or non-object `facts`, or merged discovery facts that exceed the key
+  or byte limits;
 - unknown `status`, `asset_role`, `location`, `cost_center`, `category`, or a
   category that contradicts the Asset Type;
 - unknown `manufacturer`/`model` without `create_missing_catalog`;
@@ -421,6 +422,11 @@ touches software on assets not in the request.
 | `"replace"` | Upsert reported rows, then soft-delete prior rows on that asset whose `discovered_by_agent == source` and that are absent from the payload. Rows from manual entry or other sources are never removed. Requires `software.delete_installedsoftware`. |
 | `"ignore"` | Ignore `installed_software` entirely; the result's `software` field is `null`. |
 
+An existing `InstalledSoftware` row whose `discovered_by_agent` is blank
+(manual entry) keeps that blank value even when a discovery sync updates its
+installation date or last-seen timestamp, so a later `replace` sync never
+removes it.
+
 Software catalog resolution:
 
 - Software is looked up by name, case-insensitively, in the active tenant
@@ -471,8 +477,8 @@ after fixing a conflict or validation error, resend only the corrected items.
 |---|---|
 | Items per request | 1–200 (or the deployment's `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE`) |
 | `installed_software` entries per item | 2,000 |
-| `facts` top-level keys per item | 100 |
-| `facts` serialized size per item | 64 KiB (65,536 bytes) |
+| `facts` top-level keys per item (and merged result) | 100 |
+| `facts` serialized size per item (and merged result) | 64 KiB (65,536 bytes) |
 | `source` length / pattern | 2–64 characters, `^[a-z0-9][a-z0-9_-]{1,63}$` |
 | String lengths | `external_id`, `name`, `manufacturer`, `model`, `primary_user_upn`: 255; `serial_number`: 100; `asset_tag`: 50; `category`, `asset_role`, `status`, `location`, `cost_center`: 100; software `name`/`publisher`: 255; software `version`: 100 |
 | Job granularity | Synchronous request; keep batches small enough for the request timeout and throttle budget |
