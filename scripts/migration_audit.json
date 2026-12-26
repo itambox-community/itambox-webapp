@@ -5,7 +5,7 @@
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
       "extras.0008_remove_library_management_kind",
-      "inventory.0002_cross_app_relations",
+      "inventory.0003_normalize_component_specs",
       "licenses.0003_cross_app_relations_late",
       "organization.0002_cross_app_relations",
       "procurement.0002_cross_app_relations",
@@ -204,6 +204,10 @@
       ],
       [
         "inventory.0002_cross_app_relations",
+        "inventory.0003_normalize_component_specs"
+      ],
+      [
+        "inventory.0002_cross_app_relations",
         "procurement.0002_cross_app_relations"
       ],
       [
@@ -372,6 +376,7 @@
       "compliance.0004_signature_provider_configs",
       "core.0005_import_preview",
       "extras.0008_remove_library_management_kind",
+      "inventory.0003_normalize_component_specs",
       "procurement.0002_cross_app_relations",
       "subscriptions.0002_cross_app_relations",
       "users.0002_unique_constraint_names"
@@ -406,6 +411,7 @@
       "extras.0008_remove_library_management_kind",
       "inventory.0001_baseline",
       "inventory.0002_cross_app_relations",
+      "inventory.0003_normalize_component_specs",
       "licenses.0001_baseline",
       "licenses.0002_cross_app_relations",
       "licenses.0003_cross_app_relations_late",
@@ -1350,6 +1356,37 @@
       "run_before": []
     },
     {
+      "dependencies": [
+        "inventory.0002_cross_app_relations"
+      ],
+      "id": "inventory.0003_normalize_component_specs",
+      "operations": {
+        "BtreeGistExtension": {
+          "count": 0
+        },
+        "RunPython": {
+          "with_noop_reverse": 0,
+          "with_reverse": 1,
+          "without_reverse": 0
+        },
+        "RunSQL": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "SeparateDatabaseAndState": {
+          "count": 0
+        },
+        "TrigramExtension": {
+          "count": 0
+        }
+      },
+      "path": "itambox/inventory/migrations/0003_normalize_component_specs.py",
+      "replaces_count": 0,
+      "reviewed_semantics": "Resets legacy non-object Component.specs values (NULL or bare scalar/list) to an empty JSON object so the structured component detail view has an object root; valid JSON objects are untouched, the pass is idempotent and the reverse is a documented no-op.",
+      "run_before": []
+    },
+    {
       "dependencies": [],
       "id": "licenses.0001_baseline",
       "operations": {
@@ -2147,9 +2184,9 @@
   "schema_version": 5,
   "summary": {
     "apps": 11,
-    "migrations": 41,
+    "migrations": 42,
     "replaced_identities": 397,
     "replacing_migrations": 28,
-    "reviewed_custom_migrations": 13
+    "reviewed_custom_migrations": 14
   }
 }

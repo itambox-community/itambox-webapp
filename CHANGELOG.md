@@ -8,6 +8,7 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- **Structured component specifications:** Component detail pages now show a **Technical Specifications** panel that renders `Component.specs` in a two-column grid. Core-vocabulary keys display with translated labels, canonical units, choice badges and fieldset sections; free-form keys are humanised without an unknown-field warning; one level of nested objects becomes its own section; and lists longer than 16 entries expand through an accessible collapse control. `Component.clean()` and the REST serializer validate the JSON object shape, GraphQL `ComponentNode.specs` exposes the object additively, and a data migration normalises legacy non-object values to `{}` while preserving valid stored objects (#1290).
 - **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and every issue form warns reporters not to include secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
 
 ## [1.3.0] - 2026-12-23

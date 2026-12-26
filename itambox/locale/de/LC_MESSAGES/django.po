@@ -17560,6 +17560,45 @@ msgstr "Verwahrungsprotokolle anzeigen"
 msgid "View object change history"
 msgstr "Änderungshistorie des Objekts anzeigen"
 
+msgid "Technical Specifications"
+msgstr "Technische Spezifikationen"
+
+msgid "Additional Specifications"
+msgstr "Zusätzliche Spezifikationen"
+
+msgid "Show all %(count)s specifications"
+msgstr "Alle %(count)s Spezifikationen anzeigen"
+
+msgid "Show fewer"
+msgstr "Weniger anzeigen"
+
+msgid "Specifications must be a JSON object."
+msgstr "Spezifikationen müssen ein JSON-Objekt sein."
+
+msgid "Specification keys must be strings."
+msgstr "Spezifikationsschlüssel müssen Zeichenketten sein."
+
+msgid "Specification keys must not be empty."
+msgstr "Spezifikationsschlüssel dürfen nicht leer sein."
+
+msgid "Specification keys may be at most %(max)s characters long."
+msgstr "Spezifikationsschlüssel dürfen höchstens %(max)s Zeichen lang sein."
+
+msgid "Specifications may contain at most %(max)s keys."
+msgstr "Spezifikationen dürfen höchstens %(max)s Schlüssel enthalten."
+
+msgid "Specifications may be nested at most %(max)s levels deep."
+msgstr "Spezifikationen dürfen höchstens %(max)s Ebenen tief verschachtelt sein."
+
+msgid "Specification values must be finite JSON values."
+msgstr "Spezifikationswerte müssen endliche JSON-Werte sein."
+
+msgid "Specification lists may contain at most %(max)s items."
+msgstr "Spezifikationslisten dürfen höchstens %(max)s Einträge enthalten."
+
+msgid "Specification text values may be at most %(max)s characters long."
+msgstr "Spezifikations-Textwerte dürfen höchstens %(max)s Zeichen lang sein."
+
 msgid "Asset Discovery Link"
 msgstr "Asset-Erkennungslink"
 

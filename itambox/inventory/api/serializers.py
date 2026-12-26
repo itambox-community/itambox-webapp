@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -22,6 +23,7 @@ from inventory.models import (
     Kit,
     KitItem,
 )
+from inventory.spec_validation import validate_component_specs
 from itambox.api.base import BaseModelSerializer
 from organization.api.serializers import AssetHolderSerializer, NestedLocationSerializer, NestedTenantSerializer
 
@@ -445,6 +447,8 @@ class ComponentSerializer(BaseModelSerializer):
     total_stock = serializers.IntegerField(read_only=True)
     total_allocated = serializers.IntegerField(read_only=True)
     available_stock = serializers.IntegerField(read_only=True)
+    # Null is normalized to an empty specifications object by validate_specs().
+    specs = serializers.JSONField(required=False, allow_null=True)
 
     class Meta:
         model = Component
@@ -471,6 +475,12 @@ class ComponentSerializer(BaseModelSerializer):
             "updated_at",
         ]
         brief_fields = ["id", "name", "manufacturer", "part_number"]
+
+    def validate_specs(self, value: object) -> dict[str, object]:
+        try:
+            return validate_component_specs(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
     def get_category(self, obj: Component) -> dict[str, object] | None:
         if obj.category:

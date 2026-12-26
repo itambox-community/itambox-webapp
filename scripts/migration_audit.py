@@ -80,6 +80,11 @@ REVIEWED_SEMANTICS = {
         "Drops a database default that only databases created by earlier prereleases carry, so both histories "
         "converge on one schema; idempotent."
     ),
+    "inventory.0003_normalize_component_specs": (
+        "Resets legacy non-object Component.specs values (NULL or bare scalar/list) to an empty JSON object so the "
+        "structured component detail view has an object root; valid JSON objects are untouched, the pass is "
+        "idempotent and the reverse is a documented no-op."
+    ),
     "users.0002_unique_constraint_names": (
         "Renames hash-suffixed scim_id unique constraints created by earlier prereleases to the canonical "
         "name a fresh install gets; idempotent."

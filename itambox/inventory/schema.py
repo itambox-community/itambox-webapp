@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import strawberry
 import strawberry_django
+from strawberry.scalars import JSON
 
 from assets.schema import CategoryNode, ManufacturerNode, SupplierNode, TenantNode
 from core.graphql_utils import check_permission, paginate_queryset, scoped_queryset, scoped_relation
@@ -117,6 +118,10 @@ class ComponentNode:
     @strawberry.field
     def description(self) -> str | None:
         return self.notes
+
+    @strawberry.field
+    def specs(self) -> JSON:
+        return self.specs or {}
 
 
 @strawberry.type
