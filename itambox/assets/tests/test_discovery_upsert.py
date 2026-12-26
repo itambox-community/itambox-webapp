@@ -766,6 +766,59 @@ class SpecificationAndSoftwareTests(DiscoveryUpsertTestCase):
         installed.refresh_from_db()
         self.assertEqual(installed.install_date, date(2026, 7, 1))
 
+    def test_merge_preserves_manual_software_origin_and_replace_keeps_it(self):
+        created = self.upsert(
+            [
+                {
+                    "external_id": "sw-merge-replace-1",
+                    "serial_number": "SW-MERGE-REPLACE-SN",
+                    "name": "Merge Replace Laptop",
+                    "installed_software": [
+                        {"name": "Manual App", "publisher": "Vendor", "version": "1.0"},
+                    ],
+                }
+            ],
+            create_missing_catalog=True,
+        )["results"][0]
+        asset_id = created["asset_id"]
+        software = Software.objects.get(tenant=self.tenant, name="Manual App")
+        manual_row = InstalledSoftware.objects.create(
+            asset_id=asset_id,
+            software=software,
+            version_detected="manual-1",
+            discovered_by_agent="",
+        )
+
+        merged = self.upsert(
+            [
+                {
+                    "external_id": "sw-merge-replace-1",
+                    "installed_software": [{"name": "Manual App", "version": "manual-1"}],
+                }
+            ],
+            software_sync_mode="merge",
+        )["results"][0]
+        self.assertEqual(merged["software"], {"created": 0, "updated": 0, "unchanged": 1, "removed": 0})
+        manual_row.refresh_from_db()
+        self.assertEqual(manual_row.discovered_by_agent, "")
+
+        replaced = self.upsert(
+            [
+                {
+                    "external_id": "sw-merge-replace-1",
+                    "installed_software": [],
+                }
+            ],
+            software_sync_mode="replace",
+        )["results"][0]
+        self.assertEqual(replaced["software"], {"created": 0, "updated": 0, "unchanged": 0, "removed": 1})
+        manual_row.refresh_from_db()
+        self.assertEqual(manual_row.discovered_by_agent, "")
+        self.assertEqual(
+            list(InstalledSoftware.objects.filter(asset_id=asset_id).values_list("pk", "version_detected")),
+            [(manual_row.pk, "manual-1")],
+        )
+
     def test_software_replace_removes_only_source_rows(self):
         first = self.upsert(
             [
@@ -1129,6 +1182,51 @@ class InputValidationTests(DiscoveryUpsertTestCase):
         self.assertEqual(link.facts["items"], [1, 2.5, None, True])
         self.assertEqual(link.facts["nested"], {"list": [1.5]})
 
+    def test_merged_facts_are_bounded_across_repeated_pushes(self):
+        first_facts = {f"first_{index}": index for index in range(60)}
+        second_facts = {f"second_{index}": index for index in range(60)}
+        created = self.upsert(
+            [
+                {
+                    "external_id": "merged-facts-bound-1",
+                    "serial_number": "MERGED-FACTS-BOUND-SN",
+                    "name": "Merged Facts Bound",
+                    "facts": first_facts,
+                }
+            ]
+        )["results"][0]
+        self.assertEqual(created["action"], "create")
+        link = AssetDiscoveryLink.objects.get(external_id="merged-facts-bound-1")
+        self.assertEqual(len(link.facts), 60)
+
+        updated = self.upsert(
+            [
+                {
+                    "external_id": "merged-facts-bound-1",
+                    "facts": second_facts,
+                }
+            ]
+        )["results"][0]
+        self.assertEqual(updated["action"], "error", updated)
+        self.assertEqual(updated["errors"], ["facts must not contain more than 100 top-level keys."])
+        link.refresh_from_db()
+        self.assertEqual(len(link.facts), 60)
+        self.assertNotIn("second_0", link.facts)
+
+        oversized = self.upsert(
+            [
+                {
+                    "external_id": "merged-facts-bound-1",
+                    "facts": {"blob": "a" * 65000},
+                }
+            ]
+        )["results"][0]
+        self.assertEqual(oversized["action"], "error", oversized)
+        self.assertEqual(oversized["errors"], ["facts must not exceed 65536 bytes of JSON."])
+        link.refresh_from_db()
+        self.assertEqual(len(link.facts), 60)
+        self.assertNotIn("blob", link.facts)
+
     def test_batch_envelope_and_control_validation(self):
         item = {"external_id": "envelope-1", "serial_number": "ENV-SN-1", "name": "Envelope"}
         invalid_calls = [
@@ -1275,6 +1373,36 @@ class ReferenceResolutionTests(DiscoveryUpsertTestCase):
         self.assertEqual({asset.asset_type_id for asset in assets}, {asset_type.pk})
         self.assertEqual(Manufacturer.objects.filter(name="Lenovo").count(), 1)
         self.assertEqual(AssetType.objects.filter(manufacturer=lenovo, model="ThinkPad T14").count(), 1)
+
+    def test_preview_slug_accounts_for_soft_deleted_asset_type(self):
+        deleted_type = AssetType.objects.create(
+            manufacturer=self.manufacturer,
+            model="MacBook Air M4",
+            slug="apple-macbook-air-m4",
+            category=self.category_laptop,
+            asset_role=self.role_laptop,
+        )
+        AssetType.all_objects.filter(pk=deleted_type.pk).update(
+            deleted_at=datetime(2026, 12, 1, tzinfo=dt_timezone.utc)
+        )
+        item = {
+            "external_id": "slug-soft-deleted-1",
+            "serial_number": "SLUG-SOFT-DELETED-SN",
+            "name": "Air M4",
+            "manufacturer": "Apple",
+            "model": "MacBook Air M4",
+            "category": "laptops",
+            "asset_role": "laptop",
+        }
+        preview = self.upsert([item], dry_run=True, create_missing_catalog=True)["results"][0]
+        self.assertEqual(preview["action"], "create", preview)
+        self.assertEqual(preview["changes"]["asset_type"]["to"], "apple-macbook-air-m4-1")
+
+        live = self.upsert([item], create_missing_catalog=True)["results"][0]
+        self.assertEqual(live["action"], "create", live)
+        self.assertEqual(live["changes"]["asset_type"]["to"], "apple-macbook-air-m4-1")
+        created_type = AssetType.objects.get(pk=Asset.objects.get(pk=live["asset_id"]).asset_type_id)
+        self.assertEqual(created_type.slug, "apple-macbook-air-m4-1")
 
     def test_preview_slug_suffixes_when_generated_slug_is_taken(self):
         AssetType.objects.create(
@@ -1564,6 +1692,85 @@ class ProspectiveValidationAndTagPreviewTests(DiscoveryUpsertTestCase):
         global_sequence.refresh_from_db()
         self.assertEqual(global_sequence.next_value, 7)
 
+    def test_batch_dry_run_previews_distinct_asset_tags_per_planned_create(self):
+        sequence = AssetTagSequence.objects.create(
+            tenant=self.tenant,
+            prefix="LAP-",
+            next_value=5,
+            zero_padding=4,
+        )
+        items = [
+            {
+                "external_id": f"batch-preview-{index}",
+                "serial_number": f"BATCH-PREVIEW-SN-{index}",
+                "name": f"Batch Preview {index}",
+                "manufacturer": "Apple",
+                "model": "MacBook Pro 14",
+                "category": "laptops",
+            }
+            for index in (1, 2, 3)
+        ]
+        preview = self.upsert(items, dry_run=True)["results"]
+        self.assertEqual([result["action"] for result in preview], ["create", "create", "create"])
+        self.assertEqual([result["asset_tag"] for result in preview], ["LAP-0005", "LAP-0006", "LAP-0007"])
+        self.assertEqual(
+            [result["changes"]["asset_tag"]["to"] for result in preview],
+            ["LAP-0005", "LAP-0006", "LAP-0007"],
+        )
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.next_value, 5)
+        self.assertEqual(Asset.all_objects.count(), 0)
+
+    def test_batch_dry_run_previews_distinct_global_default_tags(self):
+        items = [
+            {
+                "external_id": f"batch-default-{index}",
+                "serial_number": f"BATCH-DEFAULT-SN-{index}",
+                "name": f"Batch Default {index}",
+            }
+            for index in (1, 2)
+        ]
+        preview = self.upsert(items, dry_run=True)["results"]
+        self.assertEqual([result["action"] for result in preview], ["create", "create"])
+        self.assertEqual([result["asset_tag"] for result in preview], ["ASSET-000001", "ASSET-000002"])
+        self.assertFalse(AssetTagSequence.all_objects.exists())
+
+        live = self.upsert(items)["results"]
+        self.assertEqual([result["asset_tag"] for result in live], ["ASSET-000001", "ASSET-000002"])
+
+    def test_dry_run_and_live_agree_on_invalid_status_for_specification_only_update(self):
+        self.add_custom_field(self.asset_type, "ram_gb")
+        created = self.upsert(
+            [
+                {
+                    "external_id": "spec-invalid-status-1",
+                    "serial_number": "SPEC-INVALID-STATUS-SN",
+                    "name": "Spec Invalid Status",
+                    "manufacturer": "Apple",
+                    "model": "MacBook Pro 14",
+                    "category": "laptops",
+                }
+            ]
+        )["results"][0]
+        asset_id = created["asset_id"]
+        Asset.objects.filter(pk=asset_id).update(status=self.status_deployed)
+        payload = [
+            {
+                "external_id": "spec-invalid-status-1",
+                "specification_patch": {"set": {"ram_gb": "36"}},
+            }
+        ]
+        preview = self.upsert(payload, dry_run=True)["results"][0]
+        self.assertEqual(preview["action"], "conflict", preview)
+        self.assertEqual(preview["conflict"]["code"], "INVALID_STATUS_TRANSITION")
+        self.assertEqual(preview["conflict"]["detail"], "The deployed status is managed by checkout and check-in.")
+
+        live = self.upsert(payload)["results"][0]
+        self.assertEqual(live["action"], "conflict", live)
+        self.assertEqual(live["conflict"]["code"], preview["conflict"]["code"])
+        self.assertEqual(live["conflict"]["detail"], preview["conflict"]["detail"])
+        self.assertEqual(Asset.objects.get(pk=asset_id).custom_field_data, {})
+
 
 class AdvancedSpecificationTests(DiscoveryUpsertTestCase):
     def _create_spec_asset(self, external_id="advanced-spec-1"):
@@ -1745,9 +1952,9 @@ class AdvancedSoftwareTests(DiscoveryUpsertTestCase):
                 }
             ]
         )["results"][0]
-        self.assertEqual(updated["software"], {"created": 0, "updated": 1, "unchanged": 0, "removed": 0})
+        self.assertEqual(updated["software"], {"created": 0, "updated": 0, "unchanged": 1, "removed": 0})
         manual_row.refresh_from_db()
-        self.assertEqual(manual_row.discovered_by_agent, "jamf")
+        self.assertEqual(manual_row.discovered_by_agent, "")
 
         new_versions = self.upsert(
             [

@@ -314,6 +314,7 @@ class _LinkFactsPlan:
     facts: dict
     changed: tuple[str, ...]
     payload_hash: str
+    error: str | None = None
 
 
 @dataclass
@@ -731,7 +732,8 @@ def _preview_unique_slug(model_cls, source: str, *, max_length: int = 255) -> st
     base = (slugify(source) or "auto-slug")[:max_length]
     current = base
     counter = 1
-    while model_cls.objects.filter(slug=current).exists():
+    # unscoped: slug uniqueness must include soft-deleted rows, matching generate_unique_slug.
+    while model_cls._base_manager.filter(slug=current).exists():
         suffix = f"-{counter}"
         current = f"{base[: max_length - len(suffix)]}{suffix}"
         counter += 1
@@ -876,9 +878,30 @@ def _resolve_item_references(
     return refs
 
 
-def _preview_next_asset_tag(category: Category | None, ctx: _Context) -> str:
+@dataclass
+class _TagPreviewReservations:
+    """Track previewed tags per sequence so one batch reports distinct values."""
+
+    next_values: dict[int | None, int] = field(default_factory=dict)
+
+
+def _preview_next_asset_tag(
+    category: Category | None,
+    ctx: _Context,
+    reservations: _TagPreviewReservations | None = None,
+) -> str:
     prospective = SimpleNamespace(tenant_id=ctx.tenant.pk, category=category)
-    return AssetTagSequence.preview_next_tag_for_asset(prospective)
+    if reservations is None:
+        return AssetTagSequence.preview_next_tag_for_asset(prospective)
+    sequence = AssetTagSequence.find_sequence_for_asset(prospective)
+    if sequence is None:
+        # Live allocation creates the global default sequence on first use.
+        next_value = reservations.next_values.get(None, 1)
+        reservations.next_values[None] = next_value + 1
+        return f"ASSET-{next_value:06d}"
+    next_value = reservations.next_values.get(sequence.pk, sequence.next_value)
+    reservations.next_values[sequence.pk] = next_value + 1
+    return f"{sequence.prefix}{next_value:0{sequence.zero_padding}d}"
 
 
 def _validation_error_messages(error: ValidationError) -> list[str]:
@@ -1382,14 +1405,14 @@ def _resolve_planned_software(
     return planned
 
 
-def _software_updates(existing: InstalledSoftware, entry: _NormalizedSoftware, ctx: _Context) -> dict:
+def _software_updates(existing: InstalledSoftware, entry: _NormalizedSoftware) -> dict:
+    # Never adopt a manually recorded row (blank origin) as source-owned: keeping
+    # the blank origin means a later ``replace`` sync never removes it.
     updates: dict = {}
     if entry.install_date is not None and existing.install_date != entry.install_date:
         updates["install_date"] = entry.install_date
     if entry.last_seen_at is not None and existing.last_seen_date != entry.last_seen_at:
         updates["last_seen_date"] = entry.last_seen_at
-    if not existing.discovered_by_agent:
-        updates["discovered_by_agent"] = ctx.source
     return updates
 
 
@@ -1407,7 +1430,6 @@ def _plan_software_entry(
     existing_by_key: Mapping[tuple[int, str], InstalledSoftware],
     planned: _PlannedSoftware,
     plan: _SoftwarePlan,
-    ctx: _Context,
 ) -> tuple[int, str] | None:
     if planned.create:
         plan.entries.append(_SoftwareEntryPlan(entry=entry, planned=planned, existing=None, action="create"))
@@ -1417,7 +1439,7 @@ def _plan_software_entry(
     if existing is None:
         plan.entries.append(_SoftwareEntryPlan(entry=entry, planned=planned, existing=None, action="create"))
         return key
-    updates = _software_updates(existing, entry, ctx)
+    updates = _software_updates(existing, entry)
     plan.entries.append(
         _SoftwareEntryPlan(
             entry=entry,
@@ -1458,7 +1480,7 @@ def _plan_software(item: _NormalizedItem, asset: Asset | None, ctx: _Context, *,
         planned = _resolve_planned_software(entry, planned_by_key, ctx, ctx.perms, plan.errors)
         if planned is None:
             continue
-        key = _plan_software_entry(entry, existing_by_key, planned, plan, ctx)
+        key = _plan_software_entry(entry, existing_by_key, planned, plan)
         if key is not None:
             reported_keys.add(key)
     if ctx.software_sync_mode == "replace":
@@ -1479,6 +1501,21 @@ def _plan_link_facts(item: _NormalizedItem, old_facts: Mapping, ctx: _Context) -
         facts["primary_user_matched"] = matched
     for key, value in item.facts.items():
         facts[key] = _json_friendly(value)
+    if len(facts) > MAX_FACTS_KEYS:
+        return _LinkFactsPlan(
+            facts=facts,
+            changed=(),
+            payload_hash="",
+            error=f"facts must not contain more than {MAX_FACTS_KEYS} top-level keys.",
+        )
+    encoded = json.dumps(facts, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if len(encoded) > MAX_FACTS_BYTES:
+        return _LinkFactsPlan(
+            facts=facts,
+            changed=(),
+            payload_hash="",
+            error=f"facts must not exceed {MAX_FACTS_BYTES} bytes of JSON.",
+        )
     changed: list[str] = []
     for key in sorted(set(facts) | set(old_facts)):
         if key not in old_facts or key not in facts or not json_values_equal(old_facts[key], facts[key]):
@@ -1502,6 +1539,7 @@ def _prospective_asset_validation_conflict(
     updates: Mapping,
     *,
     asset_type_changed: bool,
+    spec_saved: bool = False,
 ) -> str | None:
     """Validate the asset state a matched update will save before mutating.
 
@@ -1511,7 +1549,7 @@ def _prospective_asset_validation_conflict(
     Running the same checks against a copy during planning keeps dry-run and
     live results identical and reports a structured conflict.
     """
-    if not updates and not asset_type_changed:
+    if not updates and not asset_type_changed and not spec_saved:
         return None
     prospective = copy.copy(asset)
     for attribute, value in updates.items():
@@ -1668,7 +1706,13 @@ def _create_changes(
     return changes
 
 
-def _plan_create(item: _NormalizedItem, ctx: _Context, *, lock: bool) -> _ItemPlan:
+def _plan_create(
+    item: _NormalizedItem,
+    ctx: _Context,
+    *,
+    lock: bool,
+    tag_reservations: _TagPreviewReservations | None = None,
+) -> _ItemPlan:
     ctx.perms.require("assets.add_asset")
     refs = _resolve_item_references(item, None, ctx, is_create=True)
     errors = list(refs.errors)
@@ -1684,9 +1728,11 @@ def _plan_create(item: _NormalizedItem, ctx: _Context, *, lock: bool) -> _ItemPl
     software_plan = _plan_software(item, None, ctx, lock=lock)
     if software_plan is not None and software_plan.errors:
         return _error_plan(item, software_plan.errors)
-    type_category = refs.asset_type.existing.category if refs.asset_type and refs.asset_type.existing else refs.category
-    preview_tag = item.asset_tag or _preview_next_asset_tag(type_category, ctx)
     facts_plan = _plan_link_facts(item, {}, ctx)
+    if facts_plan.error is not None:
+        return _error_plan(item, [facts_plan.error])
+    type_category = refs.asset_type.existing.category if refs.asset_type and refs.asset_type.existing else refs.category
+    preview_tag = item.asset_tag or _preview_next_asset_tag(type_category, ctx, tag_reservations)
     return _ItemPlan(
         item=item,
         action="create",
@@ -1732,6 +1778,8 @@ def _plan_matched(item: _NormalizedItem, match: _MatchResult, ctx: _Context, *, 
     if software_plan is not None and software_plan.errors:
         return _error_plan(item, software_plan.errors, asset=asset)
     facts_plan = _plan_link_facts(item, dict(link.facts) if link is not None else {}, ctx)
+    if facts_plan.error is not None:
+        return _error_plan(item, [facts_plan.error], asset=asset)
     link_create = link is None
     link_external_id = (match.link_external_id or item.external_id or item.serial_number) if link_create else None
     new_hash = facts_plan.payload_hash
@@ -1757,6 +1805,7 @@ def _plan_matched(item: _NormalizedItem, match: _MatchResult, ctx: _Context, *, 
         asset,
         updates,
         asset_type_changed=type_changed,
+        spec_saved=spec_plan.apply,
     )
     if prospective_conflict is not None:
         return _conflict_plan(item, "INVALID_STATUS_TRANSITION", prospective_conflict)
@@ -1789,6 +1838,7 @@ def _build_plan(
     *,
     lock: bool,
     duplicate_reasons: Sequence[str] | None = None,
+    tag_reservations: _TagPreviewReservations | None = None,
 ) -> _ItemPlan:
     if item.errors:
         return _error_plan(item, list(item.errors))
@@ -1800,7 +1850,7 @@ def _build_plan(
     if match.outcome == "skipped":
         return _ItemPlan(item=item, action="skipped")
     if match.outcome == "create":
-        return _plan_create(item, ctx, lock=lock)
+        return _plan_create(item, ctx, lock=lock, tag_reservations=tag_reservations)
     return _plan_matched(item, match, ctx, lock=lock)
 
 
@@ -1829,7 +1879,11 @@ def _duplicate_reasons(items: Sequence[_NormalizedItem]) -> dict[int, list[str]]
 
 def _plan_batch(items: Sequence[_NormalizedItem], ctx: _Context) -> list[_ItemPlan]:
     duplicates = _duplicate_reasons(items)
-    return [_build_plan(item, ctx, lock=False, duplicate_reasons=duplicates.get(item.index)) for item in items]
+    reservations = _TagPreviewReservations()
+    return [
+        _build_plan(item, ctx, lock=False, duplicate_reasons=duplicates.get(item.index), tag_reservations=reservations)
+        for item in items
+    ]
 
 
 # ── Persistence helpers ─────────────────────────────────────────────────────
@@ -2228,8 +2282,15 @@ def _execute_plans_atomic(
                         raise _RollbackBatch(results)
     except _RollbackBatch:
         if failed_at is not None:
+            reservations = _TagPreviewReservations()
             for item in items[failed_at + 1 :]:
-                plan = _build_plan(item, ctx, lock=False, duplicate_reasons=duplicates.get(item.index))
+                plan = _build_plan(
+                    item,
+                    ctx,
+                    lock=False,
+                    duplicate_reasons=duplicates.get(item.index),
+                    tag_reservations=reservations,
+                )
                 results.append(_plan_to_result(plan))
         return results
     return results
