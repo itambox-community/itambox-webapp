@@ -1755,6 +1755,63 @@ def _plan_create(
     )
 
 
+def _matched_link_materiality(
+    item: _NormalizedItem,
+    match: _MatchResult,
+    link: AssetDiscoveryLink | None,
+    facts_plan: _LinkFactsPlan,
+) -> tuple[bool, str | None, str, bool]:
+    link_create = link is None
+    if link_create:
+        link_external_id = match.link_external_id or item.external_id or item.serial_number
+    else:
+        link_external_id = None
+    new_hash = facts_plan.payload_hash
+    hash_changed = link is not None and link.last_payload_hash != new_hash
+    link_material = link_create or bool(facts_plan.changed) or hash_changed
+    return link_create, link_external_id, new_hash, link_material
+
+
+def _disposed_asset_conflict(
+    item: _NormalizedItem,
+    match: _MatchResult,
+    asset: Asset,
+    *,
+    substantive: bool,
+) -> _ItemPlan | None:
+    if not substantive:
+        return None
+    matched_field = "external_id" if match.matched_by == "external_id" else "serial_number"
+    return _conflict_plan(
+        item,
+        "DISPOSED_ASSET_IMMUTABLE",
+        f"Asset #{asset.pk} is disposed and cannot be modified.",
+        [_candidate(asset, matched_field)],
+    )
+
+
+def _matched_conflict_check(
+    item: _NormalizedItem,
+    asset: Asset,
+    *,
+    updates: Mapping,
+    type_changed: bool,
+    spec_plan: _SpecPlan,
+    field_conflict: tuple[str, str] | None,
+) -> _ItemPlan | None:
+    if field_conflict is not None:
+        return _conflict_plan(item, field_conflict[0], field_conflict[1])
+    prospective_conflict = _prospective_asset_validation_conflict(
+        asset,
+        updates,
+        asset_type_changed=type_changed,
+        spec_saved=spec_plan.apply,
+    )
+    if prospective_conflict is not None:
+        return _conflict_plan(item, "INVALID_STATUS_TRANSITION", prospective_conflict)
+    return None
+
+
 def _plan_matched(item: _NormalizedItem, match: _MatchResult, ctx: _Context, *, lock: bool) -> _ItemPlan:
     ctx.perms.require("assets.change_asset")
     asset = match.asset
@@ -1780,11 +1837,7 @@ def _plan_matched(item: _NormalizedItem, match: _MatchResult, ctx: _Context, *, 
     facts_plan = _plan_link_facts(item, dict(link.facts) if link is not None else {}, ctx)
     if facts_plan.error is not None:
         return _error_plan(item, [facts_plan.error], asset=asset)
-    link_create = link is None
-    link_external_id = (match.link_external_id or item.external_id or item.serial_number) if link_create else None
-    new_hash = facts_plan.payload_hash
-    hash_changed = link is not None and link.last_payload_hash != new_hash
-    link_material = link_create or bool(facts_plan.changed) or hash_changed
+    link_create, link_external_id, new_hash, link_material = _matched_link_materiality(item, match, link, facts_plan)
     software_mutation = software_plan is not None and (
         software_plan.created or software_plan.updated or software_plan.removed
     )
@@ -1792,23 +1845,19 @@ def _plan_matched(item: _NormalizedItem, match: _MatchResult, ctx: _Context, *, 
     warnings: list[str] = []
     if asset.is_disposed:
         warnings.append("matched_disposed_asset")
-        if substantive:
-            return _conflict_plan(
-                item,
-                "DISPOSED_ASSET_IMMUTABLE",
-                f"Asset #{asset.pk} is disposed and cannot be modified.",
-                [_candidate(asset, "external_id" if match.matched_by == "external_id" else "serial_number")],
-            )
-    if field_conflict is not None:
-        return _conflict_plan(item, field_conflict[0], field_conflict[1])
-    prospective_conflict = _prospective_asset_validation_conflict(
+        disposal_conflict = _disposed_asset_conflict(item, match, asset, substantive=substantive)
+        if disposal_conflict is not None:
+            return disposal_conflict
+    conflict_check = _matched_conflict_check(
+        item,
         asset,
-        updates,
-        asset_type_changed=type_changed,
-        spec_saved=spec_plan.apply,
+        updates=updates,
+        type_changed=type_changed,
+        spec_plan=spec_plan,
+        field_conflict=field_conflict,
     )
-    if prospective_conflict is not None:
-        return _conflict_plan(item, "INVALID_STATUS_TRANSITION", prospective_conflict)
+    if conflict_check is not None:
+        return conflict_check
     material = bool(changes or spec_plan.apply or link_material or software_mutation)
     return _ItemPlan(
         item=item,
