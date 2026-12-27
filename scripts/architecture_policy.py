@@ -168,6 +168,11 @@ LAYER_KEYWORDS = {
 PLATFORM_LAYER_PREFIXES = {
     "core": "kernel",
     "core.auth": "integration",
+    # Dry-run connection testers reuse the integration-layer auth backends and
+    # clients (OIDC/SAML/LDAP/discovery probes); the kernel residual may not
+    # import the integration layer (R-K2), so the #1258 design places this
+    # module in platform-service, which the matrix permits to import both.
+    "core.config_diagnostics": "platform-service",
     "core.events": "platform-service",
     "core.forms": "presentation",
     "core.importers": "integration",
