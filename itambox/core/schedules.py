@@ -26,6 +26,7 @@ instead of racing into a lost or duplicated row.
 import logging
 import zlib
 
+from croniter import croniter
 from django.db import DEFAULT_DB_ALIAS, connections, transaction
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,26 @@ SCHEDULED_REPORT_TASK_PATH = "extras.tasks.reports.generate_scheduled_report_tas
 
 #: Schedule kwarg the worker reads to claim each intended occurrence.
 SCHEDULED_REPORT_FIRE_KWARG = "intended_fire_at"
+
+
+def valid_cron_expression(value):
+    """Whether ``value`` is a valid five-field cron expression.
+
+    django-q2 ``CRON`` schedules carry classic five-field expressions; the
+    bundled croniter also accepts six/seven-field variants (seconds/year), so
+    the field count is enforced explicitly before the expression is expanded.
+    Never raises: any non-string or malformed input simply returns ``False``.
+    """
+    if not isinstance(value, str):
+        return False
+    expression = value.strip()
+    if len(expression.split()) != 5:
+        return False
+    try:
+        croniter.expand(expression)
+    except ValueError:
+        return False
+    return True
 
 
 def _advisory_lock_key(func, name):

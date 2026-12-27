@@ -41,6 +41,7 @@ from .integration_config_views import (
     TenantIntegrationConfigDetailView,
     TenantIntegrationConfigEditView,
     TenantIntegrationConfigTestView,
+    TenantIntegrationDryRunSyncView,
     TenantIntegrationsTabView,
 )
 from .location_views import (
@@ -223,6 +224,7 @@ __all__ = [
     "TenantIntegrationConfigDetailView",
     "TenantIntegrationConfigEditView",
     "TenantIntegrationConfigTestView",
+    "TenantIntegrationDryRunSyncView",
     "TenantIntegrationsTabView",
     "TenantListView",
     "TenantManagedTenantsTabView",

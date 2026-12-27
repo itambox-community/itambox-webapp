@@ -1,8 +1,17 @@
 from django.apps import AppConfig
+from django.db import DEFAULT_DB_ALIAS, connections
+from django.db.migrations.recorder import MigrationRecorder
+from django.db.models.signals import post_migrate
 from django.utils.translation import gettext_lazy as _
 
 from itambox.labels import LabelField, LabelSpec, label_registry
 from itambox.registry import registry
+
+#: The env-managed Intune schedule reconciliation runs only once the django-q2
+#: schema carrying the ``Schedule`` table is applied on the database being
+#: migrated, so a half-migrated database never gains rows it cannot serve.
+INTUNE_SCHEDULE_PREREQUISITE = ("django_q", "0001_initial")
+INTUNE_SCHEDULE_DISPATCH_UID = "assets.apps.reconcile_env_intune_schedules.v1"
 
 
 class AssetsConfig(AppConfig):
@@ -133,3 +142,32 @@ class AssetsConfig(AppConfig):
                 legacy_scheme="asset",
             ),
         )
+
+        # ready() must stay query-free: the applied-migration probe below belongs
+        # to the post_migrate handler, never to app loading.
+        post_migrate.connect(
+            self._reconcile_env_intune_schedules,
+            sender=self,
+            dispatch_uid=INTUNE_SCHEDULE_DISPATCH_UID,
+            weak=False,
+        )
+
+    def _reconcile_env_intune_schedules(self, sender, using=DEFAULT_DB_ALIAS, **kwargs):
+        """Align django-q2 Intune sync schedules with env-managed configs.
+
+        Idempotent: repeated migrate runs keep exactly one schedule row per
+        env-pinned tenant with a valid ``schedule_cron`` and remove rows whose
+        tenant is gone, tombstoned, or no longer env-pinned with a cron.
+        UI-managed schedules are owned by the Admin Config UI and untouched.
+        """
+        connection = connections[using]
+        recorder = MigrationRecorder(connection)
+        if not recorder.has_table():
+            return
+        app, name = INTUNE_SCHEDULE_PREREQUISITE
+        if not recorder.migration_qs.filter(app=app, name=name).exists():
+            return
+        # inline import: app-registry: the task module loads after the app registry is ready
+        from assets.tasks.intune_sync import reconcile_env_intune_schedules
+
+        reconcile_env_intune_schedules(using=using)

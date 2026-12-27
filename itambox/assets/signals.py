@@ -1,4 +1,4 @@
-from django.db import models, transaction
+from django.db import DEFAULT_DB_ALIAS, models, transaction
 from django.db.models import signals as model_signals
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -11,8 +11,9 @@ from assets.services.request_fulfillment import (
     claim_target_request_id,
     complete_request_from_checkout,
 )
+from assets.tasks.intune_sync import remove_intune_schedule_for_tenant
 from extras.services.events import dispatch_event
-from organization.models import AssetHolder
+from organization.models import AssetHolder, Tenant
 
 
 @receiver(model_signals.post_migrate, dispatch_uid="assets.ensure_canonical_missing_status")
@@ -159,3 +160,17 @@ def auto_fulfill_asset_requests(sender, instance, created, **kwargs):
                         f"Child request unit fulfilled via assignment #{instance.pk}; no group handover booked.",
                     )
                     parent.save(update_fields=["status", "responded_by", "response_date", "response_notes"])
+
+
+# -- Intune schedule cleanup on tenant tombstone -------------------------------
+# Soft-deleting a tenant never fires post_delete (SoftDeleteMixin.delete saves
+# a deleted_at timestamp), so the schedule removal hooks post_save and acts only
+# on the tombstone transition, mirroring the resource-grant tombstone cleanup.
+_INTUNE_SCHEDULE_CLEANUP_UID = "assets.signals.remove_intune_schedule_on_tenant_tombstone.v1"
+
+
+@receiver(post_save, sender=Tenant, dispatch_uid=_INTUNE_SCHEDULE_CLEANUP_UID)
+def remove_intune_schedule_on_tenant_tombstone(sender, instance, **kwargs):
+    """Soft-deleting a tenant removes its django-q2 Intune sync schedule."""
+    if getattr(instance, "deleted_at", None) is not None:
+        remove_intune_schedule_for_tenant(instance.pk, using=kwargs.get("using") or DEFAULT_DB_ALIAS)
