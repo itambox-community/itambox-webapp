@@ -96,6 +96,18 @@
           {% if row.last_test_message %}<span class="ms-1">{{ row.last_test_message }}</span>{% endif %}
         </p>
       {% endif %}
+      {% if config_type == "intune" %}
+        <h4 class="subheader mb-2">{% translate "Scheduled sync" %}</h4>
+        {% if intune_schedule %}
+          <p class="text-muted small mb-0">
+            <span class="badge bg-green-lt">{% translate "Registered" %}</span>
+            <code class="ms-1">{{ intune_schedule.cron }}</code>
+            <span class="ms-1">· {% translate "Next run" %}: {{ intune_schedule.next_run|date:"Y-m-d H:i" }}</span>
+          </p>
+        {% else %}
+          <p class="text-muted small mb-0">{% translate "No recurring schedule is registered for this tenant." %}</p>
+        {% endif %}
+      {% endif %}
     </div>
     <div class="card-footer d-flex flex-wrap gap-2">
       {% if can_change and not status.read_only %}
@@ -120,6 +132,18 @@
           <i class="mdi mdi-stethoscope"></i>
           {% translate "Test Connection" %}
         </button>
+      {% endif %}
+      {% if config_type == "intune" and can_change and intune_sync_configured %}
+        <form method="post"
+              action="{% url 'organization:tenant_integration_dry_run_sync' pk=tenant.pk config_type=config_type %}"
+              hx-boost="false"
+              data-no-dirty-track="true">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary">
+            <i class="mdi mdi-play-circle-outline"></i>
+            {% translate "Run Dry-Run Sync" %}
+          </button>
+        </form>
       {% endif %}
       {% if can_delete and status.row_pk and not status.read_only %}
         <a href="{% url 'organization:tenant_integration_config_delete' pk=tenant.pk config_type=config_type %}"

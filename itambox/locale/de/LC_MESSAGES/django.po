@@ -18286,3 +18286,49 @@ msgid "This configuration changed concurrently; please review your input and sav
 msgstr ""
 "Diese Konfiguration wurde zwischenzeitlich geändert; bitte überprüfe deine "
 "Eingaben und speichere erneut."
+
+msgid "An Intune sync is already queued or running for this tenant."
+msgstr "Für diesen Mandanten ist bereits eine Intune-Synchronisierung eingeplant oder läuft."
+
+msgid "Dry-run Intune sync enqueued (Job #%(pk)s)."
+msgstr "Intune-Probelauf-Synchronisierung eingeplant (Job #%(pk)s)."
+
+msgid "Dry-run sync is only available for the Intune connector."
+msgstr "Die Probelauf-Synchronisierung ist nur für den Intune-Connector verfügbar."
+
+msgid "Enable scheduled sync"
+msgstr "Geplante Synchronisierung aktivieren"
+
+msgid "Enter a valid five-field cron expression, e.g. '0 3 * * *'."
+msgstr "Gib einen gültigen Cron-Ausdruck mit fünf Feldern ein, z. B. '0 3 * * *'."
+
+msgid ""
+"Five-field cron expression for the scheduled sync, e.g. '0 3 * * *' "
+"(nightly at 03:00)."
+msgstr ""
+"Cron-Ausdruck mit fünf Feldern für die geplante Synchronisierung, z. B. "
+"'0 3 * * *' (nächtlich um 03:00 Uhr)."
+
+msgid "No enabled Intune configuration exists for this tenant."
+msgstr "Für diesen Mandanten existiert keine aktivierte Intune-Konfiguration."
+
+msgid "No recurring schedule is registered for this tenant."
+msgstr "Für diesen Mandanten ist kein wiederkehrender Zeitplan registriert."
+
+msgid "Registered"
+msgstr "Registriert"
+
+msgid "Run Dry-Run Sync"
+msgstr "Probelauf-Synchronisierung starten"
+
+msgid "Run the Intune sync automatically on a recurring django-q2 schedule."
+msgstr "Führt die Intune-Synchronisierung automatisch nach einem wiederkehrenden django-q2-Zeitplan aus."
+
+msgid "Schedule cron"
+msgstr "Zeitplan-Cron"
+
+msgid "Scheduled sync"
+msgstr "Geplante Synchronisierung"
+
+msgid "You do not have permission to run a sync for this integration configuration."
+msgstr "Du hast keine Berechtigung, eine Synchronisierung für diese Integrationskonfiguration auszuführen."

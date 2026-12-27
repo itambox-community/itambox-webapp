@@ -16,17 +16,25 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django_q.tasks import async_task
 
+from assets.tasks.intune_sync import (
+    INTUNE_JOB_NAME_PREFIX,
+    intune_schedule_row,
+    intune_sync_run_guard,
+    reconcile_intune_schedule,
+    remove_intune_schedule_for_tenant,
+)
 from core import config_store
 from core.choices import IntegrationConfigType
 from core.config_diagnostics import DiagnosticCheck, DiagnosticResult, record_test_result, run_diagnostics
 from core.crypto import is_using_derived_encryption_key
 from core.managers import Scope
-from core.models import TenantIntegrationConfig
+from core.models import Job, TenantIntegrationConfig
 from itambox.ratelimit import is_rate_limited
 from organization.forms.integration_config_forms import FORM_BY_CONFIG_TYPE, LoginDiscoveryConfigForm, _is_empty
 from organization.models import Tenant
@@ -249,7 +257,7 @@ class TenantIntegrationBaseView(LoginRequiredMixin, View):
 
     def detail_context(self, *, error=None, notice=None):
         items, secrets = self.display_settings()
-        return {
+        context = {
             "tenant": self.tenant,
             "config_type": self.config_type,
             "config_label": CONFIG_TYPE_LABELS.get(self.config_type, self.config_type),
@@ -264,6 +272,14 @@ class TenantIntegrationBaseView(LoginRequiredMixin, View):
             "can_delete": self.can_delete(),
             "encryption_warning": is_using_derived_encryption_key(),
         }
+        if self.config_type == config_store.CONFIG_INTUNE:
+            context.update(
+                {
+                    "intune_schedule": intune_schedule_row(self.tenant.pk),
+                    "intune_sync_configured": self.resolved.configured and self.resolved.enabled,
+                }
+            )
+        return context
 
     def env_conflict_response(self, request):
         """``409 Conflict`` for any mutation against an environment-pinned entry."""
@@ -358,6 +374,12 @@ class TenantIntegrationConfigEditView(TenantIntegrationBaseView):
                 row.save()
                 if isinstance(form, LoginDiscoveryConfigForm):
                     form.sync_login_domains(row)
+                if self.config_type == config_store.CONFIG_INTUNE:
+                    # Defer the schedule registration to the commit so a
+                    # rolled-back save never leaves a schedule pointing at a
+                    # configuration that does not exist.
+                    tenant = self.tenant
+                    transaction.on_commit(lambda: reconcile_intune_schedule(tenant, row))
         except ValidationError as exc:
             # Only the login-domain sync raises here, after the save; the
             # atomic block has already rolled the row save back.
@@ -406,6 +428,9 @@ class TenantIntegrationConfigDeleteView(TenantIntegrationBaseView):
             for claim in row.login_domains.all():
                 claim.delete()
             row.delete()
+            if self.config_type == config_store.CONFIG_INTUNE:
+                tenant_pk = self.tenant.pk
+                transaction.on_commit(lambda: remove_intune_schedule_for_tenant(tenant_pk))
         messages.success(request, _("Integration configuration deleted."))
         return redirect("organization:integration_overview")
 
@@ -511,3 +536,58 @@ class TenantIntegrationConfigTestView(TenantIntegrationBaseView):
                 ),
             ),
         )
+
+
+class TenantIntegrationDryRunSyncView(TenantIntegrationBaseView):
+    """POST-only "Run Dry-Run Sync" action for the Intune connector (#1258 WP4).
+
+    Enqueues ``sync_tenant_intune(..., dry_run=True)`` against the saved
+    configuration — environment-pinned or UI-managed; the run itself performs
+    no writes. The per-tenant run guard refuses the enqueue while another
+    Intune sync job is still pending or running, so repeated clicks never
+    stack duplicate jobs. Authorization anchors at the exact target tenant,
+    and the enqueue fires on transaction commit so the created ``Job`` row is
+    always visible to the worker.
+    """
+
+    def post(self, request, *args, **kwargs):
+        self.check_view_permission()
+        if self.config_type != config_store.CONFIG_INTUNE:
+            raise Http404(_("Dry-run sync is only available for the Intune connector."))
+        if not self.can_change():
+            raise PermissionDenied(_("You do not have permission to run a sync for this integration configuration."))
+        if not self.resolved.configured or not self.resolved.enabled:
+            messages.error(request, _("No enabled Intune configuration exists for this tenant."))
+            return redirect(self.detail_url())
+        tenant = self.tenant
+        with intune_sync_run_guard(tenant.pk) as may_start:
+            if not may_start:
+                messages.error(request, _("An Intune sync is already queued or running for this tenant."))
+                return redirect(self.detail_url())
+            job = Job.objects.create(
+                name=f"{INTUNE_JOB_NAME_PREFIX}{tenant.slug}",
+                tenant=tenant,
+                data={"tenant_slug": tenant.slug, "dry_run": True},
+            )
+            tenant_id, user_id, job_id = tenant.pk, request.user.pk, job.pk
+
+            def _enqueue():
+                async_task(
+                    "assets.tasks.intune_sync.sync_tenant_intune",
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    job_id=job_id,
+                    dry_run=True,
+                )
+
+            transaction.on_commit(_enqueue)
+        messages.success(request, _("Dry-run Intune sync enqueued (Job #%(pk)s).") % {"pk": job.pk})
+        try:
+            redirect_url = reverse("job_detail", kwargs={"pk": job.pk})
+        except NoReverseMatch:
+            redirect_url = self.detail_url()
+        if request.headers.get("HX-Request") or getattr(request, "htmx", False):
+            response = HttpResponse()
+            response["HX-Redirect"] = redirect_url
+            return response
+        return redirect(redirect_url)

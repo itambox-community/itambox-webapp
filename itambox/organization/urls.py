@@ -79,6 +79,11 @@ urlpatterns = [
         views.TenantIntegrationConfigTestView.as_view(),
         name="tenant_integration_config_test",
     ),
+    path(
+        "tenants/<int:pk>/integrations/<str:config_type>/dry-run-sync/",
+        views.TenantIntegrationDryRunSyncView.as_view(),
+        name="tenant_integration_dry_run_sync",
+    ),
     # Asset Holders
     path("asset-holders/", views.AssetHolderListView.as_view(), name="assetholder_list"),
     path("asset-holders/add/", views.AssetHolderEditView.as_view(), name="assetholder_create"),

@@ -13,10 +13,12 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from assets.tasks.intune_sync import DEFAULT_INTUNE_SCHEDULE_CRON
 from core import config_store
 from core.email_domains import normalize_domain
 from core.forms.integration_config_forms import IntegrationConfigFormBase, _is_empty
 from core.models import TenantLoginDomain
+from core.schedules import valid_cron_expression
 
 _SECRET_WIDGET = forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"})
 _JSON_WIDGET = forms.Textarea(attrs={"rows": 4, "class": "font-monospace"})
@@ -338,11 +340,31 @@ class IntuneConfigForm(IntegrationConfigFormBase):
         label=_("Sync software"),
         help_text=_("Also discover installed software reported by Intune."),
     )
+    schedule_enabled = forms.BooleanField(
+        required=False,
+        initial=False,
+        label=_("Enable scheduled sync"),
+        help_text=_("Run the Intune sync automatically on a recurring django-q2 schedule."),
+    )
+    schedule_cron = forms.CharField(
+        required=False,
+        initial=DEFAULT_INTUNE_SCHEDULE_CRON,
+        label=_("Schedule cron"),
+        help_text=_("Five-field cron expression for the scheduled sync, e.g. '0 3 * * *' (nightly at 03:00)."),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if "CLIENT_SECRET" not in self._stored_secret_keys():
             self.fields["client_secret"].required = True
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("schedule_enabled"):
+            cron = cleaned.get("schedule_cron") or DEFAULT_INTUNE_SCHEDULE_CRON
+            if not valid_cron_expression(cron):
+                self.add_error("schedule_cron", _("Enter a valid five-field cron expression, e.g. '0 3 * * *'."))
+        return cleaned
 
 
 class LoginDiscoveryConfigForm(IntegrationConfigFormBase):
