@@ -236,13 +236,21 @@ def _merge_stored_secrets(config_type, tenant_slug, payload):
     if not resolved.configured or not isinstance(resolved.data, dict):
         return merged
     for key in secret_keys:
-        for candidate in (key, key.lower()):
-            if candidate in merged and merged[candidate] not in (None, ""):
-                break
-        else:
-            stored = _payload_setting(resolved.data, key)
-            if stored not in (None, ""):
-                merged[key] = stored
+        candidates = tuple(dict.fromkeys((key, key.lower(), key.upper())))
+        if any(candidate in merged and merged[candidate] not in (None, "") for candidate in candidates):
+            continue
+        stored_key = next((candidate for candidate in candidates if candidate in resolved.data), None)
+        if stored_key is None:
+            continue
+        stored = resolved.data[stored_key]
+        if stored in (None, ""):
+            continue
+        # Runtime consumers read the resolved mapping directly, so preserve its
+        # key case (Intune uses lowercase, OIDC/LDAP uppercase) and remove blank
+        # aliases that could otherwise shadow the resolved value.
+        for candidate in candidates:
+            merged.pop(candidate, None)
+        merged[stored_key] = stored
     return merged
 
 

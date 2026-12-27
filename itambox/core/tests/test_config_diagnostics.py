@@ -615,6 +615,18 @@ class StoredSecretResolutionTests(TestCase):
     def setUp(self):
         self.tenant = Tenant.objects.create(name="Acme Corp", slug="acme")
 
+    def _run_intune_blank_secret(self, payload):
+        from assets.models import StatusLabel
+
+        StatusLabel.objects.get_or_create(name="Deployable", defaults={"slug": "deployable"})
+        with patch("core.config_diagnostics.requests") as mock_requests:
+            mock_requests.post.return_value = _response(200, {"access_token": "fresh-token"})
+            mock_requests.get.return_value = _response(200, {"value": []})
+            result = config_diagnostics.run_diagnostics(
+                config_store.CONFIG_INTUNE, payload, tenant_slug="acme", probe_network=True
+            )
+        return result, mock_requests
+
     def test_blank_secret_resolves_from_database_row_in_memory(self):
         row = TenantIntegrationConfig.objects.create(
             tenant=self.tenant,
@@ -638,6 +650,47 @@ class StoredSecretResolutionTests(TestCase):
         )
         self.assertTrue(result.passed, result.summary())
         self.assertNotIn("test-secret", _all_messages(result))
+
+    def test_intune_blank_secret_resolves_from_database_row_in_memory(self):
+        row = TenantIntegrationConfig.objects.create(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_INTUNE,
+            settings_data={key: value for key, value in INTUNE_CONFIG.items() if key != "client_secret"},
+        )
+        row.set_secrets({"client_secret": "stored-intune-db-secret"})
+        row.save()
+        payload = dict(INTUNE_CONFIG, client_secret="")
+
+        result, mock_requests = self._run_intune_blank_secret(payload)
+
+        self.assertTrue(result.passed, result.summary())
+        self.assertEqual(mock_requests.post.call_args.kwargs["data"]["client_secret"], "stored-intune-db-secret")
+        self.assertEqual(payload["client_secret"], "")
+        self.assertNotIn("stored-intune-db-secret", _all_messages(result))
+
+    @override_settings(ITAMBOX_TENANT_INTUNE_CONFIGS={"acme": INTUNE_CONFIG})
+    def test_intune_blank_secret_resolves_from_environment_entry(self):
+        payload = dict(INTUNE_CONFIG, client_secret="")
+
+        result, mock_requests = self._run_intune_blank_secret(payload)
+
+        self.assertTrue(result.passed, result.summary())
+        self.assertEqual(mock_requests.post.call_args.kwargs["data"]["client_secret"], "intune-secret")
+        self.assertEqual(payload["client_secret"], "")
+        self.assertNotIn("intune-secret", _all_messages(result))
+
+    @override_settings(ITAMBOX_TENANT_INTUNE_CONFIGS={"acme": dict(INTUNE_CONFIG, client_secret="")})
+    def test_intune_blank_secret_does_not_resolve_a_blank_stored_secret(self):
+        payload = dict(INTUNE_CONFIG, client_secret="")
+        with patch("core.config_diagnostics.requests") as mock_requests:
+            result = config_diagnostics.run_diagnostics(
+                config_store.CONFIG_INTUNE, payload, tenant_slug="acme", probe_network=True
+            )
+
+        self.assertFalse(result.passed)
+        self.assertEqual(_check(result, "intune.required_fields").status, config_diagnostics.STATUS_FAILED)
+        mock_requests.post.assert_not_called()
+        mock_requests.get.assert_not_called()
 
     def test_typed_secret_wins_over_stored_secret(self):
         row = TenantIntegrationConfig.objects.create(
