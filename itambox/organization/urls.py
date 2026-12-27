@@ -56,6 +56,29 @@ urlpatterns = [
     path("tenants/<int:pk>/access/", views.TenantAccessView.as_view(), name="tenant_access"),
     path("tenants/<int:pk>/managed/", views.TenantManagedTenantsTabView.as_view(), name="tenant_managed_tenants_tab"),
     path("tenants/<int:pk>/ldap-sync/", views.tenant_ldap_sync, name="tenant_ldap_sync"),
+    # Integration configuration (Admin Config UI)
+    path("integrations/", views.IntegrationOverviewView.as_view(), name="integration_overview"),
+    path("tenants/<int:pk>/integrations/", views.TenantIntegrationsTabView.as_view(), name="tenant_integrations_tab"),
+    path(
+        "tenants/<int:pk>/integrations/<str:config_type>/",
+        views.TenantIntegrationConfigDetailView.as_view(),
+        name="tenant_integration_config_detail",
+    ),
+    path(
+        "tenants/<int:pk>/integrations/<str:config_type>/edit/",
+        views.TenantIntegrationConfigEditView.as_view(),
+        name="tenant_integration_config_edit",
+    ),
+    path(
+        "tenants/<int:pk>/integrations/<str:config_type>/delete/",
+        views.TenantIntegrationConfigDeleteView.as_view(),
+        name="tenant_integration_config_delete",
+    ),
+    path(
+        "tenants/<int:pk>/integrations/<str:config_type>/test/",
+        views.TenantIntegrationConfigTestView.as_view(),
+        name="tenant_integration_config_test",
+    ),
     # Asset Holders
     path("asset-holders/", views.AssetHolderListView.as_view(), name="assetholder_list"),
     path("asset-holders/add/", views.AssetHolderEditView.as_view(), name="assetholder_create"),
