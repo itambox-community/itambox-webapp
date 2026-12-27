@@ -23,6 +23,7 @@ from django.core.exceptions import ValidationError
 from django.core.mail import BadHeaderError, EmailMessage, get_connection
 from django.utils.translation import gettext_lazy as _
 
+from core.chat_adapters import ChatMessage, build_slack_block_kit, build_teams_adaptive_card
 from core.context import get_current_request_id, get_current_tenant, get_current_user
 from core.models import EmailSettings, Notification
 from core.tenant_scope import tenant_notification_recipients
@@ -119,17 +120,34 @@ def _post_pinned(webhook_url, payload):
         return None
 
 
-def _send_slack_notification(webhook_url, message_text, title=None):
+def _chat_message(subject, body, metadata):
+    """Build the neutral chat message from subject/body plus optional metadata.
+
+    ``metadata`` is an optional mapping carrying ``severity``, ``facts``,
+    ``deep_link_url``, ``deep_link_label`` and ``footer``; anything unrecognised
+    or wrongly typed is ignored so legacy callers keep working unchanged.
+    """
+    metadata = metadata if isinstance(metadata, Mapping) else {}
+    severity = metadata.get("severity")
+    facts = metadata.get("facts")
+    deep_link_url = metadata.get("deep_link_url")
+    deep_link_label = metadata.get("deep_link_label")
+    footer = metadata.get("footer")
+    return ChatMessage(
+        title=str(subject or ""),
+        summary=str(body or ""),
+        severity=severity if isinstance(severity, str) else "",
+        facts=facts if isinstance(facts, (Mapping, list, tuple)) else None,
+        deep_link_url=deep_link_url if isinstance(deep_link_url, str) else None,
+        deep_link_label=deep_link_label if isinstance(deep_link_label, str) and deep_link_label else "View in ITAMbox",
+        footer=footer if isinstance(footer, str) else "",
+    )
+
+
+def _send_slack_notification(webhook_url, message_text, title=None, *, metadata=None):
     operation = "slack.deliver"
     context = delivery_log_context(operation, endpoint=webhook_url)
-    payload = {
-        "text": message_text,
-    }
-    if title:
-        payload["blocks"] = [
-            {"type": "header", "text": {"type": "plain_text", "text": title}},
-            {"type": "section", "text": {"type": "mrkdwn", "text": message_text}},
-        ]
+    payload = build_slack_block_kit(_chat_message(title, message_text, metadata))
     try:
         response = _post_pinned(webhook_url, payload)
         if response is None:
@@ -150,17 +168,10 @@ def _send_slack_notification(webhook_url, message_text, title=None):
         return DeliveryResult(operation, DeliveryDisposition.RETRYABLE)
 
 
-def _send_teams_notification(webhook_url, message_text, title=None):
+def _send_teams_notification(webhook_url, message_text, title=None, *, metadata=None):
     operation = "teams.deliver"
     context = delivery_log_context(operation, endpoint=webhook_url)
-    payload = {
-        "@type": "MessageCard",
-        "@context": "https://schema.org/extensions",
-        "summary": title or message_text[:80],
-        "themeColor": "0076D7",
-        "title": title or str(_("ITAMbox Notification")),
-        "text": message_text,
-    }
+    payload = build_teams_adaptive_card(_chat_message(title, message_text, metadata))
     try:
         response = _post_pinned(webhook_url, payload)
         if response is None:
@@ -311,13 +322,17 @@ def _resolve_in_app_recipients(channel):
     return list(User.objects.filter(is_staff=True, is_active=True))
 
 
-def send_notification_to_channel(channel: NotificationChannelRef, subject, body):
+def send_notification_to_channel(channel: NotificationChannelRef, subject, body, *, metadata=None):
     """Deliver a notification via the given structural channel.
 
     Supported channel types are the closed ``NOTIFICATION_CHANNEL_TYPES``
     vocabulary: email, in_app, slack, teams. Webhooks are NOT an alert-delivery
     channel; they belong to the EventRule system. Returns a typed result whose
     truth value preserves the historical success contract.
+
+    ``metadata`` is an optional backward-compatible mapping for the chat
+    transports (``severity``, ``facts``, ``deep_link_url``, ``deep_link_label``,
+    ``footer``); email and in-app deliveries ignore it.
     """
     channel_type = getattr(channel, "channel_type", None)
     if channel_type not in NOTIFICATION_CHANNEL_TYPES:
@@ -331,6 +346,7 @@ def send_notification_to_channel(channel: NotificationChannelRef, subject, body)
             webhook_url=channel.config.get("webhook_url", ""),
             message_text=body,
             title=subject,
+            metadata=metadata,
         )
 
     if channel_type == CHANNEL_TYPE_TEAMS:
@@ -338,6 +354,7 @@ def send_notification_to_channel(channel: NotificationChannelRef, subject, body)
             webhook_url=channel.config.get("webhook_url", ""),
             message_text=body,
             title=subject,
+            metadata=metadata,
         )
 
     if channel_type == CHANNEL_TYPE_EMAIL:

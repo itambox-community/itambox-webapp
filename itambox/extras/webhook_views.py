@@ -16,7 +16,7 @@ from django.views.generic import View
 from django_tables2 import RequestConfig
 
 from core.events import _send_slack_notification, _send_teams_notification
-from core.http import request_pinned, webhook_target_kind
+from core.http import request_pinned, resolve_payload_format
 from core.managers import Scope
 from core.validators import validate_external_url
 from core.worker_status import get_worker_status
@@ -170,10 +170,12 @@ class WebhookEndpointEditView(ObjectEditView):
         try:
             test_payload = str(_("Test notification from ITAMbox"))
             test_title = str(_("ITAMbox Test"))
-            target_kind = webhook_target_kind(url)
-            if target_kind == "slack":
+            # Honour the format chosen in the form; "auto" (or an absent value)
+            # keeps the historical host-based detection.
+            payload_format = resolve_payload_format(request.POST.get("payload_format", ""), url)
+            if payload_format == "slack":
                 success = _send_slack_notification(url, test_payload, test_title)
-            elif target_kind == "teams":
+            elif payload_format == "teams":
                 success = _send_teams_notification(url, test_payload, test_title)
             else:
                 response = request_pinned(

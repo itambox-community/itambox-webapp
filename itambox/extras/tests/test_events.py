@@ -453,7 +453,7 @@ class EventsSystemTestCase(TransactionTestCase):
         uuid.UUID(payload["delivery_id"])
 
     @patch("core.http.request_pinned")
-    def test_webhook_envelope_is_present_in_platform_payloads(self, mock_request_pinned):
+    def test_webhook_chat_payloads_carry_correlation_in_card_footer(self, mock_request_pinned):
         mock_response = MagicMock(status_code=200)
         mock_request_pinned.return_value = mock_response
 
@@ -513,21 +513,30 @@ class EventsSystemTestCase(TransactionTestCase):
             send_webhook_task(assertions=assertions, attempt=0)
 
             payload = mock_request_pinned.call_args.kwargs["json"]
-            self.assertEqual(payload["schema_version"], 1)
-            self.assertEqual(payload["event_id"], event.pk)
-            self.assertEqual(payload["delivery_id"], str(delivery.delivery_id))
-            self.assertEqual(payload["attempt"], 1)
-            self.assertEqual(payload["tenant"], tenant.pk)
-            self.assertEqual(payload["text"], f"Event: create on manufacturer (ID: {index})")
             if index == 1:
+                # Auto-detected Slack target: enriched Block Kit with the text
+                # fallback; correlation metadata lives in the context footer.
                 self.assertIn("text", payload)
+                self.assertIn("blocks", payload)
                 self.assertNotIn("@type", payload)
+                self.assertEqual(payload["text"], f"Event: create on manufacturer (ID: {index})")
+                block_types = [block["type"] for block in payload["blocks"]]
+                self.assertIn("header", block_types)
+                self.assertIn("context", block_types)
+                footer = payload["blocks"][-1]["elements"][0]["text"]
+                self.assertIn(str(event.pk), footer)
             else:
-                self.assertEqual(payload["@type"], "MessageCard")
-                self.assertEqual(payload["@context"], "https://schema.org/extensions")
-                self.assertEqual(payload["summary"], f"Event: create on manufacturer (ID: {index})")
-                self.assertEqual(payload["themeColor"], "0076D7")
-                self.assertEqual(payload["title"], "ITAMbox Notification")
+                # Auto-detected Teams target: Adaptive Card envelope whose
+                # top-level keys are strictly type + attachments.
+                self.assertEqual(set(payload), {"type", "attachments"})
+                self.assertEqual(payload["type"], "message")
+                card = payload["attachments"][0]["content"]
+                self.assertEqual(card["type"], "AdaptiveCard")
+                self.assertEqual(card["version"], "1.4")
+                body_types = [block["type"] for block in card["body"]]
+                self.assertIn("FactSet", body_types)
+                footer = card["body"][-1]["text"]
+                self.assertIn(str(event.pk), footer)
 
     @patch("core.http.request_pinned")
     def test_webhook_tenant_comes_from_object_not_ambient_context(self, mock_request_pinned):

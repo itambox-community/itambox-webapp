@@ -225,7 +225,7 @@ class DeliveryContractTests(TestCase):
                 self.assertTrue(result.user_visible)
                 response.raise_for_status.assert_not_called()
 
-    def test_slack_without_title_sends_plain_text_payload(self):
+    def test_slack_without_title_keeps_text_fallback_and_skips_header(self):
         channel = SimpleNamespace(
             channel_type="slack",
             config={"webhook_url": "https://example.com/hook"},
@@ -236,7 +236,13 @@ class DeliveryContractTests(TestCase):
             result = send_notification_to_channel(channel, "", "plain body")
 
         self.assertEqual(result.disposition, DeliveryDisposition.SUCCESS)
-        self.assertEqual(request_pinned.call_args.kwargs["json"], {"text": "plain body"})
+        payload = request_pinned.call_args.kwargs["json"]
+        self.assertEqual(payload["text"], "plain body")
+        # No title means no header block (Slack rejects empty header text);
+        # the summary still renders as a section.
+        block_types = [block["type"] for block in payload["blocks"]]
+        self.assertNotIn("header", block_types)
+        self.assertIn("section", block_types)
 
     def test_slack_and_teams_transport_failures_are_retryable(self):
         for channel_type in ("slack", "teams"):

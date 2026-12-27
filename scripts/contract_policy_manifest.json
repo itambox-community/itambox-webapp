@@ -111,6 +111,12 @@
       "summary",
       "detailed"
     ],
+    "extras.WebhookEndpoint.PAYLOAD_FORMAT_CHOICES": [
+      "auto",
+      "standard",
+      "slack",
+      "teams"
+    ],
     "extras.AlertRule.ALERT_TYPE_CHOICES": [
       "low_stock",
       "upcoming_eol",

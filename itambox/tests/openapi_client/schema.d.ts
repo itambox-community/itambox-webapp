@@ -6380,6 +6380,15 @@ export interface components {
       target_url?: string;
       http_method?: components["schemas"]["HttpMethodEnum"];
       /**
+       * @description Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, Slack Block Kit, or Microsoft Teams Adaptive Card.
+       *
+       * * `auto` - Automatic (detect from URL)
+       * * `standard` - Standard JSON envelope
+       * * `slack` - Slack Block Kit
+       * * `teams` - Microsoft Teams Adaptive Card
+       */
+      payload_format?: components["schemas"]["WebhookPayloadFormatEnum"];
+      /**
        * @description Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
        *
        * * `metadata` - Metadata only
@@ -7474,6 +7483,16 @@ export interface components {
        */
       target_payload_profile: components["schemas"]["WebhookPayloadProfileEnum"];
       target_payload_profile_display: string;
+      /**
+       * @description Immutable payload format snapshotted when this delivery was created.
+       *
+       * * `auto` - Automatic (detect from URL)
+       * * `standard` - Standard JSON envelope
+       * * `slack` - Slack Block Kit
+       * * `teams` - Microsoft Teams Adaptive Card
+       */
+      target_payload_format: components["schemas"]["WebhookPayloadFormatEnum"];
+      target_payload_format_display: string;
       redelivered_from: number | null;
       redelivered_by: number | null;
       redelivered_by_username: string | null;
@@ -7515,6 +7534,16 @@ export interface components {
       http_method?: components["schemas"]["HttpMethodEnum"];
       http_method_display: string;
       /**
+       * @description Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, Slack Block Kit, or Microsoft Teams Adaptive Card.
+       *
+       * * `auto` - Automatic (detect from URL)
+       * * `standard` - Standard JSON envelope
+       * * `slack` - Slack Block Kit
+       * * `teams` - Microsoft Teams Adaptive Card
+       */
+      payload_format?: components["schemas"]["WebhookPayloadFormatEnum"];
+      payload_format_display: string;
+      /**
        * @description Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
        *
        * * `metadata` - Metadata only
@@ -7540,6 +7569,15 @@ export interface components {
       target_url: string;
       http_method?: components["schemas"]["HttpMethodEnum"];
       /**
+       * @description Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, Slack Block Kit, or Microsoft Teams Adaptive Card.
+       *
+       * * `auto` - Automatic (detect from URL)
+       * * `standard` - Standard JSON envelope
+       * * `slack` - Slack Block Kit
+       * * `teams` - Microsoft Teams Adaptive Card
+       */
+      payload_format?: components["schemas"]["WebhookPayloadFormatEnum"];
+      /**
        * @description Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed.
        *
        * * `metadata` - Metadata only
@@ -7555,6 +7593,14 @@ export interface components {
       /** @description Backoff in seconds between retries */
       retry_backoff?: number;
     };
+    /**
+     * @description * `auto` - Automatic (detect from URL)
+     * * `standard` - Standard JSON envelope
+     * * `slack` - Slack Block Kit
+     * * `teams` - Microsoft Teams Adaptive Card
+     * @enum {string}
+     */
+    WebhookPayloadFormatEnum: "auto" | "standard" | "slack" | "teams";
     /**
      * @description * `metadata` - Metadata only
      * * `summary` - Curated summary

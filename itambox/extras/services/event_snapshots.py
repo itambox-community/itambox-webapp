@@ -33,6 +33,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.urls import NoReverseMatch
 
+from core.chat_adapters import validate_deep_link
 from extras.models import WebhookEndpoint
 
 PAYLOAD_PROFILE_METADATA = WebhookEndpoint.PAYLOAD_PROFILE_METADATA
@@ -40,6 +41,15 @@ PAYLOAD_PROFILE_SUMMARY = WebhookEndpoint.PAYLOAD_PROFILE_SUMMARY
 PAYLOAD_PROFILE_DETAILED = WebhookEndpoint.PAYLOAD_PROFILE_DETAILED
 SNAPSHOT_PROFILES = frozenset({PAYLOAD_PROFILE_SUMMARY, PAYLOAD_PROFILE_DETAILED})
 VALID_PAYLOAD_PROFILES = frozenset({PAYLOAD_PROFILE_METADATA, PAYLOAD_PROFILE_SUMMARY, PAYLOAD_PROFILE_DETAILED})
+
+PAYLOAD_FORMAT_AUTO = WebhookEndpoint.PAYLOAD_FORMAT_AUTO
+PAYLOAD_FORMAT_STANDARD = WebhookEndpoint.PAYLOAD_FORMAT_STANDARD
+PAYLOAD_FORMAT_SLACK = WebhookEndpoint.PAYLOAD_FORMAT_SLACK
+PAYLOAD_FORMAT_TEAMS = WebhookEndpoint.PAYLOAD_FORMAT_TEAMS
+VALID_PAYLOAD_FORMATS = frozenset(
+    {PAYLOAD_FORMAT_AUTO, PAYLOAD_FORMAT_STANDARD, PAYLOAD_FORMAT_SLACK, PAYLOAD_FORMAT_TEAMS}
+)
+CHAT_PAYLOAD_FORMATS = frozenset({PAYLOAD_FORMAT_SLACK, PAYLOAD_FORMAT_TEAMS})
 
 MAX_SNAPSHOT_BYTES = 16 * 1024
 MAX_SNAPSHOT_STRING = 512
@@ -521,23 +531,47 @@ def normalize_payload_profile(value: Any) -> str | None:
     return value if value in VALID_PAYLOAD_PROFILES else None
 
 
+def normalize_payload_format(value: Any) -> str | None:
+    """Return ``value`` when it names a known payload format, else ``None``."""
+    return value if value in VALID_PAYLOAD_FORMATS else None
+
+
 def endpoint_payload_profile(endpoint: Any) -> str:
     value = getattr(endpoint, "payload_profile", PAYLOAD_PROFILE_METADATA)
     return value if value in VALID_PAYLOAD_PROFILES else PAYLOAD_PROFILE_METADATA
 
 
+def endpoint_payload_format(endpoint: Any) -> str:
+    value = getattr(endpoint, "payload_format", PAYLOAD_FORMAT_AUTO)
+    return value if value in VALID_PAYLOAD_FORMATS else PAYLOAD_FORMAT_AUTO
+
+
 def endpoint_requires_snapshot(endpoint: Any) -> bool:
     """Whether an event targeted at ``endpoint`` needs a curated object snapshot.
 
-    Non-metadata payload profiles always do. Chat adapters (introduced by their
-    own payload format) render structured cards instead of the metadata-only
-    envelope and therefore need one as well.
+    Non-metadata payload profiles always do. Chat adapters render structured
+    cards instead of the metadata-only envelope and therefore need one as
+    well — both for an explicit chat ``payload_format`` and for ``auto``
+    endpoints whose URL host detection resolves to a chat target, so the
+    emission-time capture matches the send-time format resolution.
     """
     if endpoint is None:
         return False
     if endpoint_payload_profile(endpoint) != PAYLOAD_PROFILE_METADATA:
         return True
-    return getattr(endpoint, "payload_format", "auto") in {"slack", "teams"}
+    payload_format = endpoint_payload_format(endpoint)
+    if payload_format in CHAT_PAYLOAD_FORMATS:
+        return True
+    if payload_format != PAYLOAD_FORMAT_AUTO:
+        return False
+    url = getattr(endpoint, "url", None)
+    if not isinstance(url, str) or not url:
+        return False
+    # inline import: heavy-import: core.http pulls in requests; keep the
+    # event-emission import path (signals -> services) light.
+    from core.http import webhook_target_kind
+
+    return webhook_target_kind(url) in CHAT_PAYLOAD_FORMATS
 
 
 # -- Value cleaning ----------------------------------------------------------
@@ -880,3 +914,88 @@ def test_payload_data(profile: str) -> dict[str, Any]:
         "object": obj,
         "changes": dict(_SAMPLE_CHANGES),
     }
+
+
+# -- Chat card projection ------------------------------------------------------
+
+CHAT_FACTS_LIMIT = 20
+
+
+def _chat_label(key: str) -> str:
+    """Humanize a snapshot field name for display on a chat card."""
+    return key.replace("_", " ").capitalize()
+
+
+def _chat_value(value: Any) -> str | None:
+    """Flatten one snapshot value into a single-line display string."""
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        # Curated references carry {"slug", "name"} or {"id", "name"} shapes.
+        for preferred in ("name", "slug", "display"):
+            text = value.get(preferred)
+            if isinstance(text, str) and text:
+                return text
+        return None
+    if isinstance(value, (list, tuple)):
+        parts = [str(item) for item in value if item is not None]
+        return ", ".join(parts) if parts else None
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    text = str(value)
+    return text or None
+
+
+def _chat_change_facts(changes: Any, facts: list[tuple[str, str]], limit: int) -> None:
+    """Append ``from → to`` change facts (the point of an update notification)."""
+    if not isinstance(changes, dict):
+        return
+    for key, change in changes.items():
+        if not isinstance(key, str) or not isinstance(change, dict):
+            continue
+        old = _chat_value(change.get("from"))
+        new = _chat_value(change.get("to"))
+        if old is not None and new is not None and old != new:
+            facts.append((_chat_label(key), f"{old} → {new}"))
+        elif new is not None:
+            facts.append((_chat_label(key), new))
+        if len(facts) >= limit:
+            return
+
+
+def _chat_object_facts(obj: Any, facts: list[tuple[str, str]], limit: int) -> None:
+    """Append object field facts in stored (JSONB key) order."""
+    if not isinstance(obj, dict):
+        return
+    for key, value in obj.items():
+        if not isinstance(key, str) or key in _ESSENTIAL_FIELDS:
+            continue
+        text = _chat_value(value)
+        if text:
+            facts.append((_chat_label(key), text))
+        if len(facts) >= limit:
+            return
+
+
+def chat_facts_from_snapshot(snapshot: Any, *, limit: int = CHAT_FACTS_LIMIT) -> list[tuple[str, str]]:
+    """Flatten a stored (already sanitized) snapshot into chat card facts.
+
+    Changes render first, followed by the object fields in stored order.
+    Note the stored order is the JSONB key order, not the projector order;
+    the chat builders cap the fact count as a second line of defence. The
+    object identity (``id``/``display``) is skipped — the card title and
+    summary already name the object.
+    """
+    if not isinstance(snapshot, dict):
+        return []
+    facts: list[tuple[str, str]] = []
+    _chat_change_facts(snapshot.get("changes"), facts, limit)
+    _chat_object_facts(snapshot.get("object"), facts, limit)
+    return facts[:limit]
+
+
+def chat_deep_link_from_snapshot(snapshot: Any) -> str | None:
+    """Return the snapshot's object deep link when it is an http(s) URL."""
+    if not isinstance(snapshot, dict):
+        return None
+    return validate_deep_link(snapshot.get("object_url"))

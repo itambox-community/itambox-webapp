@@ -41,7 +41,33 @@ def webhook_target_kind(url):
         return "teams"
     if host == "outlook.office.com" and parts.path.startswith("/webhook"):
         return "teams"
+    # Teams Workflows (Power Automate) post to per-environment hosts; the
+    # workflow path segment distinguishes them from unrelated logic apps.
+    if (host == "logic.azure.com" or host.endswith(".logic.azure.com")) and "/workflows/" in parts.path.lower():
+        return "teams"
+    if host == "environment.api.powerplatform.com" or host.endswith(".environment.api.powerplatform.com"):
+        return "teams"
     return None
+
+
+PAYLOAD_FORMAT_AUTO = "auto"
+PAYLOAD_FORMAT_STANDARD = "standard"
+PAYLOAD_FORMAT_SLACK = "slack"
+PAYLOAD_FORMAT_TEAMS = "teams"
+EXPLICIT_PAYLOAD_FORMATS = frozenset({PAYLOAD_FORMAT_STANDARD, PAYLOAD_FORMAT_SLACK, PAYLOAD_FORMAT_TEAMS})
+
+
+def resolve_payload_format(configured, url):
+    """Resolve a configured payload format against a target URL.
+
+    An explicit ``standard``/``slack``/``teams`` choice wins (custom hosts,
+    regional relays). ``auto`` — or any unrecognised value, which fails closed
+    to detection rather than to a chat format — falls back to host-based
+    detection and finally to the standard JSON envelope.
+    """
+    if configured in EXPLICIT_PAYLOAD_FORMATS:
+        return configured
+    return webhook_target_kind(url) or PAYLOAD_FORMAT_STANDARD
 
 
 class _PinnedSNIAdapter(HTTPAdapter):

@@ -153,6 +153,15 @@ ENUM_SOURCES = (
         CLASS_STABLE,
     ),
     _enum(
+        "extras.WebhookEndpoint.PAYLOAD_FORMAT_CHOICES",
+        "itambox/extras/models/events.py",
+        "WebhookEndpoint",
+        "PAYLOAD_FORMAT_CHOICES",
+        KIND_PAIRS,
+        OPEN,
+        CLASS_STABLE,
+    ),
+    _enum(
         "extras.AlertRule.ALERT_TYPE_CHOICES",
         "itambox/extras/models/alerts.py",
         "AlertRule",

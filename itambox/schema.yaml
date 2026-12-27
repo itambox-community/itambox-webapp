@@ -49621,6 +49621,16 @@ components:
           maxLength: 2000
         http_method:
           $ref: '#/components/schemas/HttpMethodEnum'
+        payload_format:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadFormatEnum'
+          description: |-
+            Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, Slack Block Kit, or Microsoft Teams Adaptive Card.
+
+            * `auto` - Automatic (detect from URL)
+            * `standard` - Standard JSON envelope
+            * `slack` - Slack Block Kit
+            * `teams` - Microsoft Teams Adaptive Card
         payload_profile:
           allOf:
           - $ref: '#/components/schemas/WebhookPayloadProfileEnum'
@@ -52192,6 +52202,20 @@ components:
         target_payload_profile_display:
           type: string
           readOnly: true
+        target_payload_format:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadFormatEnum'
+          readOnly: true
+          description: |-
+            Immutable payload format snapshotted when this delivery was created.
+
+            * `auto` - Automatic (detect from URL)
+            * `standard` - Standard JSON envelope
+            * `slack` - Slack Block Kit
+            * `teams` - Microsoft Teams Adaptive Card
+        target_payload_format_display:
+          type: string
+          readOnly: true
         redelivered_from:
           type: integer
           readOnly: true
@@ -52262,6 +52286,8 @@ components:
       - redelivered_from
       - response_code
       - status
+      - target_payload_format
+      - target_payload_format_display
       - target_payload_profile
       - target_payload_profile_display
       - tenant
@@ -52314,6 +52340,19 @@ components:
         http_method_display:
           type: string
           readOnly: true
+        payload_format:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadFormatEnum'
+          description: |-
+            Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, Slack Block Kit, or Microsoft Teams Adaptive Card.
+
+            * `auto` - Automatic (detect from URL)
+            * `standard` - Standard JSON envelope
+            * `slack` - Slack Block Kit
+            * `teams` - Microsoft Teams Adaptive Card
+        payload_format_display:
+          type: string
+          readOnly: true
         payload_profile:
           allOf:
           - $ref: '#/components/schemas/WebhookPayloadProfileEnum'
@@ -52352,6 +52391,7 @@ components:
       - http_method_display
       - id
       - name
+      - payload_format_display
       - payload_profile_display
       - target_url
       - updated_at
@@ -52370,6 +52410,16 @@ components:
           maxLength: 2000
         http_method:
           $ref: '#/components/schemas/HttpMethodEnum'
+        payload_format:
+          allOf:
+          - $ref: '#/components/schemas/WebhookPayloadFormatEnum'
+          description: |-
+            Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, Slack Block Kit, or Microsoft Teams Adaptive Card.
+
+            * `auto` - Automatic (detect from URL)
+            * `standard` - Standard JSON envelope
+            * `slack` - Slack Block Kit
+            * `teams` - Microsoft Teams Adaptive Card
         payload_profile:
           allOf:
           - $ref: '#/components/schemas/WebhookPayloadProfileEnum'
@@ -52398,6 +52448,18 @@ components:
       required:
       - name
       - target_url
+    WebhookPayloadFormatEnum:
+      enum:
+      - auto
+      - standard
+      - slack
+      - teams
+      type: string
+      description: |-
+        * `auto` - Automatic (detect from URL)
+        * `standard` - Standard JSON envelope
+        * `slack` - Slack Block Kit
+        * `teams` - Microsoft Teams Adaptive Card
     WebhookPayloadProfileEnum:
       enum:
       - metadata

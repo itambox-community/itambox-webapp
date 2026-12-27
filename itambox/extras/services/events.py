@@ -37,8 +37,10 @@ from extras.services.event_catalog import (
     version1_document_is_valid,
 )
 from extras.services.event_snapshots import (
+    PAYLOAD_FORMAT_AUTO,
     PAYLOAD_PROFILE_METADATA,
     build_event_snapshot,
+    endpoint_payload_format,
     endpoint_payload_profile,
     endpoint_requires_snapshot,
 )
@@ -99,16 +101,16 @@ def _actionable(rule):
     return is_versioned_conditions(conditions) and version1_document_is_valid(conditions, rule.model)
 
 
-def _webhook_profile_column_ready():
-    """Whether the current WebhookEndpoint table has the 0010 profile column.
+def _webhook_payload_columns_ready():
+    """Which optional WebhookEndpoint payload columns the live schema has.
 
     Data migrations in other apps run seed ``save()`` calls while the extras
     schema is still being built, and migration rollback tests unapply the
     schema in-process; signals then trigger an index rebuild while
-    ``0010_webhook_payload_snapshots`` is not applied. In that window the
-    profile column does not exist, so the index must not select it. Checking
-    the live schema on each rebuild (not per event) keeps rollback safe; the
-    cached index makes this a cold-path query only.
+    ``0010_webhook_payload_snapshots`` / ``0011_webhook_payload_formats`` are
+    not applied. In that window the columns do not exist, so the index must
+    not select them. Checking the live schema on each rebuild (not per event)
+    keeps rollback safe; the cached index makes this a cold-path query only.
     """
     try:
         with connection.cursor() as cursor:
@@ -117,8 +119,13 @@ def _webhook_profile_column_ready():
                 for column in connection.introspection.get_table_description(cursor, WebhookEndpoint._meta.db_table)
             }
     except (ProgrammingError, OperationalError):
-        return False
-    return "payload_profile" in columns
+        return frozenset()
+    return frozenset({"payload_profile", "payload_format"}) & columns
+
+
+def _webhook_profile_column_ready():
+    """Whether the current WebhookEndpoint table has the 0010 profile column."""
+    return "payload_profile" in _webhook_payload_columns_ready()
 
 
 def _build_rule_index():
@@ -131,18 +138,22 @@ def _build_rule_index():
     object snapshot.
     """
     index = set()
-    profile_ready = _webhook_profile_column_ready()
+    columns_ready = _webhook_payload_columns_ready()
     # unscoped: the index spans every tenant by design; it is keyed by tenant and never read ambiently
     rules = EventRule._base_manager.filter(enabled=True, deleted_at__isnull=True)
-    if profile_ready:
+    webhook_only = ["webhook_id"]
+    if "payload_profile" in columns_ready:
+        webhook_only.append("webhook__payload_profile")
+    if "payload_format" in columns_ready:
+        webhook_only.append("webhook__payload_format")
+    if len(webhook_only) > 1:
         rules = rules.select_related("model", "webhook").only(
             "model_id",
             "tenant_id",
             "events",
             "action_type",
             "conditions",
-            "webhook_id",
-            "webhook__payload_profile",
+            *webhook_only,
             "model__app_label",
             "model__model",
         )
@@ -160,8 +171,13 @@ def _build_rule_index():
         if not _actionable(rule):
             continue
         needs_facts = needs_fact_capture(rule.conditions)
+        # The snapshot decision reads the endpoint's payload columns; while
+        # either column is missing (rollback window) the index must not touch
+        # it, so snapshot capture pauses rather than crashing the signal.
         needs_snapshot = (
-            profile_ready and rule.action_type == EventRule.ACTION_WEBHOOK and endpoint_requires_snapshot(rule.webhook)
+            len(columns_ready) == 2
+            and rule.action_type == EventRule.ACTION_WEBHOOK
+            and endpoint_requires_snapshot(rule.webhook)
         )
         for action in rule.events or []:
             index.add((rule.model_id, rule.tenant_id, action))
@@ -777,6 +793,7 @@ def _event_rule_target_snapshot(rule, instance_tenant_id):
         retry_count = endpoint.retry_count
         retry_backoff = endpoint.retry_backoff
         payload_profile = endpoint_payload_profile(endpoint)
+        payload_format = endpoint_payload_format(endpoint)
     else:
         config = rule.action_config or {}
         url = config.get("url")
@@ -789,8 +806,10 @@ def _event_rule_target_snapshot(rule, instance_tenant_id):
             return None
         retry_count, retry_backoff = _legacy_retry_policy(url, instance_tenant_id)
         # Legacy URL-only targets have no endpoint configuration; they always use
-        # the metadata-only 1.x payload.
+        # the metadata-only 1.x payload and keep the historical host-based
+        # format detection at send time.
         payload_profile = PAYLOAD_PROFILE_METADATA
+        payload_format = PAYLOAD_FORMAT_AUTO
 
     if not isinstance(url, str) or not isinstance(method, str) or not isinstance(headers, dict):
         return None
@@ -805,6 +824,7 @@ def _event_rule_target_snapshot(rule, instance_tenant_id):
         "target_retry_count": retry_count,
         "target_retry_backoff": retry_backoff,
         "target_payload_profile": payload_profile,
+        "target_payload_format": payload_format,
     }
 
 

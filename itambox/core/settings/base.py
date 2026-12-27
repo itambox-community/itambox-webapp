@@ -329,6 +329,14 @@ SPECTACULAR_SETTINGS = {
             ("summary", "Curated summary"),
             ("detailed", "Curated detailed"),
         ],
+        # Endpoint payload_format and delivery target_payload_format share one
+        # choice set; give it a single, reviewable component name.
+        "WebhookPayloadFormatEnum": [
+            ("auto", "Automatic (detect from URL)"),
+            ("standard", "Standard JSON envelope"),
+            ("slack", "Slack Block Kit"),
+            ("teams", "Microsoft Teams Adaptive Card"),
+        ],
     },
     "SCHEMA_PATH_PREFIX": r"/api/",
     "SWAGGER_UI_DIST": "SIDECAR",

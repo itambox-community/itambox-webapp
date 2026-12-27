@@ -19,67 +19,6 @@ from itambox.middleware import get_current_user
 
 from ._helpers import _resolve_nonadmin_write_tenant, logged_content_types
 
-SLACK_PAYLOAD_PRESET = _json.dumps(
-    {
-        "blocks": [
-            {"type": "header", "text": {"type": "plain_text", "text": "ITAMbox Event: {{ event }}"}},
-            {
-                "type": "section",
-                "fields": [
-                    {"type": "mrkdwn", "text": "*Model:*\n{{ model }}"},
-                    {"type": "mrkdwn", "text": "*Object ID:*\n{{ object_id }}"},
-                ],
-            },
-            {"type": "section", "text": {"type": "mrkdwn", "text": "```{{ data | tojson }}```"}},
-        ]
-    },
-    indent=2,
-)
-
-TEAMS_PAYLOAD_PRESET = _json.dumps(
-    {
-        "type": "message",
-        "attachments": [
-            {
-                "contentType": "application/vnd.microsoft.card.adaptive",
-                "content": {
-                    "type": "AdaptiveCard",
-                    "body": [
-                        {
-                            "type": "TextBlock",
-                            "text": "ITAMbox Event: {{ event }}",
-                            "weight": "Bolder",
-                            "size": "Medium",
-                        },
-                        {
-                            "type": "FactSet",
-                            "facts": [
-                                {"title": "Model", "value": "{{ model }}"},
-                                {"title": "Object ID", "value": "{{ object_id }}"},
-                            ],
-                        },
-                        {"type": "TextBlock", "text": "```{{ data | tojson }}```", "wrap": True},
-                    ],
-                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-                    "version": "1.2",
-                },
-            }
-        ],
-    },
-    indent=2,
-)
-
-PAYLOAD_PRESET_CHOICES = [
-    ("", _("Custom")),
-    ("slack", _("Slack Block Kit")),
-    ("teams", _("Microsoft Teams (Adaptive Card)")),
-]
-
-PRESET_PAYLOADS = {
-    "slack": SLACK_PAYLOAD_PRESET,
-    "teams": TEAMS_PAYLOAD_PRESET,
-}
-
 _EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE = _(LEGACY_WITHDRAWN_ERROR)
 _CONDITIONS_EXAMPLE = (
     '{"version": 1, "match": "all", "predicates": [{"field": "status", "op": "changed_to", "value": "retired"}]}'
@@ -90,13 +29,6 @@ class WebhookEndpointForm(TenantScopedFormMixin, forms.ModelForm):
     # Admin-visible tenant stays required once a Tenant row exists.
     tenant_required = True
 
-    payload_preset = forms.ChoiceField(
-        choices=PAYLOAD_PRESET_CHOICES,
-        required=False,
-        label=_("Payload Preset"),
-        help_text=_("Select a preset to pre-fill the payload template above"),
-    )
-
     class Meta:
         model = WebhookEndpoint
         fields = [
@@ -104,7 +36,7 @@ class WebhookEndpointForm(TenantScopedFormMixin, forms.ModelForm):
             "url",
             "http_method",
             "headers",
-            "payload_preset",
+            "payload_format",
             "payload_profile",
             "secret",
             "enabled",
@@ -158,8 +90,8 @@ class WebhookEndpointForm(TenantScopedFormMixin, forms.ModelForm):
             ),
             Fieldset(
                 _("Payload"),
+                "payload_format",
                 "payload_profile",
-                "payload_preset",
                 "headers",
             ),
             Fieldset(
@@ -221,12 +153,6 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         label=_("Trigger Events"),
         help_text=_("Fire this rule when any of the selected change types occur on the target model."),
-    )
-    payload_preset = forms.ChoiceField(
-        choices=PAYLOAD_PRESET_CHOICES,
-        required=False,
-        label=_("Payload Preset"),
-        help_text=_("Select a preset to pre-fill the action config"),
     )
 
     class Meta:
@@ -346,7 +272,6 @@ class EventRuleForm(TenantScopedFormMixin, forms.ModelForm):
             Fieldset(
                 _("Action"),
                 "webhook",
-                "payload_preset",
                 "action_config",
             ),
         ]
