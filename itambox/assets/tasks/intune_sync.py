@@ -17,12 +17,12 @@ import re
 from collections.abc import Mapping
 from typing import Any, Protocol, TypedDict
 
-from django.conf import settings as _settings
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
 from assets.models import Asset, AssetType, Manufacturer, StatusLabel
 from assets.services.specification_writers import merge_generic_asset_data
+from core import config_store
 from core.context import get_current_request_id
 from core.errors import (
     IntegrationAuthenticationError,
@@ -210,8 +210,8 @@ def _run_sync(
         operation="sync",
         tenant_id=getattr(tenant, "pk", None),
     )
-    tenant_configs = getattr(_settings, "ITAMBOX_TENANT_INTUNE_CONFIGS", {})
-    config = tenant_configs.get(tenant.slug)
+    resolved = config_store.resolve(tenant.slug, config_store.CONFIG_INTUNE)
+    config = resolved.data if resolved.configured else None
     if not config:
         raise IntegrationConfigurationError(context=integration_context) from None
 

@@ -133,7 +133,12 @@ class IntegrationContractTests(SimpleTestCase):
         tenant = SimpleNamespace(pk=17, slug="tenant-alpha")
         set_current_tenant(tenant)
 
-        with patch("core.auth.oidc.import_from_settings", side_effect=ImproperlyConfigured("client-secret-value")):
+        # Pin the tenant's env entry so resolution stays database-free; the
+        # empty entry falls through to the global settings like any missing key.
+        with (
+            self.settings(ITAMBOX_TENANT_OIDC_CONFIGS={tenant.slug: {}}),
+            patch("core.auth.oidc.import_from_settings", side_effect=ImproperlyConfigured("client-secret-value")),
+        ):
             with self.assertRaises(OIDCConfigurationError) as raised:
                 TenantOIDCBackend.get_settings("OIDC_RP_CLIENT_ID")
 
@@ -252,7 +257,9 @@ class IntegrationContractTests(SimpleTestCase):
         tenant = SimpleNamespace(pk=17, slug="tenant-alpha", name="Tenant Alpha")
         command = LDAPSyncCommand(stdout=StringIO())
 
-        with self.settings(ITAMBOX_TENANT_LDAP_CONFIGS={}):
+        # Pin an empty env entry so resolution stays database-free; an empty
+        # entry is falsy and fails configuration exactly like a missing one.
+        with self.settings(ITAMBOX_TENANT_LDAP_CONFIGS={tenant.slug: {}}):
             with self.assertRaises(LDAPConfigurationError) as raised:
                 command._run_sync(tenant)
 

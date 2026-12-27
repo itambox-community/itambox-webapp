@@ -17,6 +17,7 @@ from django_q.tasks import async_task
 from assets.tables import AccessoryTable, AssetTable, ConsumableTable, KitTable
 from compliance.models import CustodyTemplate
 from compliance.tables import CustodyTemplateTable
+from core import config_store
 from core.managers import Scope
 from core.models import Job
 from inventory.tables import ComponentTable
@@ -95,8 +96,7 @@ class TenantDetailView(ObjectDetailView):
             Tenant.objects.filter(managed_by_id=tenant.pk, deleted_at__isnull=True).count() if tenant.is_provider else 0
         )
 
-        tenant_configs = getattr(settings, "ITAMBOX_TENANT_LDAP_CONFIGS", {})
-        context["has_ldap"] = tenant.slug in tenant_configs
+        context["has_ldap"] = config_store.is_configured(tenant.slug, config_store.CONFIG_LDAP)
         return context
 
     def get_tab_sites(self, request):
@@ -419,8 +419,7 @@ def tenant_ldap_sync(request, pk):
         messages.error(request, _("You do not have permission to sync directory settings for this tenant."))
         return redirect(tenant.get_absolute_url())
 
-    tenant_configs = getattr(settings, "ITAMBOX_TENANT_LDAP_CONFIGS", {})
-    if tenant.slug not in tenant_configs:
+    if not config_store.is_configured(tenant.slug, config_store.CONFIG_LDAP):
         messages.error(request, _("No LDAP configuration found for tenant '%(name)s'.") % {"name": tenant.name})
         return redirect(tenant.get_absolute_url())
 

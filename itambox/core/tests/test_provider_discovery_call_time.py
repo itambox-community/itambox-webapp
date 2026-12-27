@@ -93,8 +93,11 @@ class ProviderDiscoveryQueryAndBehaviorTests(TestCase):
 
         self.assertEqual(len(one_result), 1)
         self.assertEqual(len(many_result), 8)
-        self.assertEqual(len(one_queries), 1)
-        self.assertEqual(len(many_queries), 1)
+        # Provider enumeration resolves integration configs through
+        # core.config_store: one indexed config probe per type plus the
+        # live-tenant lookup, regardless of the button count.
+        self.assertEqual(len(one_queries), 3)
+        self.assertEqual(len(many_queries), 3)
 
     def test_behavior_matrix_preserves_suppression_defaults_and_global_oidc(self):
         acme = Tenant.objects.create(name="Acme Corp", slug="acme")
@@ -132,7 +135,7 @@ class ProviderDiscoveryQueryAndBehaviorTests(TestCase):
             self.assertEqual(providers.get_login_providers(), [])
 
 
-class ProviderTenantBindingTests(SimpleTestCase):
+class ProviderTenantBindingTests(TestCase):
     def test_tenant_slug_returns_only_tenant_bound_actions(self):
         tenant = SimpleNamespace(name="Acme Corp", slug="acme")
         with (
@@ -347,7 +350,7 @@ class TenantLoginDomainSettingsTests(SimpleTestCase):
             self.assertEqual(loader(), {"acme": {"domains": ["acme.example"]}})
 
 
-class LoginDiscoveryResolutionTests(SimpleTestCase):
+class LoginDiscoveryResolutionTests(TestCase):
     def setUp(self):
         self.config = {"acme": {"domains": ["acme.example"]}}
 
@@ -453,12 +456,14 @@ class LoginDiscoveryResolutionTests(SimpleTestCase):
         discovery = self._module()
         with (
             override_settings(ITAMBOX_TENANT_LOGIN_DOMAINS=self.config),
-            patch.object(discovery.apps, "get_model") as get_model,
+            patch.object(discovery, "_db_mapped_tenant_slug", return_value=None) as db_lookup,
         ):
             slug = discovery._tenant_slug_for_domain("mail.acme.example")
 
         self.assertIsNone(slug)
-        get_model.assert_not_called()
+        # The environment miss falls through to the database fallback with the
+        # exact normalized domain — never a parent-domain match.
+        db_lookup.assert_called_once_with("mail.acme.example")
 
     def test_deleted_tenant_fails_closed_and_public_domain_skips_lookup(self):
         discovery = self._module()
@@ -704,7 +709,7 @@ class LoginIdentifierFormTests(SimpleTestCase):
                 self.assertEqual(form.cleaned_data["identifier"], value)
 
 
-class LoginDiscoveryViewTests(SimpleTestCase):
+class LoginDiscoveryViewTests(TestCase):
     def setUp(self):
         self.url = reverse("login_discover")
         self.login_url = reverse("login")
@@ -904,8 +909,12 @@ class LoginDiscoveryViewTests(SimpleTestCase):
             self.assertNotIn(identifier, body)
             self.assertRegex(body, r"<details[^>]* open>")
 
-        self.assertEqual(answers[0], answers[1])
-        self.assertEqual(answers[1], answers[2])
+        # Responses stay indistinguishable. An env miss intentionally adds one
+        # indexed DB fallback query; bare and public domains do not reach it.
+        self.assertEqual(answers[0][:3], answers[1][:3])
+        self.assertEqual(answers[1][:3], answers[2][:3])
+        self.assertEqual(answers[0][3], answers[1][3] + 1)
+        self.assertEqual(answers[1][3], answers[2][3])
 
 
 class TenantLoginDiscoveryChecksTests(SimpleTestCase):

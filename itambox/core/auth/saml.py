@@ -7,7 +7,7 @@ from django.http import Http404
 from djangosaml2.backends import Saml2Backend
 from saml2.config import SPConfig
 
-from core import identity_provisioning, tenant_scope
+from core import config_store, identity_provisioning, tenant_scope
 from core.managers import get_current_tenant, set_current_tenant
 
 logger = logging.getLogger(__name__)
@@ -73,35 +73,21 @@ def _live_tenant(slug):
 
 def _configured_saml_tenant(slug):
     """Return the enabled config for ``slug`` or a safe single-tenant default."""
-    configs = getattr(settings, "ITAMBOX_TENANT_SAML_CONFIGS", {})
-    if not isinstance(configs, dict):
+    resolved = config_store.resolve(slug, config_store.CONFIG_SAML)
+    if not resolved.configured:
         return None
-    config = configs.get(slug)
-    if not isinstance(config, dict) and _is_sole_live_tenant(slug):
-        # A deployment-wide/default config is safe to apply only when exactly
-        # one live tenant exists; otherwise the IdP response cannot be scoped.
-        config = configs.get("default")
+    config = resolved.data
     if not isinstance(config, dict) or config.get("enabled", True) is False:
         return None
     return config
 
 
-def _is_sole_live_tenant(slug):
-    tenant_model = tenant_scope.tenant_model()
-    # unscoped: anonymous SAML checks whether exactly one live tenant exists for default config
-    live_slugs = list(
-        tenant_model._base_manager.filter(deleted_at__isnull=True).order_by("pk").values_list("slug", flat=True)[:2]
-    )
-    return live_slugs == [slug]
-
-
 def _tenant_saml_config(slug):
     """Resolve role-mapping options with the same safe default fallback."""
-    tenant_configs = getattr(settings, "ITAMBOX_TENANT_SAML_CONFIGS", {})
-    config = tenant_configs.get(slug) if isinstance(tenant_configs, dict) else None
-    if not isinstance(config, dict) and _is_sole_live_tenant(slug):
-        config = tenant_configs.get("default", {})
-    return config if isinstance(config, dict) else {}
+    resolved = config_store.resolve(slug, config_store.CONFIG_SAML)
+    if not resolved.configured:
+        return {}
+    return resolved.data if isinstance(resolved.data, dict) else {}
 
 
 def load_saml_config(request=None):
@@ -114,7 +100,9 @@ def load_saml_config(request=None):
     endpoints (``/saml2/login/``, ``/saml2/acs/``, ``/saml2/metadata/``).
     """
     tenant_slug = resolve_saml_tenant_slug(request)
-    saml_configs = getattr(settings, "ITAMBOX_TENANT_SAML_CONFIGS", {})
+    # Without a tenant slug the fallback stays environment-only: a database
+    # row cannot be attributed to a flow that never named a tenant.
+    saml_configs = config_store.env_mapping(config_store.CONFIG_SAML)
 
     tenant_config = None
     if tenant_slug:

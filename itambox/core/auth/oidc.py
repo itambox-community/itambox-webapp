@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from django.apps import apps
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, SuspiciousOperation, ValidationError
 from django.db import IntegrityError, transaction
@@ -12,7 +11,7 @@ from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 from mozilla_django_oidc.utils import import_from_settings
 from mozilla_django_oidc.views import OIDCAuthenticationCallbackView, OIDCAuthenticationRequestView
 
-from core import identity_provisioning, tenant_scope
+from core import config_store, identity_provisioning, tenant_scope
 from core.auth.providers import is_usable_tenant_oidc_config
 from core.context import get_current_request_id, get_current_user
 from core.errors import (
@@ -175,10 +174,10 @@ def _oidc_identity_model():
 
 def _usable_tenant_oidc_config(tenant):
     """Return the tenant's usable OIDC config, or ``None`` to fail closed."""
-    configs = getattr(settings, "ITAMBOX_TENANT_OIDC_CONFIGS", {})
-    if not isinstance(configs, dict):
+    resolved = config_store.resolve(tenant.slug, config_store.CONFIG_OIDC)
+    if not resolved.configured:
         return None
-    config = configs.get(tenant.slug)
+    config = resolved.data
     if not isinstance(config, dict) or not is_usable_tenant_oidc_config(config):
         return None
     return config
@@ -210,12 +209,13 @@ class TenantOIDCSettingsMixin:
     def get_settings(cls, attr, *args):
         tenant = get_current_tenant()
         if tenant:
-            tenant_configs = getattr(settings, "ITAMBOX_TENANT_OIDC_CONFIGS", {})
-            tenant_config = tenant_configs.get(tenant.slug)
-            if tenant_config and attr in tenant_config:
-                return tenant_config[attr]
-            if tenant_config and attr.lower() in tenant_config:
-                return tenant_config[attr.lower()]
+            resolved = config_store.resolve(tenant.slug, config_store.CONFIG_OIDC)
+            tenant_config = resolved.data if resolved.configured else None
+            if isinstance(tenant_config, dict):
+                if attr in tenant_config:
+                    return tenant_config[attr]
+                if attr.lower() in tenant_config:
+                    return tenant_config[attr.lower()]
 
         # Defaults for algorithm and scopes. ``import_from_settings`` must get
         # the default so an explicit global setting still wins, exactly as it
@@ -540,9 +540,9 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
 
     @staticmethod
     def _customer_role_name(customer_tenant, groups):
-        configs = getattr(settings, "ITAMBOX_TENANT_OIDC_CONFIGS", {})
-        tenant_config = configs.get(customer_tenant.slug, {}) if isinstance(configs, dict) else {}
-        mapping = tenant_config.get("OIDC_GROUP_ROLE_MAPPING", {}) if isinstance(tenant_config, dict) else {}
+        resolved = config_store.resolve(customer_tenant.slug, config_store.CONFIG_OIDC)
+        tenant_config = resolved.data if resolved.configured and isinstance(resolved.data, dict) else {}
+        mapping = tenant_config.get("OIDC_GROUP_ROLE_MAPPING", {})
         if not isinstance(mapping, dict):
             mapping = {}
         mapped_roles = {
@@ -557,11 +557,9 @@ class TenantOIDCBackend(TenantOIDCSettingsMixin, OIDCAuthenticationBackend):
     def _provider_staff_intent(customer_tenant, provider_tenant, groups):
         if provider_tenant is None or not customer_tenant.managed_by_id:
             return None
-        configs = getattr(settings, "ITAMBOX_TENANT_OIDC_CONFIGS", {})
-        provider_config = configs.get(provider_tenant.slug, {}) if isinstance(configs, dict) else {}
-        mapping = (
-            provider_config.get("OIDC_GROUP_PROVIDER_ROLE_MAPPING", {}) if isinstance(provider_config, dict) else {}
-        )
+        resolved = config_store.resolve(provider_tenant.slug, config_store.CONFIG_OIDC)
+        provider_config = resolved.data if resolved.configured and isinstance(resolved.data, dict) else {}
+        mapping = provider_config.get("OIDC_GROUP_PROVIDER_ROLE_MAPPING", {})
         if not isinstance(mapping, dict):
             mapping = {}
         for group in groups:

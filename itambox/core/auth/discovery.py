@@ -8,6 +8,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from core import config_store
 from core.auth.providers import get_login_providers
 from core.email_domains import PUBLIC_EMAIL_DOMAINS, email_domain, normalize_domain
 
@@ -24,9 +25,8 @@ class LoginRoute:
 
 
 def login_domains_configured():
-    """Whether setting-based login discovery is active."""
-    mapping = getattr(settings, "ITAMBOX_TENANT_LOGIN_DOMAINS", {})
-    return isinstance(mapping, dict) and bool(mapping)
+    """Whether login discovery is active: environment mapping or database domains."""
+    return config_store.login_domains_configured()
 
 
 def _tenant_slug_for_domain(domain):
@@ -35,9 +35,21 @@ def _tenant_slug_for_domain(domain):
     if normalized_domain is None:
         return None
     slug = _mapped_tenant_slug(normalized_domain)
-    if slug is None:
-        return None
-    return _live_mapped_tenant_slug(normalized_domain, slug)
+    if slug is not None:
+        # An environment-pinned mapping fails closed: a missing or deleted
+        # tenant never falls through to a database-backed domain row.
+        return _live_mapped_tenant_slug(normalized_domain, slug)
+    return _db_mapped_tenant_slug(normalized_domain)
+
+
+def _db_mapped_tenant_slug(domain):
+    """Resolve a normalized domain through database-backed login domains.
+
+    Runs only on an environment miss; slugs whose login discovery the
+    environment pins are excluded (whole-entry precedence).
+    """
+    exclude_slugs = set(config_store.env_mapping(config_store.CONFIG_LOGIN_DISCOVERY))
+    return config_store.resolve_db_login_domain(domain, exclude_slugs=exclude_slugs)
 
 
 def _claimable_login_domain(domain):
@@ -49,10 +61,7 @@ def _claimable_login_domain(domain):
 
 
 def _mapped_tenant_slug(domain):
-    mapping = getattr(settings, "ITAMBOX_TENANT_LOGIN_DOMAINS", {})
-    if not isinstance(mapping, dict):
-        return None
-    for slug, config in mapping.items():
+    for slug, config in config_store.env_mapping(config_store.CONFIG_LOGIN_DISCOVERY).items():
         if _matches_domain_config(slug, config, domain):
             return slug
     return None
@@ -100,14 +109,13 @@ def resolve_login_route(identifier, next_url=""):
 
     safe_next = _safe_next_url(next_url)
     actions = get_login_providers(safe_next, tenant_slug=tenant_slug)
+    method = config_store.login_discovery_method(tenant_slug)
     actions = tuple(
         action
         for action in actions
-        if action.get("tenant_bound") and action.get("url") and _matches_method(action, tenant_slug)
+        if action.get("tenant_bound") and action.get("url") and _matches_method(action, method)
     )
     if not actions:
-        config = getattr(settings, "ITAMBOX_TENANT_LOGIN_DOMAINS", {}).get(tenant_slug, {})
-        method = config.get("method") if isinstance(config, dict) else None
         logger.warning(
             "Login discovery domain %s maps to tenant slug %s but has no usable %s provider.",
             domain,
@@ -141,10 +149,7 @@ def _matches_domain(candidate, expected):
         return False
 
 
-def _matches_method(action, tenant_slug):
-    mapping = getattr(settings, "ITAMBOX_TENANT_LOGIN_DOMAINS", {})
-    config = mapping.get(tenant_slug, {}) if isinstance(mapping, dict) else {}
-    method = config.get("method") if isinstance(config, dict) else None
+def _matches_method(action, method):
     return not method or str(action.get("protocol", "")).lower() == str(method).lower()
 
 

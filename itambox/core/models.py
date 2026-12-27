@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import json
 import logging
 import uuid
 from collections import Counter
@@ -15,7 +16,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models, router, transaction
 from django.db.models import signals, sql
 from django.db.models.deletion import Collector
@@ -24,11 +25,14 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
-from core.choices import JobStatusChoices, ObjectChangeActionChoices
+from core.choices import IntegrationConfigType, IntegrationTestStatus, JobStatusChoices, ObjectChangeActionChoices
 from core.context import get_current_request_id, get_current_user
 from core.crypto import decrypt_string, encrypt_string
+from core.email_domains import PUBLIC_EMAIL_DOMAINS, normalize_domain
 from core.managers import (
+    ExplicitScopeAllObjectsManager,
     ExplicitScopeManager,
+    ExplicitScopeSoftDeleteManager,
     get_current_tenant,
 )
 from core.mixins import (
@@ -939,6 +943,210 @@ class EmailSettings(ChangeLoggingMixin, BaseModel):
     @classmethod
     def load(cls):
         return cls.objects.first()
+
+
+class TenantIntegrationConfig(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
+    """Encrypted per-tenant (or install-wide) integration configuration (#1258).
+
+    Runtime consumers resolve these rows through ``core.config_store`` together
+    with the authoritative environment mappings (``ITAMBOX_TENANT_*_CONFIGS``
+    and friends); the environment always wins whole-entry, never field-level.
+    Secrets live exclusively in ``secrets_encrypted`` — the ``enc$``-prefixed
+    Fernet ciphertext of a JSON object — and are decrypted in memory only:
+    never in the shared cache and never in the changelog (excluded fields
+    below). ``settings_data`` must hold non-secret keys only.
+    """
+
+    objects = ExplicitScopeSoftDeleteManager()
+    all_objects = ExplicitScopeAllObjectsManager()
+    allow_global_tenant = True
+    # Install-wide rows (tenant=None) attribute their changes to tenant=None
+    # instead of the ambient request tenant; tenant rows keep their own tenant.
+    changelog_global = True
+    _change_logging_excluded_fields = [
+        "updated_at",
+        "secrets_encrypted",
+        "last_tested_at",
+        "last_test_status",
+        "last_test_message",
+    ]
+
+    PER_TENANT_CONFIG_TYPES = frozenset(
+        {
+            IntegrationConfigType.OIDC,
+            IntegrationConfigType.SAML,
+            IntegrationConfigType.LDAP,
+            IntegrationConfigType.INTUNE,
+            IntegrationConfigType.LOGIN_DISCOVERY,
+        }
+    )
+    GLOBAL_CONFIG_TYPES = frozenset({IntegrationConfigType.REQUISITION_AUTO_APPROVAL})
+
+    tenant = models.ForeignKey(
+        to="organization.Tenant",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="integration_configs",
+        verbose_name=_("Tenant"),
+        help_text=_("Leave blank only for install-wide configuration types."),
+    )
+    config_type = models.CharField(
+        max_length=32, choices=IntegrationConfigType(), db_index=True, verbose_name=_("Config Type")
+    )
+    enabled = models.BooleanField(default=True, verbose_name=_("Enabled"))
+    settings_data = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("Settings"),
+        help_text=_("Non-secret configuration keys only; secrets belong in the encrypted secrets payload."),
+    )
+    secrets_encrypted = models.TextField(blank=True, editable=False)
+    secrets_version = models.PositiveIntegerField(default=0, editable=False)
+    secrets_updated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    last_tested_at = models.DateTimeField(null=True, blank=True, editable=False)
+    last_test_status = models.CharField(
+        max_length=16,
+        choices=IntegrationTestStatus(),
+        default=IntegrationTestStatus.UNTESTED,
+        editable=False,
+        verbose_name=_("Last Test Status"),
+    )
+    last_test_message = models.CharField(max_length=500, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = _("Tenant Integration Config")
+        verbose_name_plural = _("Tenant Integration Configs")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "config_type"],
+                condition=models.Q(deleted_at__isnull=True, tenant__isnull=False),
+                name="unique_tenant_integration_config",
+            ),
+            models.UniqueConstraint(
+                fields=["config_type"],
+                condition=models.Q(deleted_at__isnull=True, tenant__isnull=True),
+                name="unique_global_integration_config",
+            ),
+        ]
+
+    def __str__(self):
+        scope = self.tenant if self.tenant_id else _("Install-wide")
+        return f"{scope} - {self.get_config_type_display()}"
+
+    def clean(self):
+        super().clean()
+        if self.config_type in self.PER_TENANT_CONFIG_TYPES and self.tenant_id is None:
+            raise ValidationError({"tenant": _("A tenant is required for this configuration type.")})
+        if self.config_type in self.GLOBAL_CONFIG_TYPES and self.tenant_id is not None:
+            raise ValidationError({"tenant": _("This configuration type is install-wide and must not name a tenant.")})
+
+    def get_secrets(self) -> dict:
+        """The decrypted secrets payload; empty when no secrets are stored."""
+        if not self.secrets_encrypted:
+            return {}
+        return json.loads(decrypt_string(self.secrets_encrypted))
+
+    def set_secrets(self, values: dict) -> None:
+        """Encrypt and store ``values``; bump the audit version only on change.
+
+        ``secrets_version`` / ``secrets_updated_at`` are the non-secret audit
+        signal that a secret was added, rotated or cleared — the ciphertext
+        itself never appears in the changelog.
+        """
+        cleaned = {key: value for key, value in (values or {}).items() if value not in (None, "")}
+        if cleaned == self.get_secrets():
+            return
+        self.secrets_encrypted = encrypt_string(json.dumps(cleaned, sort_keys=True)) if cleaned else ""
+        self.secrets_version = (self.secrets_version or 0) + 1
+        self.secrets_updated_at = timezone.now()
+
+
+class TenantLoginDomain(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
+    """One email domain claimed for a tenant's login discovery (#1258).
+
+    Domains are stored normalized (lowercase IDNA A-label) and are unique
+    across all tenants while active, so the anonymous discovery hot path
+    resolves through a single indexed lookup instead of scanning JSON blobs.
+    Public email provider domains and domains already claimed through
+    ``ITAMBOX_TENANT_LOGIN_DOMAINS`` are rejected: the environment stays
+    authoritative and a database row must never shadow an env-claimed domain.
+    """
+
+    objects = ExplicitScopeSoftDeleteManager()
+    all_objects = ExplicitScopeAllObjectsManager()
+
+    config = models.ForeignKey(
+        TenantIntegrationConfig,
+        on_delete=models.CASCADE,
+        related_name="login_domains",
+        verbose_name=_("Config"),
+    )
+    tenant = models.ForeignKey(
+        to="organization.Tenant",
+        on_delete=models.PROTECT,
+        related_name="login_domains",
+        verbose_name=_("Tenant"),
+    )
+    domain = models.CharField(max_length=255, db_index=True, verbose_name=_("Domain"))
+
+    class Meta:
+        verbose_name = _("Tenant Login Domain")
+        verbose_name_plural = _("Tenant Login Domains")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["domain"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="unique_active_tenant_login_domain",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.domain} (tenant_id={self.tenant_id})"
+
+    def clean(self):
+        super().clean()
+        self.domain = self._normalized_domain()
+        self._validate_config()
+        self._validate_environment_claim()
+
+    def _normalized_domain(self):
+        try:
+            normalized = normalize_domain(self.domain)
+        except ValueError as exc:
+            raise ValidationError({"domain": _("Enter a valid domain name: %(error)s") % {"error": exc}}) from exc
+        if normalized in PUBLIC_EMAIL_DOMAINS:
+            raise ValidationError({"domain": _("Public email provider domains cannot be claimed.")})
+        return normalized
+
+    def _validate_config(self):
+        if not self.config_id:
+            return
+        try:
+            config = self.config
+        except ObjectDoesNotExist as exc:
+            raise ValidationError({"config": _("The referenced configuration does not exist.")}) from exc
+        if config.config_type != IntegrationConfigType.LOGIN_DISCOVERY:
+            raise ValidationError({"config": _("Login domains require a login discovery configuration.")})
+        if self.tenant_id and config.tenant_id != self.tenant_id:
+            raise ValidationError({"tenant": _("The domain must belong to the configuration's tenant.")})
+
+    def _validate_environment_claim(self):
+        mapping = getattr(settings, "ITAMBOX_TENANT_LOGIN_DOMAINS", {})
+        if not isinstance(mapping, dict):
+            return
+        for entry in mapping.values():
+            domains = entry.get("domains") if isinstance(entry, dict) else None
+            if isinstance(domains, (list, tuple)) and any(
+                self._matches_environment_domain(candidate) for candidate in domains
+            ):
+                raise ValidationError({"domain": _("This domain is already claimed via the environment.")})
+
+    def _matches_environment_domain(self, candidate):
+        try:
+            return normalize_domain(candidate) == self.domain
+        except ValueError:
+            return False
 
 
 class StandardModel(JournalingMixin, TaggableMixin, ExportableMixin, CloneableMixin, ChangeLoggingMixin, BaseModel):

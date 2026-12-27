@@ -261,6 +261,10 @@ ARCHIVE_LEAVES: frozenset[str] = frozenset(
         "compliance.auditsession",
         "compliance.custodytemplate",
         "compliance.signatureproviderconfig",
+        # Login domains stay active rows when their config is soft-deleted, but
+        # resolution requires a live config and a live tenant, so they are
+        # inert until the config is restored (#1258).
+        "core.tenantintegrationconfig",
         "extras.alertrule",
         "extras.notificationchannel",
         "extras.reporttemplate",

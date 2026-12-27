@@ -54,3 +54,37 @@ class JobStatusChoices(ChoiceSet):
         (STATUS_COMPLETED, _("Completed"), "success"),
         (STATUS_FAILED, _("Failed"), "danger"),
     )
+
+
+# Persisted but internal to the platform: no REST, GraphQL, SCIM or webhook
+# surface exposes these values in 1.x, so they are deliberately absent from the
+# published enum contract (recorded in UNINVENTORIED_INTERNAL_ENUMS in
+# scripts/contract_policy.py, mirroring core.JobStatusChoices).
+class IntegrationConfigType(ChoiceSet):
+    OIDC = "oidc"
+    SAML = "saml"
+    LDAP = "ldap"
+    INTUNE = "intune"
+    LOGIN_DISCOVERY = "login_discovery"
+    REQUISITION_AUTO_APPROVAL = "requisition_auto_approval"
+
+    CHOICES = (
+        (OIDC, _("OIDC"), "info"),
+        (SAML, _("SAML"), "info"),
+        (LDAP, _("LDAP"), "info"),
+        (INTUNE, _("Intune"), "info"),
+        (LOGIN_DISCOVERY, _("Login Discovery"), "secondary"),
+        (REQUISITION_AUTO_APPROVAL, _("Requisition Auto-Approval"), "secondary"),
+    )
+
+
+class IntegrationTestStatus(ChoiceSet):
+    UNTESTED = "untested"
+    PASSED = "passed"
+    FAILED = "failed"
+
+    CHOICES = (
+        (UNTESTED, _("Untested"), "secondary"),
+        (PASSED, _("Passed"), "success"),
+        (FAILED, _("Failed"), "danger"),
+    )
