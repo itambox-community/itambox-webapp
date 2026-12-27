@@ -29,15 +29,25 @@ from django.utils import timezone
 from django_q.models import Schedule
 from django_q.tasks import async_task
 
+from core.chat_adapters import ChatMessage, build_slack_block_kit, build_teams_adaptive_card
 from core.crypto import encrypt_string, get_fernet
 from core.errors import MAX_RETRY_AFTER_SECONDS
 from core.events import DeliveryDisposition, DeliveryResult, delivery_log_context, delivery_log_message
 from core.managers import Scope
 from extras.models import Event, WebhookDelivery, WebhookEndpoint
 from extras.services.event_snapshots import (
+    PAYLOAD_FORMAT_SLACK,
+    PAYLOAD_FORMAT_TEAMS,
     PAYLOAD_PROFILE_METADATA,
+    PAYLOAD_PROFILE_SUMMARY,
+    chat_deep_link_from_snapshot,
+    chat_facts_from_snapshot,
+    endpoint_payload_format,
     endpoint_payload_profile,
+    enforce_snapshot_cap,
+    normalize_payload_format,
     normalize_payload_profile,
+    sanitize_snapshot,
     snapshot_payload_data,
     test_payload_data,
 )
@@ -123,6 +133,8 @@ class _ExecutionPlan:
     event_timestamp_iso: str
     event_data: Mapping[str, object]
     payload_profile: str
+    payload_format: str
+    chat_snapshot: Mapping[str, object]
 
 
 def _webhook_envelope(*, event_id, delivery_id, attempt, tenant_id):
@@ -389,10 +401,18 @@ def _execution_plan(delivery, event) -> _ExecutionPlan | None:
         return None
 
     profile = normalize_payload_profile(delivery.target_payload_profile)
-    if profile is None:
+    payload_format = normalize_payload_format(delivery.target_payload_format)
+    if profile is None or payload_format is None:
         return None
 
     action, app_label, model_name, object_id, timestamp_iso, data = payload_fields
+    chat_snapshot: Mapping[str, object] = {}
+    if event is not None and isinstance(event.snapshot, dict) and event.snapshot:
+        # A stored snapshot may only be attached to a delivery of the event's
+        # own tenant; a mismatch fails closed as a configuration error.
+        if event.tenant_id != delivery.tenant_id:
+            return None
+        chat_snapshot = enforce_snapshot_cap(sanitize_snapshot(event.snapshot))
     if profile != PAYLOAD_PROFILE_METADATA:
         if delivery.test_send:
             data = test_payload_data(profile)
@@ -401,10 +421,9 @@ def _execution_plan(delivery, event) -> _ExecutionPlan | None:
             # the delivery's own tenant; a mismatch fails closed as a configuration error.
             if event is None or event.tenant_id != delivery.tenant_id:
                 return None
-            snapshot = event.snapshot if isinstance(event.snapshot, dict) else {}
             data = snapshot_payload_data(
                 event.data,
-                snapshot,
+                chat_snapshot,
                 model_label=f"{app_label}.{model_name}",
                 profile=profile,
                 fallback_object_id=object_id,
@@ -423,6 +442,8 @@ def _execution_plan(delivery, event) -> _ExecutionPlan | None:
         event_timestamp_iso=timestamp_iso,
         event_data=data,
         payload_profile=profile,
+        payload_format=payload_format,
+        chat_snapshot=chat_snapshot,
     )
 
 
@@ -683,15 +704,74 @@ def _schedule_failed_retry(
     return None
 
 
+def _chat_message_for_plan(plan, *, envelope, test_send) -> ChatMessage:
+    """Assemble the neutral chat message from the immutable plan fields.
+
+    Event deliveries project the event's immutable curated snapshot; test
+    sends project the synthetic sample object instead (never real tenant
+    data). Correlation metadata travels in the card footer so strict chat
+    triggers accept the payload without extra top-level keys.
+
+    Facts come from the snapshot (changes first, then object fields) with the
+    action prepended; without any snapshot facts the identity fallback
+    (model, action, object id, tenant) keeps the card informative. Labels are
+    deduplicated keeping the first occurrence so a transition fact is not
+    repeated by the current-value fact of the same field.
+    """
+    title = f"Event: {plan.event_action} on {plan.event_model_name} (ID: {plan.event_object_id})"
+    if test_send:
+        # Chat cards render the richest synthetic sample even when the
+        # endpoint profile is metadata-only: the standard envelope keeps its
+        # minimal test data, but a bare identity card would demonstrate
+        # nothing. The sample never contains real tenant data.
+        sample_profile = (
+            plan.payload_profile if plan.payload_profile != PAYLOAD_PROFILE_METADATA else PAYLOAD_PROFILE_SUMMARY
+        )
+        source: Mapping[str, object] = test_payload_data(sample_profile)
+        summary = ""
+    else:
+        source = plan.chat_snapshot
+        obj = source.get("object")
+        summary = str(obj.get("display") or "") if isinstance(obj, Mapping) else ""
+    snapshot_facts = chat_facts_from_snapshot(source)
+    if snapshot_facts:
+        facts = [("Action", str(plan.event_action)), *snapshot_facts]
+    else:
+        tenant = envelope.get("tenant")
+        facts = [
+            ("Model", f"{plan.event_model_app_label}.{plan.event_model_name}"),
+            ("Action", str(plan.event_action)),
+            ("Object ID", str(plan.event_object_id)),
+            ("Tenant", str(tenant) if tenant is not None else "platform"),
+        ]
+    deduped: list[tuple[str, str]] = []
+    seen_labels: set[str] = set()
+    for label, value in facts:
+        if label in seen_labels:
+            continue
+        seen_labels.add(label)
+        deduped.append((label, value))
+    if test_send:
+        footer = f"Delivery {envelope.get('delivery_id')} · {plan.event_timestamp_iso}"
+    else:
+        footer = f"Event {envelope.get('event_id')} · {plan.event_timestamp_iso}"
+    return ChatMessage(
+        title=title,
+        summary=summary,
+        facts=deduped,
+        deep_link_url=chat_deep_link_from_snapshot(source),
+        footer=footer,
+    )
+
+
 def _dispatch_webhook_request(
     *,
-    target_kind,
+    payload_format,
     url,
     method,
     headers,
     secret,
     envelope,
-    summary,
     test_send,
     test_fields,
     event_action,
@@ -700,35 +780,23 @@ def _dispatch_webhook_request(
     event_object_id,
     event_timestamp_iso,
     event_data,
+    chat_message,
 ):
     """Build the target-format payload and send it through the pinned transport.
 
     The send-time SSRF guard and DNS pinning live in ``core.http.request_pinned``;
-    redirects are never followed and the secret only signs the body — it is never
-    part of the payload.
+    redirects are never followed and the secret only signs the standard
+    envelope body — it is never part of the payload. Chat formats render the
+    neutral ``chat_message`` through the domain-blind card builders.
     """
     # inline import: heavy-import: core.http imports core.validators (django-loaded); keep the task
     # module import-light for django-q payload loading.
     from core.http import request_pinned
 
-    if target_kind == "slack":
-        payload = {**envelope, "text": summary}
-        if test_send:
-            payload.update(test_fields)
-        return request_pinned("POST", url, json=payload, timeout=10)
-    if target_kind == "teams":
-        payload = {
-            **envelope,
-            "@type": "MessageCard",
-            "@context": "https://schema.org/extensions",
-            "summary": summary,
-            "themeColor": "0076D7",
-            "title": "ITAMbox Notification",
-            "text": summary,
-        }
-        if test_send:
-            payload.update(test_fields)
-        return request_pinned("POST", url, json=payload, timeout=10)
+    if payload_format == PAYLOAD_FORMAT_SLACK:
+        return request_pinned("POST", url, json=build_slack_block_kit(chat_message), timeout=10)
+    if payload_format == PAYLOAD_FORMAT_TEAMS:
+        return request_pinned("POST", url, json=build_teams_adaptive_card(chat_message), timeout=10)
     payload = (
         {**envelope, **test_fields}
         if test_send
@@ -786,16 +854,15 @@ def send_webhook_task(
     response_code = None
     try:
         # inline import: heavy-import: core.http imports core.validators; defer it off the task module import path.
-        from core.http import webhook_target_kind
+        from core.http import resolve_payload_format
 
-        target_kind = webhook_target_kind(plan.url)
+        payload_format = resolve_payload_format(plan.payload_format, plan.url)
         envelope = _webhook_envelope(
             event_id=delivery.event_id,
             delivery_id=delivery.delivery_id,
             attempt=delivery.attempt - 1,
             tenant_id=delivery.tenant_id,
         )
-        summary = f"Event: {plan.event_action} on {plan.event_model_name} (ID: {plan.event_object_id})"
         test_fields = {
             "event": "test",
             "model": "extras.WebhookEndpoint",
@@ -807,13 +874,12 @@ def send_webhook_task(
             "data": test_payload_data(plan.payload_profile),
         }
         response = _dispatch_webhook_request(
-            target_kind=target_kind,
+            payload_format=payload_format,
             url=plan.url,
             method=plan.method,
             headers=plan.headers,
             secret=plan.secret,
             envelope=envelope,
-            summary=summary,
             test_send=delivery.test_send,
             test_fields=test_fields,
             event_action=plan.event_action,
@@ -822,6 +888,7 @@ def send_webhook_task(
             event_object_id=plan.event_object_id,
             event_timestamp_iso=plan.event_timestamp_iso,
             event_data=plan.event_data,
+            chat_message=_chat_message_for_plan(plan, envelope=envelope, test_send=delivery.test_send),
         )
 
         response_code = _safe_response_code(response)
@@ -1188,6 +1255,7 @@ def _endpoint_target_snapshot(endpoint) -> dict[str, object]:
         "target_retry_count": endpoint.retry_count,
         "target_retry_backoff": endpoint.retry_backoff,
         "target_payload_profile": profile,
+        "target_payload_format": endpoint_payload_format(endpoint),
     }
 
 
@@ -1246,6 +1314,7 @@ def redeliver_webhook_delivery(delivery_pk: int, *, actor_id: int | None = None)
             target_retry_count=source.target_retry_count,
             target_retry_backoff=source.target_retry_backoff,
             target_payload_profile=source.target_payload_profile,
+            target_payload_format=source.target_payload_format,
             delivery_id=str(uuid4()),
             status="pending",
             test_send=source.test_send,

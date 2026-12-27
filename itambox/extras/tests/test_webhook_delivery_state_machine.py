@@ -755,7 +755,7 @@ class WebhookDeliveryStateMachineTests(TenantTestMixin, TransactionTestCase):
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, WebhookDelivery.STATUS_DEAD)
 
-    def test_slack_and_teams_test_send_carries_test_fields(self):
+    def test_slack_and_teams_test_send_carries_test_identity(self):
         for host in ("https://hooks.slack.com/services/test", "https://tenant.webhook.office.com/webhookb2/test"):
             with self.subTest(host=host):
                 endpoint = WebhookEndpoint._base_manager.create(
@@ -767,9 +767,13 @@ class WebhookDeliveryStateMachineTests(TenantTestMixin, TransactionTestCase):
                 with patch("core.http.request_pinned", return_value=self._response()) as request_pinned:
                     send_webhook_task(task_args[1], **task_kwargs)
                 payload = request_pinned.call_args.kwargs["json"]
-                self.assertEqual(payload["event"], "test")
-                self.assertEqual(payload["object_id"], endpoint.pk)
-                self.assertEqual(payload["schema_version"], 1)
+                # Chat test sends render a card whose title carries the test
+                # identity; correlation travels in the footer.
+                rendered = json.dumps(payload, default=str)
+                self.assertIn("Event: test on WebhookEndpoint", rendered)
+                self.assertIn(str(endpoint.pk), rendered)
+                self.assertIn(str(delivery.delivery_id), rendered)
+                self.assertNotIn("schema_version", payload)
                 delivery.refresh_from_db()
                 self.assertEqual(delivery.status, WebhookDelivery.STATUS_SUCCESS)
 

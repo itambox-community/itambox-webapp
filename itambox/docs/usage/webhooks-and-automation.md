@@ -86,7 +86,7 @@ headers, HTTP method, signing secret, and retry policy.
 | **HTTP Method** | Yes | `POST` (default), `PUT`, `PATCH`, or `GET` |
 | **Enabled** | — | Toggle to temporarily pause deliveries without deleting the endpoint |
 | **Secret** | No | Shared secret for HMAC-SHA256 payload signing (see [HMAC signature verification](#hmac-signature-verification)). It is snapshotted per delivery, and those retained snapshots are not re-encrypted by `rotate_encryption_keys`. |
-| **Payload Preset** | No | UI selector (`Custom`, `Slack Block Kit`, `Microsoft Teams (Adaptive Card)`). It does not change the delivered body: delivery uses the fixed target-kind payload described under [Payload format](#payload-format). |
+| **Payload Format** | No | Wire format of the delivery: `auto` (default, host-based detection via the destination URL), `standard` (canonical JSON envelope), `slack` (Block Kit), or `teams` (Adaptive Card). Explicit `slack`/`teams` support custom hosts and Slack-compatible relays. The resolved format is snapshotted into each delivery as `target_payload_format` and is never re-read live at send time. See [Payload format](#payload-format). |
 | **Payload Profile** | No | Opt-in curated object snapshot: `metadata` (default, exact 1.x metadata-only payload), `summary`, or `detailed`. The profile is snapshotted into each delivery and is never read live at send time. |
 | **Headers** | No | JSON object of custom HTTP headers (e.g. `{"Authorization": "Bearer xxx"}`) |
 | **Retry Count** | No | Maximum retry attempts on delivery failure (default: `3`) |
@@ -243,7 +243,6 @@ webhook or an in-app notification.
 | **Webhook** | Cond. | The Webhook Endpoint to call. The form requires a linked endpoint for a `Webhook` rule and offers `action_config` only as a legacy fallback target. |
 | **Conditions** | No | Optional structured version 1 conditions (see [Conditions](#conditions)); empty means unconditional. Legacy conditions are preserved and fail closed. |
 | **Action Config** | No | Legacy fallback target settings (`url`, `method`, `headers`, `secret`) when no Webhook Endpoint is linked; it does not define a custom payload template |
-| **Payload Preset** | No | UI selector (`Custom`, `Slack Block Kit`, `Microsoft Teams (Adaptive Card)`). It does not define or override the outbound body. |
 | **Enabled** | — | Toggle to temporarily pause the rule |
 | **Tenant** | Admin only | Scope the rule to events from a specific tenant, or leave blank for system-wide |
 
@@ -309,7 +308,7 @@ management command or worker task won't accidentally cross-tenant-dispatch.
 
 ## HMAC signature verification
 
-When you set a **Secret** on a Webhook Endpoint, every non-Slack/non-Teams
+When you set a **Secret** on a Webhook Endpoint, every `standard`-format
 outbound payload includes an `X-Hub-Signature-256` header so your receiver can
 verify that the payload originated from ITAMbox and was not tampered with.
 
@@ -400,13 +399,31 @@ A standard webhook payload (non-Slack, non-Teams) looks like:
 | `timestamp` | ISO 8601 timestamp of when the event was created |
 | `data` | The `event.data` JSON blob (includes at minimum `app_label` and `model_name`) |
 
-Slack and Teams webhooks use fixed platform-specific payloads: Slack receives
-the envelope plus a `text` summary; Teams receives a legacy MessageCard-shaped
-payload. Neither is a configurable Block Kit or Adaptive Card template. These
-platform-specific sends do **not** include the HMAC signature header. Access
-relies on protecting the provider-issued webhook URL and on the provider's own
-controls, so treat that URL as a credential. Do not assume they have the generic v1
-envelope's complete field set.
+### Chat payload formats (Slack Block Kit, Teams Adaptive Card)
+
+The endpoint **Payload Format** selects the wire format of each delivery:
+
+| Format | Behaviour |
+|---|---|
+| `auto` (default) | Host-based detection: `hooks.slack.com` resolves to `slack`, Teams Incoming Webhook hosts (`*.webhook.office.com`, `outlook.office.com/webhook`) and Teams Workflows hosts (`*.logic.azure.com` with `/workflows/`, `*.environment.api.powerplatform.com`) resolve to `teams`, anything else falls back to `standard`. |
+| `standard` | The canonical v1 JSON envelope described above (the only format that carries the HMAC signature). |
+| `slack` | Slack Block Kit: top-level `text` fallback, a `header` block (plain text, truncated to Slack's 150-character limit), a `section` with up to 10 escaped `mrkdwn` fact fields, optional summary/actions/context blocks, and a `View in ITAMbox` URL button when a validated deep link is available. |
+| `teams` | Microsoft Teams Adaptive Card v1.4: a `message` envelope whose top-level keys are strictly `type` and `attachments` (strict Teams Workflows / Power Automate triggers reject anything else), with a bold title, subtle summary, `FactSet` of structured facts, muted footer carrying the event/delivery correlation IDs, and an `Action.OpenUrl` button only when the deep link is a validated `http(s)` URL. |
+
+Explicit `slack` or `teams` also works against custom hosts and Slack-compatible
+relays (Mattermost, Rocket.Chat, n8n) that the host detection does not know.
+The resolved format is snapshotted into the delivery as `target_payload_format`;
+retries and manual redeliveries replay that snapshotted format. Event facts come
+from the immutable event snapshot when the endpoint's **Payload Profile** is
+`summary` or `detailed`, and fall back to identity metadata otherwise.
+
+Chat-format sends do **not** include the HMAC signature header — the signature
+covers the `standard` envelope only. Access relies on protecting the
+provider-issued webhook URL and on the provider's own controls, so treat that
+URL as a credential. Chat payloads do not carry the generic v1 envelope's field
+set; correlation metadata (`event_id`, `delivery_id`, timestamp) travels in the
+card footer instead. All chat deliveries still flow through the same SSRF-pinned
+transport (`core.http.request_pinned`) as standard deliveries.
 
 ### Opt-in object snapshot profiles
 
@@ -482,8 +499,9 @@ published and open: a minor release may add a value, and consumers must treat
 an unrecognized value as opaque rather than failing. `data` carries at minimum
 `app_label` and `model_name` — that minimal metadata is the explicit V1
 promise; v1 promises no other member and no object snapshot, additional members
-may appear, and consumers must tolerate them. Slack and Teams use fixed,
-vendor-specific bodies and do not promise the generic envelope's full field set.
+may appear, and consumers must tolerate them. `slack` and `teams` formats use
+vendor-specific bodies (Block Kit / Adaptive Card) and do not promise the generic
+envelope's full field set.
 Consumers must select a decoder by `schema_version` and reject versions they do
 not support rather than interpreting them as v1.
 
@@ -621,7 +639,4 @@ python manage.py eventrule_withdrawn_report
 
 **Slack / Teams payload looks wrong or is missing fields**
 
-: Slack and Teams webhooks use fixed-format payloads: Slack gets a text summary
-  and Teams gets a MessageCard-shaped body. `action_config` does not customise
-  the payload template. For a different body, use an integration or receiver
-  that transforms the generic v1 envelope.
+: Check the endpoint's **Payload Format**: `auto` detects the format from the destination host, so a custom relay host falls back to the `standard` envelope unless you set `slack` or `teams` explicitly. Chat formats render a fixed Block Kit / Adaptive Card shape built from the event snapshot — `action_config` does not customise the payload template. For a different body, use an integration or receiver that transforms the generic v1 envelope.

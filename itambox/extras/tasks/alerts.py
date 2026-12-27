@@ -17,6 +17,7 @@ from core.events import DeliveryDisposition, delivery_log_context, delivery_log_
 from core.managers import Scope
 from core.tasks.context import TaskContext
 from extras.models import AlertLog, AlertRule
+from extras.services.event_snapshots import object_url_for
 from inventory.models import (
     Accessory,
     AccessoryAssignment,
@@ -392,6 +393,28 @@ def _renotify_when_due(rule, match, existing, now, key, scheduled_dispatch_keys)
         logger.info("Re-notified AlertLog %s for '%s'.", existing.pk, existing.subject)
 
 
+def _alert_chat_metadata(rule, match):
+    """Chat-card metadata for one alert match.
+
+    Defensive against partial rule/match objects: anything missing degrades
+    to an omitted fact instead of breaking the dispatch loop.
+    """
+    matched_obj = match.get("obj")
+    matched_tenant = match.get("tenant")
+    facts = {
+        "Rule": str(getattr(rule, "name", "") or ""),
+        "Tenant": str(matched_tenant) if matched_tenant is not None else "platform",
+    }
+    alert_type_display = getattr(rule, "get_alert_type_display", None)
+    if callable(alert_type_display):
+        facts["Alert type"] = str(alert_type_display())
+    return {
+        "severity": str(getattr(rule, "severity", "") or ""),
+        "deep_link_url": object_url_for(matched_obj) if matched_obj is not None else None,
+        "facts": facts,
+    }
+
+
 def _dispatch_channels(rule, match, alert_log, delivery_id=None):
     """Send notifications to all explicitly attached channels; return typed per-channel delivery dict.
 
@@ -420,9 +443,13 @@ def _dispatch_channels(rule, match, alert_log, delivery_id=None):
         return {"__no_enabled_channels__": "every attached channel is disabled"}
 
     delivery = {}
+    # Chat transports render structured cards; the metadata carries severity,
+    # the object deep link (ITAMBOX_BASE_URL + get_absolute_url) and rule
+    # facts. Email and in-app deliveries ignore it (backward compatible).
+    metadata = _alert_chat_metadata(rule, match)
     for channel in channels:
         try:
-            result = send_notification_to_channel(channel, match["subject"], match["message"])
+            result = send_notification_to_channel(channel, match["subject"], match["message"], metadata=metadata)
             delivery[str(channel.pk)] = _delivery_entry(result, delivery_id)
             if not result:
                 log_context = delivery_log_context(

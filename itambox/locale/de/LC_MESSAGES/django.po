@@ -2260,9 +2260,6 @@ msgstr ""
 msgid "Event: %(action)s on %(model)s"
 msgstr "Ereignis: %(action)s an %(model)s"
 
-msgid "ITAMbox Notification"
-msgstr "ITAMbox-Benachrichtigung"
-
 msgid "Search Username, Object, type..."
 msgstr "Benutzername, Objekt, Typ suchen..."
 
@@ -3490,20 +3487,8 @@ msgstr "Erstellt vor"
 msgid "Hexadecimal color code (e.g., 00ff00 for green)."
 msgstr "Hexadezimaler Farbcode (z. B. 00ff00 für Grün)."
 
-msgid "Custom"
-msgstr "Benutzerdefiniert"
-
 msgid "Slack Block Kit"
 msgstr "Slack Block Kit"
-
-msgid "Microsoft Teams (Adaptive Card)"
-msgstr "Microsoft Teams (Adaptive Card)"
-
-msgid "Payload Preset"
-msgstr "Payload-Vorlage"
-
-msgid "Select a preset to pre-fill the payload template above"
-msgstr "Wählen Sie eine Vorlage, um die obige Payload-Vorlage vorauszufüllen"
 
 msgid "Payload"
 msgstr "Payload"
@@ -3526,9 +3511,6 @@ msgid ""
 msgstr ""
 "Diese Regel auslösen, wenn einer der ausgewählten Änderungstypen am "
 "Zielmodell auftritt."
-
-msgid "Select a preset to pre-fill the action config"
-msgstr "Wählen Sie eine Vorlage, um die Aktionskonfiguration vorauszufüllen"
 
 msgid "Target Model"
 msgstr "Zielmodell"
@@ -17680,3 +17662,24 @@ msgstr "Ziel-Payload-Profil"
 
 msgid "Immutable payload profile snapshotted when this delivery was created."
 msgstr "Unveränderliches Payload-Profil, das beim Erstellen dieser Zustellung gespeichert wurde."
+
+msgid "Automatic (detect from URL)"
+msgstr "Automatisch (anhand der URL erkennen)"
+
+msgid "Standard JSON envelope"
+msgstr "Standard-JSON-Umschlag"
+
+msgid "Microsoft Teams Adaptive Card"
+msgstr "Microsoft Teams Adaptive Card"
+
+msgid "Payload Format"
+msgstr "Payload-Format"
+
+msgid "Target Payload Format"
+msgstr "Ziel-Payload-Format"
+
+msgid "Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, Slack Block Kit, or Microsoft Teams Adaptive Card."
+msgstr "Übertragungsformat der Payload: automatische Host-Erkennung (1.x-Standard), Standard-JSON-Umschlag, Slack Block Kit oder Microsoft Teams Adaptive Card."
+
+msgid "Immutable payload format snapshotted when this delivery was created."
+msgstr "Unveränderliches Payload-Format, das beim Erstellen dieser Zustellung gespeichert wurde."
