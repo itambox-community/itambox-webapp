@@ -1,0 +1,35 @@
+{% load i18n %}
+<div class="card border-0 shadow-sm mt-3">
+  <div class="card-header d-flex align-items-center">
+    <h3 class="card-title mb-0">{% translate "Connection test" %}{% if config_label %}: {{ config_label }}{% endif %}</h3>
+    {% if result.passed %}
+      <span class="badge bg-green-lt ms-auto">{% translate "Passed" %}</span>
+    {% else %}
+      <span class="badge bg-red-lt ms-auto">{% translate "Failed" %}</span>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    <ul class="list-unstyled mb-0">
+      {% for check in result.checks %}
+        <li class="d-flex align-items-start mb-2">
+          {% if check.status == "passed" %}
+            <span class="badge bg-green-lt me-2 mt-1">{% translate "Pass" %}</span>
+          {% elif check.status == "failed" %}
+            <span class="badge bg-red-lt me-2 mt-1">{% translate "Fail" %}</span>
+          {% elif check.status == "warning" %}
+            <span class="badge bg-yellow-lt me-2 mt-1">{% translate "Warning" %}</span>
+          {% else %}
+            <span class="badge bg-secondary-lt me-2 mt-1">{% translate "Skipped" %}</span>
+          {% endif %}
+          <div>
+            <code>{{ check.name }}</code>
+            <div class="text-muted small">{{ check.message }}</div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if recorded %}
+      <div class="text-muted small mt-2">{% translate "Result saved to the configuration's test history." %}</div>
+    {% endif %}
+  </div>
+</div>

@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% load i18n %}
+{% block title %}{% translate "Delete configuration" %}: {{ config_label }} | ITAMbox{% endblock %}
+{% block page_header %}
+  <div class="page-pretitle">{% translate "Admin / Authentication & Integrations" %}</div>
+  <h2 class="page-title">{% translate "Delete configuration" %}: {{ config_label }} · {{ tenant.name }}</h2>
+{% endblock %}
+{% block content %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <p>
+        {% translate "This soft-deletes the stored configuration and its claimed login domains. The environment, if it pins this entry, always stays authoritative." %}
+      </p>
+      <p class="text-muted small">
+        {% translate "The change is recorded in the audit log; secret values are never part of it." %}
+      </p>
+      <form method="post"
+            action="{% url 'organization:tenant_integration_config_delete' pk=tenant.pk config_type=config_type %}">
+        {% csrf_token %}
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-danger">
+            <i class="mdi mdi-delete"></i>
+            {% translate "Delete configuration" %}
+          </button>
+          <a href="{% url 'organization:tenant_integration_config_detail' pk=tenant.pk config_type=config_type %}"
+             class="btn btn-outline-secondary"
+             hx-boost="false">{% translate "Cancel" %}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
