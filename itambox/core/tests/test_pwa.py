@@ -5,13 +5,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.staticfiles import finders
 from django.template import engines
 from django.templatetags.static import static
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, TestCase
 from django.urls import resolve, reverse
 
 from itambox.release import VERSION
 
 
-class PWAInstallabilityTests(SimpleTestCase):
+class PWAInstallabilityTests(TestCase):
     def test_public_login_page_exposes_pwa_capabilities(self):
         response = self.client.get(reverse("login"))
 
