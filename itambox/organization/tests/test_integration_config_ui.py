@@ -13,6 +13,8 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -235,6 +237,15 @@ class UIManagedCrudTests(IntegrationConfigTestBase):
         self.assertNotIn("super-secret-value", row.secrets_encrypted)
         self.assertEqual(row.get_secrets()["OIDC_RP_CLIENT_SECRET"], "super-secret-value")
         self.assertEqual(row.secrets_version, 1)
+
+    def test_create_race_integrity_error_shows_form_error(self):
+        """A concurrent create winning the (tenant, type) race must not 500 or persist a row."""
+        self.login_alpha_admin()
+        with patch.object(TenantIntegrationConfig, "save", side_effect=IntegrityError("duplicate key")):
+            response = self.client.post(self.edit_url(self.tenant, "oidc"), data=OIDC_POST)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "changed concurrently")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="oidc").exists())
 
     def test_create_writes_audit_log_without_secret_material(self):
         self.login_alpha_admin()
@@ -570,6 +581,53 @@ class LoginDiscoveryTests(IntegrationConfigTestBase):
         response = self.client.post(self.delete_url(self.tenant, "login_discovery"))
         self.assertEqual(response.status_code, 302)
         self.assertFalse(TenantLoginDomain.objects.exists())
+
+    def test_claim_race_integrity_error_rolls_back_and_shows_form_error(self):
+        """A claim race on the unique domain constraint rolls back the row save (no 500, no partial state)."""
+        self.login_superuser()
+        with patch.object(TenantLoginDomain, "save", side_effect=IntegrityError("duplicate key")):
+            response = self.post_discovery("example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "claimed concurrently")
+        self.assertFalse(
+            TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="login_discovery").exists()
+        )
+        self.assertFalse(TenantLoginDomain.all_objects.exists())
+
+    def test_sync_validation_error_rolls_back_row_save(self):
+        """A model-level rejection during the domain sync must not leave the saved row behind."""
+        self.login_superuser()
+        with patch.object(TenantLoginDomain, "full_clean", side_effect=ValidationError("model-level rejection")):
+            response = self.post_discovery("example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "model-level rejection")
+        self.assertFalse(
+            TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="login_discovery").exists()
+        )
+
+    def test_sync_failure_on_edit_preserves_previous_state(self):
+        """A failed sync on an existing config rolls back both the row update and the claim changes."""
+        self.login_superuser()
+        self.post_discovery("example.com", method="oidc")
+        row = TenantIntegrationConfig.objects.get(tenant=self.tenant, config_type="login_discovery")
+        before_settings = dict(row.settings_data)
+        with patch.object(TenantLoginDomain, "full_clean", side_effect=ValidationError("model-level rejection")):
+            response = self.post_discovery("example.com\nexample.org", method="saml")
+        self.assertEqual(response.status_code, 200)
+        row.refresh_from_db()
+        self.assertEqual(row.settings_data, before_settings)
+        self.assertEqual(set(row.login_domains.values_list("domain", flat=True)), {"example.com"})
+
+    def test_delete_rolls_back_claim_removal_when_row_delete_fails(self):
+        """A failing row delete rolls back the already-removed domain claims."""
+        self.login_superuser()
+        self.post_discovery("example.com")
+        row = TenantIntegrationConfig.objects.get(tenant=self.tenant, config_type="login_discovery")
+        with patch.object(TenantIntegrationConfig, "delete", side_effect=IntegrityError("delete failed")):
+            with self.assertRaises(IntegrityError):
+                self.client.post(self.delete_url(self.tenant, "login_discovery"))
+        self.assertTrue(TenantIntegrationConfig.objects.filter(pk=row.pk).exists())
+        self.assertTrue(TenantLoginDomain.objects.filter(domain="example.com").exists())
 
     def test_discovery_test_action_is_superuser_only(self):
         self.login_alpha_admin()

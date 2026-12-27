@@ -13,6 +13,7 @@ import json
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -337,7 +338,14 @@ class TenantIntegrationConfigEditView(TenantIntegrationBaseView):
         return context
 
     def _validate_and_save(self, request, form, row):
-        """Full model validation, save and login-domain sync; returns an error response or None."""
+        """Full model validation, save and login-domain sync; returns an error response or None.
+
+        The save and the domain sync run in a single transaction: a failure
+        during the sync (model validation or a claim race on the unique
+        domain constraint) rolls the config row back instead of leaving a
+        half-written state behind, and surfaces as a form error rather than
+        a 500.
+        """
         try:
             row.full_clean()
         except ValidationError as exc:
@@ -345,15 +353,31 @@ class TenantIntegrationConfigEditView(TenantIntegrationBaseView):
             # names; flatten them onto the form's non-field errors.
             form.add_error(None, exc.messages)
             return render(request, "organization/integrations/form.html", self.form_context(form))
-        row.save()
-        if isinstance(form, LoginDiscoveryConfigForm):
-            try:
-                form.sync_login_domains(row)
-            except ValidationError as exc:
-                # Model validation errors carry an error dict keyed by model
-                # field names; flatten them onto the form's domains field.
-                form.add_error("domains", exc.messages)
-                return render(request, "organization/integrations/form.html", self.form_context(form))
+        try:
+            with transaction.atomic():
+                row.save()
+                if isinstance(form, LoginDiscoveryConfigForm):
+                    form.sync_login_domains(row)
+        except ValidationError as exc:
+            # Only the login-domain sync raises here, after the save; the
+            # atomic block has already rolled the row save back.
+            field = "domains" if isinstance(form, LoginDiscoveryConfigForm) else None
+            form.add_error(field, exc.messages)
+            return render(request, "organization/integrations/form.html", self.form_context(form))
+        except IntegrityError:
+            # A concurrent write won the uniqueness race after the form's
+            # pre-checks (e.g. another session claimed the same domain).
+            if isinstance(form, LoginDiscoveryConfigForm):
+                form.add_error(
+                    "domains",
+                    _("A domain was claimed concurrently; please review the domains and save again."),
+                )
+            else:
+                form.add_error(
+                    None,
+                    _("This configuration changed concurrently; please review your input and save again."),
+                )
+            return render(request, "organization/integrations/form.html", self.form_context(form))
         return None
 
 
@@ -378,9 +402,10 @@ class TenantIntegrationConfigDeleteView(TenantIntegrationBaseView):
         if self.row is None:
             raise Http404(_("No database configuration exists for this entry."))
         row = self.row
-        for claim in row.login_domains.all():
-            claim.delete()
-        row.delete()
+        with transaction.atomic():
+            for claim in row.login_domains.all():
+                claim.delete()
+            row.delete()
         messages.success(request, _("Integration configuration deleted."))
         return redirect("organization:integration_overview")
 

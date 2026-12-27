@@ -18276,3 +18276,13 @@ msgstr "ldap://- oder ldaps://-URI des Verzeichnisservers."
 
 msgid "the environment"
 msgstr "die Umgebung"
+
+msgid "A domain was claimed concurrently; please review the domains and save again."
+msgstr ""
+"Eine Domain wurde zwischenzeitlich anderweitig beansprucht; bitte "
+"überprüfe die Domains und speichere erneut."
+
+msgid "This configuration changed concurrently; please review your input and save again."
+msgstr ""
+"Diese Konfiguration wurde zwischenzeitlich geändert; bitte überprüfe deine "
+"Eingaben und speichere erneut."
