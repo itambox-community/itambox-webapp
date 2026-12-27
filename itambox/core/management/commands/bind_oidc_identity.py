@@ -3,30 +3,34 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import CommandError
 from django.db import IntegrityError, connection, transaction
 
+from core import config_store
 from core.auth.oidc import (
     VerifiedOIDCIdentity,
     _acquire_oidc_identity_lock,
     _set_oidc_transaction_timeouts,
 )
-from core.auth.providers import _config_mapping, _resolve_oidc_setting, is_usable_oidc_config
+from core.auth.providers import _resolve_oidc_setting, is_usable_oidc_config
 from core.oidc_identity import oidc_sensitive_audit, validate_oidc_identity
 from core.tasks.context import TaskContext
 from core.tasks.management import SystemTaskCommand
 
 
 def configured_oidc_issuers() -> set[str]:
-    tenant_configs = _config_mapping("ITAMBOX_TENANT_OIDC_CONFIGS")
+    entries = config_store.configured_entries(config_store.CONFIG_OIDC)
 
     TenantModel = apps.get_model("organization", "Tenant")
     live_slugs = set(
         TenantModel._base_manager.filter(
-            slug__in=[slug for slug in tenant_configs if isinstance(slug, str)],
+            slug__in=[slug for slug in entries if isinstance(slug, str)],
             deleted_at__isnull=True,
         ).values_list("slug", flat=True)
     )
     issuers = set()
-    for slug, config in tenant_configs.items():
-        if slug not in live_slugs or not is_usable_oidc_config(config):
+    for slug, entry in entries.items():
+        if slug not in live_slugs:
+            continue
+        config = entry.data
+        if not is_usable_oidc_config(config):
             continue
         value = _resolve_oidc_setting(config, "OIDC_OP_ISSUER")
         if isinstance(value, str) and value:

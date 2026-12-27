@@ -1,7 +1,7 @@
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError
 
+from core import config_store
 from core.auth.ldap import (
     LDAPConfigurationError,
     LDAPDependencyUnavailableError,
@@ -80,8 +80,8 @@ class Command(SystemTaskCommand):
     def _run_sync(self, tenant):
         self.stdout.write(self.style.NOTICE(f"Scoping LDAP synchronization (tenant_id={tenant.pk})"))
 
-        tenant_configs = getattr(settings, "ITAMBOX_TENANT_LDAP_CONFIGS", {})
-        config = tenant_configs.get(tenant.slug)
+        resolved = config_store.resolve(tenant.slug, config_store.CONFIG_LDAP)
+        config = resolved.data if resolved.configured else None
 
         if not config:
             raise LDAPConfigurationError(context=_ldap_context(tenant, "sync.configure"))

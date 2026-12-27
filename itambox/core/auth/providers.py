@@ -5,9 +5,12 @@ start *and complete* a login: an entry that is disabled, malformed, incomplete,
 or points at a tenant that does not exist produces no button at all rather than
 a broken one.
 
-The per-tenant configuration dictionaries are keyed by tenant slug
-(``ITAMBOX_TENANT_SAML_CONFIGS`` / ``ITAMBOX_TENANT_OIDC_CONFIGS``); SAML
-additionally understands the ``default`` key handled by
+The per-tenant configuration entries are keyed by tenant slug and resolve
+through :mod:`core.config_store`: the environment
+(``ITAMBOX_TENANT_SAML_CONFIGS`` / ``ITAMBOX_TENANT_OIDC_CONFIGS``) is
+authoritative and whole-entry, database-backed integration configs are the
+fallback for entries the environment does not pin, and SAML additionally
+understands the ``default`` key handled by
 :func:`core.auth.saml.load_saml_config`. OIDC settings may also come from the
 global Django settings, which :class:`core.auth.oidc.TenantOIDCSettingsMixin`
 falls back to.
@@ -17,7 +20,7 @@ from django.conf import settings
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
 
-from core import tenant_scope
+from core import config_store, tenant_scope
 
 SAML = "SAML"
 OIDC = "OIDC"
@@ -48,16 +51,21 @@ def get_login_providers(next_url="", *, tenant_slug=None):
     ``tenant_slug`` returns only actions pinned to that tenant; in particular,
     deployment-wide OIDC settings are never used as a tenant fallback.
     """
-    saml_configs = _config_mapping("ITAMBOX_TENANT_SAML_CONFIGS")
-    oidc_configs = _config_mapping("ITAMBOX_TENANT_OIDC_CONFIGS")
+    # Environment entries first (authoritative, whole-entry); database-backed
+    # integration configs follow for the slugs the environment does not pin.
+    # The SAML ``default`` key is already resolved into the sole live tenant's
+    # slug by ``configured_entries``.
+    saml_configs = {
+        slug: entry.data for slug, entry in config_store.configured_entries(config_store.CONFIG_SAML).items()
+    }
+    oidc_configs = {
+        slug: entry.data for slug, entry in config_store.configured_entries(config_store.CONFIG_OIDC).items()
+    }
 
     tenant_model = tenant_scope.tenant_model()
     tenants = _tenants_by_slug(tenant_model, set(saml_configs) | set(oidc_configs))
-    default_saml_tenant = _default_saml_tenant(tenant_model, saml_configs)
-    if default_saml_tenant is not None:
-        tenants[default_saml_tenant.slug] = default_saml_tenant
 
-    providers = _saml_login_providers(saml_configs, next_url, tenants, default_saml_tenant, tenant_slug)
+    providers = _saml_login_providers(saml_configs, next_url, tenants, tenant_slug)
     providers.extend(_oidc_login_providers(oidc_configs, next_url, tenants, tenant_slug))
 
     if _global_oidc_available(tenant_slug, oidc_configs):
@@ -77,12 +85,12 @@ def get_login_providers(next_url="", *, tenant_slug=None):
     return providers
 
 
-def _saml_login_providers(saml_configs, next_url, tenants, default_saml_tenant, tenant_slug):
+def _saml_login_providers(saml_configs, next_url, tenants, tenant_slug):
     providers = []
     for key, config in saml_configs.items():
         if not _is_usable_saml_config(config):
             continue
-        resolved = _saml_entry_point(key, next_url, tenants, default_saml_tenant)
+        resolved = _saml_entry_point(key, next_url, tenants)
         if resolved is None:
             continue
         key, url = resolved
@@ -114,14 +122,6 @@ def _global_oidc_available(tenant_slug, oidc_configs):
     return tenant_slug is None and not oidc_configs and is_usable_oidc_config({})
 
 
-def _config_mapping(setting_name):
-    """Return a settings mapping, tolerating a malformed (non-dict) value."""
-    configs = getattr(settings, setting_name, {})
-    if not isinstance(configs, dict):
-        return {}
-    return {key: value for key, value in configs.items() if isinstance(key, str)}
-
-
 def _tenants_by_slug(tenant_model, slugs):
     """Resolve live tenants for the configured slugs.
 
@@ -135,30 +135,9 @@ def _tenants_by_slug(tenant_model, slugs):
     return {tenant.slug: tenant for tenant in tenants}
 
 
-def _sole_live_tenant(tenant_model):
-    """Return the sole live tenant, or ``None`` when global SAML is ambiguous."""
-    # unscoped: anonymous login checks whether exactly one live tenant exists for default SAML
-    tenants = list(tenant_model._base_manager.filter(deleted_at__isnull=True).order_by("pk")[:2])
-    return tenants[0] if len(tenants) == 1 else None
-
-
-def _default_saml_tenant(tenant_model, saml_configs):
-    """Resolve an unambiguous tenant for a deployment-wide SAML config."""
-    if DEFAULT_KEY not in saml_configs:
-        return None
-    tenant = _sole_live_tenant(tenant_model)
-    if tenant is None or tenant.slug in saml_configs:
-        return None
-    return tenant
-
-
-def _saml_entry_point(key, next_url, tenants, default_tenant):
+def _saml_entry_point(key, next_url, tenants):
     """Resolve a configured SAML key to a tenant-pinned login action."""
-    if key == DEFAULT_KEY:
-        if default_tenant is None:
-            return None
-        key = default_tenant.slug
-    elif key not in tenants:
+    if key not in tenants:
         return None
     return key, _entry_point("saml2_login_tenant", next_url, tenant_slug=key)
 

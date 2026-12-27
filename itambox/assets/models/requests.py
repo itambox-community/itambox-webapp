@@ -1,6 +1,5 @@
 """AssetRequest — user-facing request workflow for assets and consumables."""
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -9,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from assets.choices import RequestStatusChoices
+from core import config_store
 from core.managers import ExplicitScopeAllObjectsManager, ExplicitScopeSoftDeleteManager, Scope, get_current_tenant
 from core.mixins import JournalingMixin, SoftDeleteMixin, TaggableMixin
 from core.models import BaseModel, ChangeLoggingMixin
@@ -381,10 +381,7 @@ class AssetRequest(JournalingMixin, TaggableMixin, ChangeLoggingMixin, BaseModel
         # only over-approve, never over-allocate.
 
         if not self.pk and self.status == RequestStatusChoices.PENDING:
-            thresholds = getattr(settings, "ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS", None)
-
-            if thresholds is None:
-                thresholds = getattr(settings, "REQUISITION_AUTO_APPROVAL_THRESHOLDS", None)
+            thresholds = config_store.auto_approval_thresholds()
 
             if thresholds and self.accessory:
                 max_qty = thresholds.get("accessory", 0)

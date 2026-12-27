@@ -5,8 +5,8 @@ from xml.etree import ElementTree
 from django.conf import settings
 from django.core.checks import Warning, register
 
+from core import config_store
 from core.auth import providers
-from core.auth.discovery import login_domains_configured
 
 
 @register()
@@ -36,7 +36,9 @@ def _mapped_provider_warnings():
 
 
 def _missing_domain_warnings():
-    if not login_domains_configured():
+    # Startup checks run before migrations and must never query the database,
+    # so discovery enablement is read from the environment only.
+    if not config_store.env_login_domains_configured():
         return []
     mapped_slugs = set(_setting_mapping("ITAMBOX_TENANT_LOGIN_DOMAINS"))
     unclaimed_slugs = _configured_sso_slugs() - mapped_slugs
@@ -77,7 +79,7 @@ def _configured_provider_types(slug):
 
 
 def _duplicate_idp_warnings():
-    if not login_domains_configured():
+    if not config_store.env_login_domains_configured():
         return []
     identities = {}
     for slug, config in _setting_mapping("ITAMBOX_TENANT_OIDC_CONFIGS").items():

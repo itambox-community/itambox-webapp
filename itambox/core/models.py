@@ -1106,28 +1106,47 @@ class TenantLoginDomain(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
 
     def clean(self):
         super().clean()
+        self.domain = self._normalized_domain()
+        self._validate_config()
+        self._validate_environment_claim()
+
+    def _normalized_domain(self):
         try:
             normalized = normalize_domain(self.domain)
         except ValueError as exc:
             raise ValidationError({"domain": _("Enter a valid domain name: %(error)s") % {"error": exc}}) from exc
         if normalized in PUBLIC_EMAIL_DOMAINS:
             raise ValidationError({"domain": _("Public email provider domains cannot be claimed.")})
-        self.domain = normalized
-        if self.config_id:
-            try:
-                config = self.config
-            except ObjectDoesNotExist as exc:
-                raise ValidationError({"config": _("The referenced configuration does not exist.")}) from exc
-            if config.config_type != IntegrationConfigType.LOGIN_DISCOVERY:
-                raise ValidationError({"config": _("Login domains require a login discovery configuration.")})
-            if self.tenant_id and config.tenant_id != self.tenant_id:
-                raise ValidationError({"tenant": _("The domain must belong to the configuration's tenant.")})
+        return normalized
+
+    def _validate_config(self):
+        if not self.config_id:
+            return
+        try:
+            config = self.config
+        except ObjectDoesNotExist as exc:
+            raise ValidationError({"config": _("The referenced configuration does not exist.")}) from exc
+        if config.config_type != IntegrationConfigType.LOGIN_DISCOVERY:
+            raise ValidationError({"config": _("Login domains require a login discovery configuration.")})
+        if self.tenant_id and config.tenant_id != self.tenant_id:
+            raise ValidationError({"tenant": _("The domain must belong to the configuration's tenant.")})
+
+    def _validate_environment_claim(self):
         mapping = getattr(settings, "ITAMBOX_TENANT_LOGIN_DOMAINS", {})
-        if isinstance(mapping, dict):
-            for entry in mapping.values():
-                domains = entry.get("domains") if isinstance(entry, dict) else None
-                if isinstance(domains, (list, tuple)) and normalized in domains:
-                    raise ValidationError({"domain": _("This domain is already claimed via the environment.")})
+        if not isinstance(mapping, dict):
+            return
+        for entry in mapping.values():
+            domains = entry.get("domains") if isinstance(entry, dict) else None
+            if isinstance(domains, (list, tuple)) and any(
+                self._matches_environment_domain(candidate) for candidate in domains
+            ):
+                raise ValidationError({"domain": _("This domain is already claimed via the environment.")})
+
+    def _matches_environment_domain(self, candidate):
+        try:
+            return normalize_domain(candidate) == self.domain
+        except ValueError:
+            return False
 
 
 class StandardModel(JournalingMixin, TaggableMixin, ExportableMixin, CloneableMixin, ChangeLoggingMixin, BaseModel):

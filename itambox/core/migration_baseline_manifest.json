@@ -66,7 +66,7 @@
   "current_leaf_ids": [
     "assets.0010_assetdiscoverylink",
     "compliance.0004_signature_provider_configs",
-    "core.0005_import_preview",
+    "core.0006_tenantintegrationconfig_tenantlogindomain_and_more",
     "extras.0011_webhook_payload_formats",
     "inventory.0003_normalize_component_specs",
     "licenses.0003_cross_app_relations_late",
@@ -398,6 +398,7 @@
     "core.0003_cross_app_relations_late",
     "core.0004_notification_tenant_kind",
     "core.0005_import_preview",
+    "core.0006_tenantintegrationconfig_tenantlogindomain_and_more",
     "core.0101_plugin_diagnostics_permission",
     "extras.0001_baseline",
     "extras.0002_cross_app_relations",
@@ -477,7 +478,7 @@
   "post_transition_leaf_ids": [
     "assets.0010_assetdiscoverylink",
     "compliance.0004_signature_provider_configs",
-    "core.0005_import_preview",
+    "core.0006_tenantintegrationconfig_tenantlogindomain_and_more",
     "extras.0011_webhook_payload_formats",
     "inventory.0003_normalize_component_specs",
     "licenses.0003_cross_app_relations_late",

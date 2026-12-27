@@ -39,9 +39,7 @@ CONFIG_INTUNE = "intune"
 CONFIG_LOGIN_DISCOVERY = "login_discovery"
 CONFIG_REQUISITION_AUTO_APPROVAL = "requisition_auto_approval"
 
-PER_TENANT_CONFIG_TYPES = frozenset(
-    {CONFIG_OIDC, CONFIG_SAML, CONFIG_LDAP, CONFIG_INTUNE, CONFIG_LOGIN_DISCOVERY}
-)
+PER_TENANT_CONFIG_TYPES = frozenset({CONFIG_OIDC, CONFIG_SAML, CONFIG_LDAP, CONFIG_INTUNE, CONFIG_LOGIN_DISCOVERY})
 GLOBAL_CONFIG_TYPES = frozenset({CONFIG_REQUISITION_AUTO_APPROVAL})
 
 #: Environment setting holding the per-tenant mapping for each config type.
@@ -88,7 +86,23 @@ class ResolvedConfig:
 
     @property
     def configured(self) -> bool:
+        """Whether an entry exists, independently of its enabled flag.
+
+        This preserves the env-only consumer contract: key presence pins an
+        entry whole-entry even when its payload carries ``enabled: False``.
+        Consumers that historically honored that flag continue to inspect the
+        payload; database rows are filtered to ``enabled=True`` at read time.
+        """
         return self.source != SOURCE_UNCONFIGURED
+
+    @property
+    def enabled(self) -> bool:
+        """Whether the resolved entry is enabled, without changing precedence."""
+        if self.source == SOURCE_DB:
+            return True  # database querysets already filter enabled=True
+        if self.source == SOURCE_ENV and isinstance(self.data, dict):
+            return self.data.get("enabled", True) is not False
+        return False
 
 
 def _integration_config_model():
@@ -199,7 +213,11 @@ def resolve(tenant_slug, config_type):
     row = _db_row_for(tenant_slug, config_type)
     if row is not None:
         return ResolvedConfig(
-            SOURCE_DB, config_type, tenant_slug, _row_data(row, include_login_domains=True), read_only=False
+            SOURCE_DB,
+            config_type,
+            tenant_slug,
+            _row_data(row, include_login_domains=config_type == CONFIG_LOGIN_DISCOVERY),
+            read_only=False,
         )
     return _unconfigured(config_type, tenant_slug)
 
@@ -278,7 +296,13 @@ def configured_entries(config_type):
         slug = row.tenant.slug
         if slug in entries:
             continue  # the environment pins this (tenant, type) whole-entry
-        entries[slug] = ResolvedConfig(SOURCE_DB, config_type, slug, _row_data(row), read_only=False)
+        entries[slug] = ResolvedConfig(
+            SOURCE_DB,
+            config_type,
+            slug,
+            _row_data(row, include_login_domains=config_type == CONFIG_LOGIN_DISCOVERY),
+            read_only=False,
+        )
     return entries
 
 

@@ -22,13 +22,13 @@ Schedule example (nightly at 03:00) using django-q2:
 
 import logging
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError
 from django.db import transaction
 from django_q.tasks import async_task
 
 from assets.tasks.intune_sync import sync_tenant_intune
+from core import config_store
 from core.models import Job
 from core.tasks.management import SystemTaskCommand
 from organization.models import Tenant
@@ -65,11 +65,10 @@ class Command(SystemTaskCommand):
         except Tenant.DoesNotExist:
             raise CommandError(f"No tenant with slug {tenant_slug!r}.") from None
 
-        intune_configs = getattr(settings, "ITAMBOX_TENANT_INTUNE_CONFIGS", {})
-        if tenant_slug not in intune_configs:
+        if not config_store.is_configured(tenant_slug, config_store.CONFIG_INTUNE):
             raise CommandError(
-                "No ITAMBOX_TENANT_INTUNE_CONFIGS entry for tenant '%s'. " % tenant_slug
-                + "Set the environment variable and restart."
+                "No Intune configuration for tenant '%s'. " % tenant_slug
+                + "Set ITAMBOX_TENANT_INTUNE_CONFIGS or store an integration config for the tenant."
             )
 
         # Resolve a system/admin user for change-log attribution.

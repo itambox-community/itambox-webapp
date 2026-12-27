@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import CommandError
 
-from core import identity_provisioning, tenant_scope
+from core import config_store, identity_provisioning, tenant_scope
 from core.context import (
     ContextTokens,
     get_current_request_id,
@@ -337,11 +337,9 @@ def _read_ldap_groups(user):
 
 
 def _resolve_ldap_role_name(tenant, groups):
-    tenant_configs = getattr(settings, "ITAMBOX_TENANT_LDAP_CONFIGS", {})
-    if not isinstance(tenant_configs, dict):
-        return "Member"
-    tenant_config = tenant_configs.get(getattr(tenant, "slug", ""), {})
-    group_role_mapping = tenant_config.get("LDAP_GROUP_ROLE_MAPPING", {}) if isinstance(tenant_config, dict) else {}
+    resolved = config_store.resolve(getattr(tenant, "slug", ""), config_store.CONFIG_LDAP)
+    tenant_config = resolved.data if resolved.configured and isinstance(resolved.data, dict) else {}
+    group_role_mapping = tenant_config.get("LDAP_GROUP_ROLE_MAPPING", {})
     mapped_roles = []
     for group in groups:
         mapped_role = group_role_mapping.get(group) if isinstance(group_role_mapping, dict) else None
@@ -366,14 +364,11 @@ class MultiTenantLDAPBackend(LDAPBackend):
         if not tenant:
             return super().settings
 
-        tenant_configs = getattr(settings, "ITAMBOX_TENANT_LDAP_CONFIGS", {})
-        if not isinstance(tenant_configs, dict):
-            return super().settings
-        tenant_config = tenant_configs.get(tenant.slug)
-        if not isinstance(tenant_config, dict):
+        resolved = config_store.resolve(tenant.slug, config_store.CONFIG_LDAP)
+        if not resolved.configured or not isinstance(resolved.data, dict):
             return super().settings
 
-        return TenantLDAPSettings(tenant_config)
+        return TenantLDAPSettings(resolved.data)
 
     def _is_configured(self):
         """True only when a usable LDAP config is resolvable for the current

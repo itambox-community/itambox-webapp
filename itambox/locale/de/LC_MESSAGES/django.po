@@ -17683,3 +17683,76 @@ msgstr "Übertragungsformat der Payload: automatische Host-Erkennung (1.x-Standa
 
 msgid "Immutable payload format snapshotted when this delivery was created."
 msgstr "Unveränderliches Payload-Format, das beim Erstellen dieser Zustellung gespeichert wurde."
+
+msgid "A tenant is required for this configuration type."
+msgstr "Für diesen Konfigurationstyp ist ein Mandant erforderlich."
+
+msgid "Config Type"
+msgstr "Konfigurationstyp"
+
+msgid "Domain"
+msgstr "Domain"
+
+#, python-format
+msgid "Enter a valid domain name: %(error)s"
+msgstr "Geben Sie einen gültigen Domainnamen ein: %(error)s"
+
+msgid "Intune"
+msgstr "Intune"
+
+msgid "LDAP"
+msgstr "LDAP"
+
+msgid "Last Test Status"
+msgstr "Status des letzten Tests"
+
+msgid "Leave blank only for install-wide configuration types."
+msgstr "Nur für installationsweite Konfigurationstypen leer lassen."
+
+msgid "Login Discovery"
+msgstr "Login-Erkennung"
+
+msgid "Login domains require a login discovery configuration."
+msgstr "Login-Domains erfordern eine Konfiguration für die Login-Erkennung."
+
+msgid "Non-secret configuration keys only; secrets belong in the encrypted secrets payload."
+msgstr "Nur nicht-geheime Konfigurationsschlüssel; Secrets gehören in die verschlüsselte Secrets-Nutzlast."
+
+msgid "Passed"
+msgstr "Bestanden"
+
+msgid "Public email provider domains cannot be claimed."
+msgstr "Domains öffentlicher E-Mail-Anbieter können nicht beansprucht werden."
+
+msgid "Requisition Auto-Approval"
+msgstr "Automatische Genehmigung von Anforderungen"
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Tenant Integration Config"
+msgstr "Mandanten-Integrationskonfiguration"
+
+msgid "Tenant Integration Configs"
+msgstr "Mandanten-Integrationskonfigurationen"
+
+msgid "Tenant Login Domain"
+msgstr "Mandanten-Login-Domain"
+
+msgid "Tenant Login Domains"
+msgstr "Mandanten-Login-Domains"
+
+msgid "The domain must belong to the configuration's tenant."
+msgstr "Die Domain muss zum Mandanten der Konfiguration gehören."
+
+msgid "The referenced configuration does not exist."
+msgstr "Die referenzierte Konfiguration existiert nicht."
+
+msgid "This configuration type is install-wide and must not name a tenant."
+msgstr "Dieser Konfigurationstyp ist installationsweit und darf keinen Mandanten benennen."
+
+msgid "This domain is already claimed via the environment."
+msgstr "Diese Domain ist bereits über die Umgebung beansprucht."
+
+msgid "Untested"
+msgstr "Nicht getestet"
