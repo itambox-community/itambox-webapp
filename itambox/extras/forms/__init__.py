@@ -20,10 +20,6 @@ from .customfields import (
 )
 from .events import (
     _EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE,
-    PAYLOAD_PRESET_CHOICES,
-    PRESET_PAYLOADS,
-    SLACK_PAYLOAD_PRESET,
-    TEAMS_PAYLOAD_PRESET,
     EventRuleForm,
     WebhookEndpointForm,
 )
@@ -47,10 +43,6 @@ __all__ = [
     "CustomFieldsetFilterForm",
     "SavedFilterForm",
     "SavedFilterFilterForm",
-    "SLACK_PAYLOAD_PRESET",
-    "TEAMS_PAYLOAD_PRESET",
-    "PAYLOAD_PRESET_CHOICES",
-    "PRESET_PAYLOADS",
     "_EVENT_RULE_CONDITIONS_WITHDRAWN_MESSAGE",
     "WebhookEndpointForm",
     "EventRuleForm",

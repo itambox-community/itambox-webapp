@@ -236,6 +236,17 @@ class WebhookEndpoint(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
         (PAYLOAD_PROFILE_DETAILED, _("Curated detailed")),
     ]
 
+    PAYLOAD_FORMAT_AUTO = "auto"
+    PAYLOAD_FORMAT_STANDARD = "standard"
+    PAYLOAD_FORMAT_SLACK = "slack"
+    PAYLOAD_FORMAT_TEAMS = "teams"
+    PAYLOAD_FORMAT_CHOICES = [
+        (PAYLOAD_FORMAT_AUTO, _("Automatic (detect from URL)")),
+        (PAYLOAD_FORMAT_STANDARD, _("Standard JSON envelope")),
+        (PAYLOAD_FORMAT_SLACK, _("Slack Block Kit")),
+        (PAYLOAD_FORMAT_TEAMS, _("Microsoft Teams Adaptive Card")),
+    ]
+
     name = models.CharField(max_length=255, verbose_name=_("Name"))
     url = models.URLField(max_length=2000, verbose_name=_("URL"))
     http_method = models.CharField(
@@ -253,6 +264,16 @@ class WebhookEndpoint(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
         verbose_name=_("Payload Profile"),
         help_text=_(
             "Curated object snapshot included in webhook payloads: metadata only (1.x default), summary, or detailed."
+        ),
+    )
+    payload_format = models.CharField(
+        max_length=20,
+        choices=PAYLOAD_FORMAT_CHOICES,
+        default=PAYLOAD_FORMAT_AUTO,
+        verbose_name=_("Payload Format"),
+        help_text=_(
+            "Wire format of the payload: automatic host detection (1.x default), standard JSON envelope, "
+            "Slack Block Kit, or Microsoft Teams Adaptive Card."
         ),
     )
     retry_count = models.PositiveSmallIntegerField(
@@ -408,6 +429,13 @@ class WebhookDelivery(BaseModel):
         default=WebhookEndpoint.PAYLOAD_PROFILE_METADATA,
         verbose_name=_("Target Payload Profile"),
         help_text=_("Immutable payload profile snapshotted when this delivery was created."),
+    )
+    target_payload_format = models.CharField(
+        max_length=20,
+        choices=WebhookEndpoint.PAYLOAD_FORMAT_CHOICES,
+        default=WebhookEndpoint.PAYLOAD_FORMAT_AUTO,
+        verbose_name=_("Target Payload Format"),
+        help_text=_("Immutable payload format snapshotted when this delivery was created."),
     )
     target_url = models.URLField(max_length=2000, blank=True, verbose_name=_("Target URL"))
     target_http_method = models.CharField(
