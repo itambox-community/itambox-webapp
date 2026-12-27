@@ -238,6 +238,11 @@ ENUM_SOURCES = (
 UNINVENTORIED_INTERNAL_ENUMS = (
     "core.JobStatusChoices",
     "organization.TenantResourceGrant.ACCESS_CHOICES",
+    # Persisted by #1258 WP1 but reach no REST, GraphQL, SCIM or webhook
+    # surface in 1.x (the Admin UI is a later work package), so freezing them
+    # would freeze an internal, exactly like core.JobStatusChoices.
+    "core.IntegrationConfigType",
+    "core.IntegrationTestStatus",
 )
 
 #: ``ITAMBOX_*`` reads are derived from the whole first-party application tree,

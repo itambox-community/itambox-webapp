@@ -100,6 +100,11 @@ _REGENERABLE_MODELS: tuple[str, ...] = (
 
 
 _KEEP_RELATIONS: tuple[tuple[str, str], ...] = (
+    # Integration configs and login domains are inert while the tenant is
+    # archived — resolution requires a live tenant and a live, enabled config —
+    # and active again when the tenant is restored (#1258).
+    ("core.tenantintegrationconfig.tenant", "integration configs are inert while the tenant is archived"),
+    ("core.tenantlogindomain.tenant", "login domains are inert while the tenant is archived"),
     ("extras.journalentry.tenant", "journal entries stay as evidence"),
     ("extras.reporttemplate.filter_tenants", "report scope links stay; the tenant row is kept"),
     ("extras.scheduledreport.filter_tenants", "schedule scope links stay; the tenant row is kept"),

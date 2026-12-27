@@ -123,6 +123,8 @@ DECLARATIONS = {
     "core.importpreview": _deny(R_SYSTEM, "transient import scratch state; never exported or imported"),
     "core.notification": _deny(R_PERSONAL, "personal notifications"),
     "core.objectchange": _deny(R_SYSTEM, "audit log"),
+    "core.tenantintegrationconfig": _deny(R_SECRET, "integration credentials stored encrypted"),
+    "core.tenantlogindomain": _deny(R_SECRET, "login-domain claims gate tenant SSO routing"),
     "core.recyclebin": _deny(R_SYSTEM, "system recycle-bin projection"),
     "core.plugindiagnosticspermission": _deny(R_SYSTEM, "permission-only proxy has no transferred records"),
     # django_q
