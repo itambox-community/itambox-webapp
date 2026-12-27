@@ -539,7 +539,7 @@ The following commands have dedicated documentation pages or are covered in deta
 | `prune_changelog` | [Data Retention](data-retention.md) |
 | `seed_data` | [Installation](installation.md) — `python manage.py seed_data`, development/demo only; **never run against production** |
 | `bind_oidc_identity` | [Upgrades](upgrades.md) — binds an external identity to an existing local user |
-| `eventrule_withdrawn_report` | [Event Rule Conditions](../usage/event-rule-conditions.md) — reports event rules that still carry legacy withdrawn conditions without `"version": 1` |
+| `eventrule_withdrawn_report` | [Event Rule Conditions](../usage/event-rule-conditions.md) — reports event rules with authored legacy conditions withdrawn without `"version": 1`; historical empty `rules` lists are excluded |
 | `plugins` | [Plugin runbook](plugin-runbook.md) — plugin inventory, plus `--check` for a startup pre-flight |
 | `restore_resource_grant` | [Resource-grant expiry](resource-grant-expiry.md) — restores one revoked grant with a corrected or cleared deadline |
 

@@ -6,7 +6,8 @@ strict, versioned JSON document with a closed operator vocabulary and a
 per-model field catalog. ITAMbox never evaluates arbitrary expressions,
 templates, or regular expressions while matching a rule. An empty `conditions`
 value (`{}` or `null`) remains unconditional and matches every subscribed event
-for the model and scope.
+for the model and scope. Historical empty forms such as `{"rules": []}` and
+`{"type": "and", "rules": []}` also remain unconditional.
 
 > [!IMPORTANT]
 > Conditions filter **events**, not live records. ITAMbox records the
@@ -35,7 +36,7 @@ Every non-empty condition document uses this flat schema:
 
 | Member | Required | Rules |
 |---|---|---|
-| `version` | Yes | Must be the integer `1`. A non-empty conditions object without `"version": 1` is a legacy withdrawn rule (see [Legacy rules and migration](#legacy-rules-and-migration)). |
+| `version` | Yes | Must be the integer `1`. An authored conditions object without `"version": 1` is a legacy withdrawn rule (see [Legacy rules and migration](#legacy-rules-and-migration)); historical empty `rules` lists are the unconditional exception. |
 | `match` | Yes | `all` requires every predicate to match; `any` requires at least one. |
 | `predicates` | Yes | A flat list of 1 to 10 predicate objects. Predicates cannot be nested. |
 | `predicates[].field` | Yes | A field allowed for the rule's model in the [field catalog](#supported-fields-by-model). |
@@ -56,7 +57,7 @@ time: the rule is skipped and does not dispatch.
 | `in` | Value | Matches when the field value equals one of the values in a flat list. |
 | `not_in` | Value | Matches when the field value equals none of the values in a flat list. |
 | `exists` | Value | Takes a boolean value: `true` requires a present/non-empty field value; `false` requires an absent/empty value. |
-| `contains` | Value | For text fields, a bounded case-insensitive substring match; for tag fields, membership in the object's tags. |
+| `contains` | Value | For text fields, a bounded case-insensitive substring match; for tag fields, a case-insensitive comparison against the complete slug, not a substring match. |
 | `changed` | Transition | Takes a boolean value: `true` requires the previous and new values to differ; `false` requires them to be equal. |
 | `changed_to` | Transition | Matches when the new value equals the configured value and the previous value was different. |
 | `changed_from` | Transition | Matches when the previous value equals the configured value and the new value is different. |
@@ -126,16 +127,19 @@ Tenant scoping applies to conditions as well as to rule dispatch:
 
 Create or edit a rule under **Extras → Event Rules**. Enter the version 1
 document in the **Conditions** field; leave the field blank or `{}` for an
-unconditional rule. The Event Rule form validates the schema before saving and
-shows field-specific errors for invalid members, unsupported operators, fields
-outside the model catalog, or oversized values.
+unconditional rule. For a new rule, the form shows a version 1 example and a
+link to this field catalog. It validates the schema before saving and shows
+field-specific errors for invalid members, unsupported operators, fields
+outside the model catalog, or oversized values. The detail view labels accepted
+documents as **Structured version 1** and labels authored legacy documents as
+**Withdrawn legacy conditions**.
 
 The REST API exposes the same JSON in the `conditions` field on
 `/api/extras/event-rules/`. Invalid conditions return HTTP 400 with validation
 detail. Rules with legacy withdrawn conditions report `conditions_withdrawn:
-true`; rules with accepted version 1 conditions report `false`. A valid update
-to `conditions` takes effect for events emitted after the change; past events
-are not re-evaluated.
+true`; rules with accepted version 1 conditions or historical empty forms
+report `false`. A valid update to `conditions` takes effect for events emitted
+after the change; past events are not re-evaluated.
 
 ---
 
@@ -145,14 +149,21 @@ Before structured conditions existed, rules could carry free-form JSON
 conditions. Those legacy forms are withdrawn for 1.0 because the v1 event
 envelope carries only event metadata and cannot evaluate them reliably.
 
-A non-empty conditions object **without** `"version": 1` - for example
-`{"rules": [...]}` or a bare `{"field": "status", "op": "eq", "value": "deployed"}`
-- remains preserved and readable, but:
+An authored conditions object **without** `"version": 1` - for example
+`{"rules": [...]}` with predicates or a bare
+`{"field": "status", "op": "eq", "value": "deployed"}` - remains preserved and
+readable, but:
 
 - it is classified as withdrawn (`conditions_withdrawn` is `true`);
 - the rule fails closed and never dispatches, regardless of its `enabled` flag;
 - the UI displays it as preserved legacy content rather than an active filter;
 - upgrading never rewrites or silently activates it.
+
+Historical empty forms are the exception. A document whose only members are an
+empty `rules` list and an optional `type` member, such as `{"rules": []}` or
+`{"type": "and", "rules": []}`, remains unconditional, reports
+`conditions_withdrawn: false`, and is not included in the withdrawn-rule
+report.
 
 ### Migrating a legacy rule
 
@@ -174,8 +185,8 @@ A non-empty conditions object **without** `"version": 1` - for example
 > [!WARNING]
 > Do not roll back to an application release that predates structured conditions
 > while rules contain version 1 conditions unless you first clear or restore
-> those conditions. Older releases do not understand the `version` member and
-> may not fail closed on a version 1 document. Follow the
+> those conditions. Older releases do not recognize the version 1 members and
+> can treat the document as unconditional instead of failing closed. Follow the
 > [upgrade and rollback procedure](../operations/upgrades.md#rollback) and
 > restore the matching pre-upgrade state instead.
 
@@ -210,10 +221,12 @@ A non-empty conditions object **without** `"version": 1` - for example
 : This is intentional tenant isolation. A tenant-scoped rule may target only
   its own tenant; use a system-wide rule if you need to filter across tenants.
 
-**My legacy rule is visible but read-only**
+**My legacy rule is visible but does not fire**
 
-: Legacy conditions are preserved fail-closed until you explicitly migrate them
-  to version 1 or clear them. Follow [Migrating a legacy rule](#migrating-a-legacy-rule).
+: Authored legacy conditions are preserved fail-closed until you explicitly
+  migrate them to version 1 or clear them. Historical empty `rules` lists are
+  unconditional and do not need migration. Follow
+  [Migrating a legacy rule](#migrating-a-legacy-rule).
 
 ---
 
@@ -221,4 +234,6 @@ A non-empty conditions object **without** `"version": 1` - for example
 
 - [Webhooks & Automation](webhooks-and-automation.md) - event rules, event
   types, delivery, retries, and redelivery
+- [Webhook Payloads & Chat Adapters](webhook-payloads-and-chat.md) - payload
+  profiles, Slack/Teams formats, deep links, and test sends
 - [Upgrade policy](../policies/upgrade.md) and [Upgrades](../operations/upgrades.md)
