@@ -2,6 +2,14 @@ from .assetholder_form import AssetHolderFilterForm, AssetHolderForm
 from .contact_form import ContactFilterForm, ContactForm
 from .contactrole_form import ContactAssignmentForm, ContactRoleFilterForm, ContactRoleForm
 from .costcenter_form import CostCenterFilterForm, CostCenterForm
+from .integration_config_forms import (
+    FORM_BY_CONFIG_TYPE,
+    IntuneConfigForm,
+    LDAPConfigForm,
+    LoginDiscoveryConfigForm,
+    OIDCConfigForm,
+    SAMLConfigForm,
+)
 from .location_form import LocationFilterForm, LocationForm
 from .membership_form import (
     MembershipBulkRoleForm,
@@ -36,10 +44,15 @@ __all__ = [
     "ContactRoleForm",
     "CostCenterFilterForm",
     "CostCenterForm",
+    "FORM_BY_CONFIG_TYPE",
+    "IntuneConfigForm",
+    "LDAPConfigForm",
     "LocationFilterForm",
     "LocationForm",
+    "LoginDiscoveryConfigForm",
     "MATRIX_MODELS",
     "MembershipBulkRoleForm",
+    "OIDCConfigForm",
     "OffboardingBulkCheckInForm",
     "OffboardingCustodyActionForm",
     "OffboardingReclaimForm",
@@ -50,6 +63,7 @@ __all__ = [
     "RoleAssignUsersForm",
     "RoleFilterForm",
     "RoleForm",
+    "SAMLConfigForm",
     "SiteFilterForm",
     "SiteForm",
     "SiteGroupFilterForm",
