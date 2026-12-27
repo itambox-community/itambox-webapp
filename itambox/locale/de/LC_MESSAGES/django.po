@@ -17756,3 +17756,523 @@ msgstr "Diese Domain ist bereits über die Umgebung beansprucht."
 
 msgid "Untested"
 msgstr "Nicht getestet"
+
+msgid "%(domain)s is already claimed by another tenant."
+msgstr "%(domain)s ist bereits von einem anderen Mandanten beansprucht."
+
+msgid "%(domain)s is already claimed via the environment."
+msgstr "%(domain)s ist bereits über die Umgebung beansprucht."
+
+msgid "%(domain)s is listed more than once."
+msgstr "%(domain)s ist mehrfach aufgeführt."
+
+msgid "%(domain)s is not a claimable domain (invalid or a public email provider)."
+msgstr ""
+"%(domain)s ist keine beanspruchbare Domain (ungültig oder ein öffentlicher "
+"E-Mail-Anbieter)."
+
+msgid ""
+"A database entry exists for this configuration but is shadowed by the "
+"environment and has no effect at runtime."
+msgstr ""
+"Ein Datenbankeintrag für diese Konfiguration existiert, wird aber von der "
+"Umgebung überschattet und hat zur Laufzeit keine Wirkung."
+
+msgid "Accessory threshold"
+msgstr "Schwellenwert für Zubehör"
+
+msgid "Admin / Authentication & Integrations"
+msgstr "Admin / Authentifizierung & Integrationen"
+
+msgid "All fields are read-only; secrets are never displayed."
+msgstr "Alle Felder sind schreibgeschützt; Geheimnisse werden niemals angezeigt."
+
+msgid "Allow unsolicited responses"
+msgstr "Unaufgeforderte Antworten erlauben"
+
+msgid "Also discover installed software reported by Intune."
+msgstr "Auch installierte Software erfassen, die von Intune gemeldet wird."
+
+msgid ""
+"Another tenant already uses this IdP entity ID; IdP identities must be "
+"unique per tenant."
+msgstr ""
+"Ein anderer Mandant verwendet bereits diese IdP-Entity-ID; IdP-Identitäten "
+"müssen pro Mandant eindeutig sein."
+
+msgid ""
+"Another tenant already uses this issuer; IdP identities must be unique per "
+"tenant."
+msgstr ""
+"Ein anderer Mandant verwendet bereits diesen Issuer; IdP-Identitäten müssen "
+"pro Mandant eindeutig sein."
+
+msgid "Any usable SSO provider"
+msgstr "Beliebiger verwendbarer SSO-Anbieter"
+
+msgid "Authentication & Integrations"
+msgstr "Authentifizierung & Integrationen"
+
+msgid "Authorization endpoint"
+msgstr "Autorisierungs-Endpunkt"
+
+msgid ""
+"Auto-approve accessory requests up to this unit count. Leave empty to "
+"disable."
+msgstr ""
+"Zubehör-Anfragen bis zu dieser Stückzahl automatisch genehmigen. Leer "
+"lassen, um zu deaktivieren."
+
+msgid ""
+"Auto-approve consumable requests up to this unit count. Leave empty to "
+"disable."
+msgstr ""
+"Verbrauchsmaterial-Anfragen bis zu dieser Stückzahl automatisch genehmigen. "
+"Leer lassen, um zu deaktivieren."
+
+msgid "Azure tenant ID"
+msgstr "Azure-Mandanten-ID"
+
+msgid "Back to overview"
+msgstr "Zurück zur Übersicht"
+
+msgid "Back to status"
+msgstr "Zurück zum Status"
+
+msgid "Base URL"
+msgstr "Basis-URL"
+
+msgid ""
+"Base URL used to derive the entity ID and endpoints when no explicit entity "
+"ID is set."
+msgstr ""
+"Basis-URL, aus der Entity-ID und Endpunkte abgeleitet werden, wenn keine "
+"explizite Entity-ID gesetzt ist."
+
+msgid "Bind DN"
+msgstr "Bind-DN"
+
+msgid "Bind password"
+msgstr "Bind-Passwort"
+
+msgid "Claim at least one email domain."
+msgstr "Beanspruche mindestens eine E-Mail-Domain."
+
+msgid "Clear the stored IdP sign key"
+msgstr "Gespeicherten IdP-Signaturschlüssel löschen"
+
+msgid "Clear the stored SP private key"
+msgstr "Gespeicherten privaten SP-Schlüssel löschen"
+
+msgid "Clear the stored bind password"
+msgstr "Gespeichertes Bind-Passwort löschen"
+
+msgid "Client ID"
+msgstr "Client-ID"
+
+msgid "Client secret"
+msgstr "Client-Secret"
+
+msgid "Configuration status"
+msgstr "Konfigurationsstatus"
+
+msgid "Configured via environment"
+msgstr "Über Umgebung konfiguriert"
+
+msgid "Connection test"
+msgstr "Verbindungstest"
+
+msgid "Connector configuration"
+msgstr "Connector-Konfiguration"
+
+msgid "Connector status per tenant"
+msgstr "Connector-Status pro Mandant"
+
+msgid "Consumable threshold"
+msgstr "Schwellenwert für Verbrauchsmaterial"
+
+msgid "Create ITAMbox assets for Intune devices that have no matching record."
+msgstr "ITAMbox-Assets für Intune-Geräte ohne passenden Datensatz anlegen."
+
+msgid "Create missing assets"
+msgstr "Fehlende Assets anlegen"
+
+msgid "Create unknown users"
+msgstr "Unbekannte Benutzer anlegen"
+
+msgid "Default status"
+msgstr "Standardstatus"
+
+msgid "Delete configuration"
+msgstr "Konfiguration löschen"
+
+msgid "Discovery method"
+msgstr "Discovery-Methode"
+
+msgid "Display name"
+msgstr "Anzeigename"
+
+msgid "Email domains"
+msgstr "E-Mail-Domains"
+
+msgid "Encryption key warning"
+msgstr "Warnung zum Verschlüsselungsschlüssel"
+
+msgid "Enter an ldap:// or ldaps:// URI."
+msgstr "Gib eine ldap://- oder ldaps://-URI ein."
+
+msgid "Entity ID"
+msgstr "Entity-ID"
+
+msgid "Env"
+msgstr "Umgebung"
+
+msgid ""
+"Env entries are managed by environment variables and read-only here; UI "
+"entries are stored encrypted in the database."
+msgstr ""
+"Umgebungseinträge werden durch Umgebungsvariablen verwaltet und sind hier "
+"schreibgeschützt; UI-Einträge werden verschlüsselt in der Datenbank "
+"gespeichert."
+
+msgid "Fail"
+msgstr "Fehlgeschlagen"
+
+msgid "Group role mapping"
+msgstr "Gruppen-Rollenzuordnung"
+
+msgid "Group search"
+msgstr "Gruppensuche"
+
+msgid "Group type"
+msgstr "Gruppentyp"
+
+msgid ""
+"ITAMBOX_FIELD_ENCRYPTION_KEYS is not set. Stored secrets are encrypted with "
+"a key derived from SECRET_KEY; rotating SECRET_KEY makes them "
+"unrecoverable. Configure a stable keyring before storing production secrets."
+msgstr ""
+"ITAMBOX_FIELD_ENCRYPTION_KEYS ist nicht gesetzt. Gespeicherte Geheimnisse "
+"werden mit einem aus SECRET_KEY abgeleiteten Schlüssel verschlüsselt; eine "
+"Rotation von SECRET_KEY macht sie unwiederbringlich. Konfiguriere einen "
+"stabilen Schlüsselring, bevor du Produktiv-Geheimnisse speicherst."
+
+msgid "IdP metadata"
+msgstr "IdP-Metadaten"
+
+msgid "IdP sign key"
+msgstr "IdP-Signaturschlüssel"
+
+msgid "Install-wide configuration"
+msgstr "Installationsweite Konfiguration"
+
+msgid "Integration configuration deleted."
+msgstr "Integrationskonfiguration gelöscht."
+
+msgid "Integration configuration saved."
+msgstr "Integrationskonfiguration gespeichert."
+
+msgid "Integrations & SSO"
+msgstr "Integrationen & SSO"
+
+msgid "Issuer"
+msgstr "Issuer"
+
+msgid ""
+"JSON object mapping IdP group names to tenant role names, e.g. "
+"{\"it-admins\": \"Admin\"}."
+msgstr ""
+"JSON-Objekt, das IdP-Gruppennamen auf Mandanten-Rollennamen abbildet, z. B. "
+"{\"it-admins\": \"Admin\"}."
+
+msgid ""
+"JSON object mapping IdP groups to provider-staff roles on the provider "
+"tenant. Grants MSP permissions: superusers only."
+msgstr ""
+"JSON-Objekt, das IdP-Gruppen auf Provider-Mitarbeiterrollen im "
+"Provider-Mandanten abbildet. Gewährt MSP-Berechtigungen: nur Superuser."
+
+msgid ""
+"JSON object mapping directory groups to tenant role names, e.g. "
+"{\"cn=admins,dc=example,dc=com\": \"Admin\"}."
+msgstr ""
+"JSON-Objekt, das Verzeichnisgruppen auf Mandanten-Rollennamen abbildet, z. "
+"B. {\"cn=admins,dc=example,dc=com\": \"Admin\"}."
+
+msgid ""
+"JSON object with \"inline\" (XML string), \"remote\" ({\"url\": ...}) or "
+"\"local\" (path) keys, optionally \"idp_entity_id\"."
+msgstr ""
+"JSON-Objekt mit den Schlüsseln \"inline\" (XML-String), \"remote\" "
+"({\"url\": ...}) oder \"local\" (Pfad), optional \"idp_entity_id\"."
+
+msgid ""
+"JSON object, e.g. {\"base_dn\": \"ou=users,dc=example,dc=com\", \"filter\": "
+"\"(uid=%(user)s)\", \"scope\": \"SUBTREE\"}."
+msgstr ""
+"JSON-Objekt, z. B. {\"base_dn\": \"ou=users,dc=example,dc=com\", "
+"\"filter\": \"(uid=%(user)s)\", \"scope\": \"SUBTREE\"}."
+
+msgid "JWKS endpoint"
+msgstr "JWKS-Endpunkt"
+
+msgid "Label shown on the login button."
+msgstr "Beschriftung auf der Login-Schaltfläche."
+
+msgid "Last test"
+msgstr "Letzter Test"
+
+msgid "Leave empty for anonymous binds."
+msgstr "Für anonyme Binds leer lassen."
+
+msgid "Loading Integrations & SSO..."
+msgstr "Integrationen & SSO werden geladen..."
+
+msgid "Managed by environment via"
+msgstr "Verwaltet über Umgebung via"
+
+msgid "Managed by environment: %(setting)s. This entry is read-only."
+msgstr "Durch Umgebung verwaltet: %(setting)s. Dieser Eintrag ist schreibgeschützt."
+
+msgid "Network timeout (seconds)"
+msgstr "Netzwerk-Timeout (Sekunden)"
+
+msgid "No configuration exists for this connector yet."
+msgstr "Für diesen Connector existiert noch keine Konfiguration."
+
+msgid "No database configuration exists for this entry."
+msgstr "Für diesen Eintrag existiert keine Datenbankkonfiguration."
+
+msgid "No tenants are visible in your current scope."
+msgstr "In deinem aktuellen Scope sind keine Mandanten sichtbar."
+
+msgid "Not configured yet."
+msgstr "Noch nicht konfiguriert."
+
+msgid "OIDC only"
+msgstr "Nur OIDC"
+
+msgid ""
+"One domain per line. Public email provider domains and domains claimed "
+"elsewhere are rejected."
+msgstr ""
+"Eine Domain pro Zeile. Domains öffentlicher E-Mail-Anbieter und anderweitig "
+"beanspruchte Domains werden abgelehnt."
+
+msgid "Only platform superusers may edit the provider role mapping."
+msgstr "Nur Plattform-Superuser dürfen die Provider-Rollenzuordnung bearbeiten."
+
+msgid "Optional JSON object with \"base_dn\", \"filter\" and \"scope\" keys."
+msgstr ""
+"Optionales JSON-Objekt mit den Schlüsseln \"base_dn\", \"filter\" und "
+"\"scope\"."
+
+msgid ""
+"Optional PEM private key for signed AuthnRequests/LogoutRequests. "
+"Write-only."
+msgstr ""
+"Optionaler privater PEM-Schlüssel für signierte "
+"AuthnRequests/LogoutRequests. Write-only."
+
+msgid "Optional group DN users must belong to."
+msgstr "Optionale Gruppen-DN, der Benutzer angehören müssen."
+
+msgid ""
+"Optional symmetric/private key for HS*/ES* providers without JWKS. "
+"Write-only."
+msgstr ""
+"Optionaler symmetrischer/privater Schlüssel für HS*/ES*-Anbieter ohne JWKS. "
+"Write-only."
+
+msgid "Pass"
+msgstr "Bestanden"
+
+msgid ""
+"Plaintext ldap:// without StartTLS is refused in production; use ldaps:// "
+"or enable StartTLS."
+msgstr ""
+"Klartext-ldap:// ohne StartTLS wird in Produktion abgelehnt; verwende "
+"ldaps:// oder aktiviere StartTLS."
+
+msgid "Provider role mapping"
+msgstr "Provider-Rollenzuordnung"
+
+msgid "Provision a local user on first successful SAML login."
+msgstr "Bei erstem erfolgreichem SAML-Login einen lokalen Benutzer anlegen."
+
+msgid "Require group"
+msgstr "Gruppe erforderlich"
+
+msgid "Requisition auto-approval configuration saved."
+msgstr "Konfiguration zur Auto-Genehmigung von Anfragen gespeichert."
+
+msgid "Result saved to the configuration's test history."
+msgstr "Ergebnis in der Testhistorie der Konfiguration gespeichert."
+
+msgid "SAML only"
+msgstr "Nur SAML"
+
+msgid "SP private key"
+msgstr "Privater SP-Schlüssel"
+
+msgid ""
+"Secret fields are write-only: leave a secret blank to keep the stored "
+"value, enter a new value to rotate it, or use the clear checkbox to remove "
+"an optional secret."
+msgstr ""
+"Geheimnisfelder sind Write-only: Leer lassen, um den gespeicherten Wert zu "
+"behalten, einen neuen Wert eingeben, um ihn zu rotieren, oder das "
+"Lösch-Kontrollkästchen verwenden, um ein optionales Geheimnis zu entfernen."
+
+msgid "Server URI"
+msgstr "Server-URI"
+
+msgid ""
+"Service provider entity ID; defaults to <base_url>/saml2/metadata/ when "
+"empty."
+msgstr ""
+"Entity-ID des Service Providers; Standard ist <base_url>/saml2/metadata/, "
+"wenn leer."
+
+msgid "Set an entity ID or a base URL to derive one from."
+msgstr "Setze eine Entity-ID oder eine Basis-URL, aus der eine abgeleitet wird."
+
+msgid "Set at least one threshold or disable the configuration."
+msgstr "Setze mindestens einen Schwellenwert oder deaktiviere die Konfiguration."
+
+msgid "Shadowed by the environment."
+msgstr "Von der Umgebung überschattet."
+
+msgid "Sign AuthnRequests"
+msgstr "AuthnRequests signieren"
+
+msgid "Sign LogoutRequests"
+msgstr "LogoutRequests signieren"
+
+msgid "Sign algorithm"
+msgstr "Signaturalgorithmus"
+
+msgid "StartTLS"
+msgstr "StartTLS"
+
+msgid ""
+"Status label slug assigned to discovered devices (validated by Test "
+"Connection)."
+msgstr ""
+"Status-Label-Slug, der entdeckten Geräten zugewiesen wird (durch "
+"Verbindungstest validiert)."
+
+msgid "Stored encrypted"
+msgstr "Verschlüsselt gespeichert"
+
+msgid "Sync software"
+msgstr "Software synchronisieren"
+
+msgid "Tenant Integrations & SSO"
+msgstr "Mandant: Integrationen & SSO"
+
+msgid "Test Connection"
+msgstr "Verbindung testen"
+
+msgid "Test failed"
+msgstr "Test fehlgeschlagen"
+
+msgid "Test passed"
+msgstr "Test bestanden"
+
+msgid "The change is recorded in the audit log; secret values are never part of it."
+msgstr ""
+"Die Änderung wird im Audit-Log aufgezeichnet; Geheimniswerte sind niemals "
+"Teil davon."
+
+msgid "The identity provider's issuer URL."
+msgstr "Die Issuer-URL des Identity Providers."
+
+msgid "The submitted configuration is invalid; fix the form errors before testing."
+msgstr ""
+"Die übermittelte Konfiguration ist ungültig; behebe die Formularfehler vor "
+"dem Testen."
+
+msgid ""
+"This configuration is managed by the environment (%(setting)s) and is "
+"read-only. Remove the environment entry to manage it here."
+msgstr ""
+"Diese Konfiguration wird durch die Umgebung verwaltet (%(setting)s) und ist "
+"schreibgeschützt. Entferne den Umgebungseintrag, um sie hier zu verwalten."
+
+
+msgid "This entry is read-only; remove the environment variable to manage it here."
+msgstr ""
+"Dieser Eintrag ist schreibgeschützt; entferne die Umgebungsvariable, um ihn "
+"hier zu verwalten."
+
+msgid ""
+"This soft-deletes the stored configuration and its claimed login domains. "
+"The environment, if it pins this entry, always stays authoritative."
+msgstr ""
+"Dies löscht die gespeicherte Konfiguration und ihre beanspruchten "
+"Login-Domains per Soft-Delete. Die Umgebung bleibt, falls sie diesen "
+"Eintrag pinnt, immer maßgeblich."
+
+msgid "Token endpoint"
+msgstr "Token-Endpunkt"
+
+msgid "UI"
+msgstr "UI"
+
+msgid "Unknown integration configuration type."
+msgstr "Unbekannter Integrationskonfigurationstyp."
+
+msgid ""
+"Upgrade plaintext ldap:// connections to TLS. Required for ldap:// in "
+"production."
+msgstr ""
+"Klartext-ldap://-Verbindungen auf TLS umstellen. Für ldap:// in Produktion "
+"erforderlich."
+
+msgid "User search"
+msgstr "Benutzersuche"
+
+msgid "Userinfo endpoint"
+msgstr "Userinfo-Endpunkt"
+
+msgid "Want assertions signed"
+msgstr "Signierte Assertions verlangen"
+
+msgid "Want responses signed"
+msgstr "Signierte Antworten verlangen"
+
+msgid ""
+"Write-only: leave blank to keep the stored secret, enter a new value to "
+"rotate it."
+msgstr ""
+"Write-only: Leer lassen, um das gespeicherte Geheimnis zu behalten, neuen "
+"Wert eingeben, um es zu rotieren."
+
+msgid "You do not have permission to delete this integration configuration."
+msgstr "Du hast keine Berechtigung, diese Integrationskonfiguration zu löschen."
+
+msgid "You do not have permission to edit this integration configuration."
+msgstr "Du hast keine Berechtigung, diese Integrationskonfiguration zu bearbeiten."
+
+msgid "You do not have permission to test this integration configuration."
+msgstr "Du hast keine Berechtigung, diese Integrationskonfiguration zu testen."
+
+msgid "You do not have permission to view this integration configuration."
+msgstr "Du hast keine Berechtigung, diese Integrationskonfiguration anzusehen."
+
+msgid "You do not have permission to view this tenant's integrations."
+msgstr "Du hast keine Berechtigung, die Integrationen dieses Mandanten anzusehen."
+
+msgid ""
+"django-auth-ldap group type class name, e.g. GroupOfNamesType or "
+"PosixGroupType."
+msgstr ""
+"Klassenname des django-auth-ldap-Gruppentyps, z. B. GroupOfNamesType oder "
+"PosixGroupType."
+
+msgid "ldap:// or ldaps:// URI of the directory server."
+msgstr "ldap://- oder ldaps://-URI des Verzeichnisservers."
+
+msgid "the environment"
+msgstr "die Umgebung"
