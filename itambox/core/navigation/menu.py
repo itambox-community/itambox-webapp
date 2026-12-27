@@ -588,6 +588,16 @@ EXTRAS_MENU = Menu(
     ),
 )
 
+
+def _is_superuser(user):
+    """Nav gate for install-wide configuration: platform superusers only.
+
+    ``staff_only`` checks ``is_staff`` which is broader than the superuser
+    boundary the install-wide integration configuration requires.
+    """
+    return bool(getattr(user, "is_authenticated", False) and user.is_superuser)
+
+
 ADMIN_MENU = Menu(
     label=_("Admin"),
     icon_class="mdi mdi-shield-account",
@@ -658,6 +668,24 @@ ADMIN_MENU = Menu(
                     link_text=_("Add Technician"),
                     permissions=(),
                     condition=_can_admin_provider,
+                    buttons=(),
+                ),
+            ),
+        ),
+        MenuGroup(
+            label=_("Authentication & Integrations"),
+            items=(
+                MenuItem(
+                    link="organization:integration_overview",
+                    link_text=_("Tenant Integrations & SSO"),
+                    permissions=["core.view_tenantintegrationconfig"],
+                    buttons=(),
+                ),
+                MenuItem(
+                    link="integration_auto_approval",
+                    link_text=_("Requisition Auto-Approval"),
+                    permissions=(),
+                    condition=_is_superuser,
                     buttons=(),
                 ),
             ),

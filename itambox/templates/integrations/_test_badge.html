@@ -1,0 +1,8 @@
+{% load i18n %}
+{% if cell.last_test_status == "passed" %}
+  <span class="badge bg-green-lt">{% translate "Test passed" %}</span>
+{% elif cell.last_test_status == "failed" %}
+  <span class="badge bg-red-lt">{% translate "Test failed" %}</span>
+{% elif cell.row_pk %}
+  <span class="badge bg-secondary-lt">{% translate "Untested" %}</span>
+{% endif %}

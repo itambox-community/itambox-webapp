@@ -1,0 +1,10 @@
+{% load i18n %}
+{% if cell.state == "env" %}
+  <span class="badge bg-azure-lt">{% translate "Env" %}</span>
+{% elif cell.state == "ui" %}
+  <span class="badge bg-green-lt">{% translate "UI" %}</span>
+{% elif cell.state == "disabled" %}
+  <span class="badge bg-yellow-lt">{% translate "Disabled" %}</span>
+{% else %}
+  <span class="badge bg-secondary-lt">{% translate "Not configured" %}</span>
+{% endif %}

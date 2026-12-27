@@ -57,6 +57,26 @@ def _consume(rl_cache, key, period):
         return rl_cache.incr(key)
 
 
+def is_rate_limited(request, *, key_suffix, limit, period):
+    """Fail-open fixed-window rate check for one sensitive endpoint.
+
+    Shared by POST endpoints that perform expensive or outbound work (for
+    example integration connection tests) and need a per-client bound beyond
+    the middleware's path list. The counter key combines the client IP with
+    ``key_suffix`` so distinct targets do not share a budget. Cache outages
+    fail open and are logged, matching the middleware's availability
+    tradeoff: a rate limiter must never take the endpoint down with it.
+    """
+    ip = get_client_ip(request)
+    key = f"ratelimit_{ip}_{key_suffix}"
+    try:
+        return _consume(_get_cache(), key, period) > limit
+    # broad except: availability-tradeoff: cache outage fails open, logged, same as RateLimitMiddleware
+    except Exception:
+        logger.exception("is_rate_limited: cache backend error on %s; failing open.", key_suffix)
+        return False
+
+
 class RateLimitMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

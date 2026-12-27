@@ -1,0 +1,38 @@
+{% load i18n %}
+{% include "integrations/_encryption_banner.html" %}
+<div class="row row-cards">
+  {% for card in cards %}
+    <div class="col-md-6 col-xl-4">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <h3 class="card-title mb-0">{{ card.label }}</h3>
+            <div class="ms-auto d-inline-flex gap-1">
+              {% with cell=card %}
+                {% include "integrations/_status_badge.html" %}
+                {% include "integrations/_test_badge.html" %}
+              {% endwith %}
+            </div>
+          </div>
+          {% if card.state == "env" %}
+            <div class="text-muted small">
+              {% translate "Managed by environment via" %} <code>{{ card.env_setting }}</code>
+            </div>
+          {% elif card.shadowed %}
+            <div class="text-muted small">{% translate "Shadowed by the environment." %}</div>
+          {% elif card.state == "unconfigured" %}
+            <div class="text-muted small">{% translate "Not configured yet." %}</div>
+          {% endif %}
+          {% if card.last_test_message %}
+            <div class="text-muted small mt-1">{{ card.last_test_message }}</div>
+          {% endif %}
+        </div>
+        <div class="card-footer">
+          <a href="{% url 'organization:tenant_integration_config_detail' pk=tenant.pk config_type=card.config_type %}"
+             class="btn btn-sm btn-outline-primary"
+             hx-boost="false">{% translate "Manage" %}</a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>

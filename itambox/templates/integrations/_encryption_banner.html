@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if encryption_warning %}
+  <div class="alert alert-warning d-flex align-items-start" role="alert">
+    <i class="mdi mdi-alert-outline me-2 mt-1"></i>
+    <div>
+      <strong>{% translate "Encryption key warning" %}</strong>
+      <div class="small">
+        {% translate "ITAMBOX_FIELD_ENCRYPTION_KEYS is not set. Stored secrets are encrypted with a key derived from SECRET_KEY; rotating SECRET_KEY makes them unrecoverable. Configure a stable keyring before storing production secrets." %}
+      </div>
+    </div>
+  </div>
+{% endif %}

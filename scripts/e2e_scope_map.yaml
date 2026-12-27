@@ -255,6 +255,7 @@
         "itambox/templates/htmx/**",
         "itambox/templates/inc/**",
         "itambox/templates/includes/**",
+        "itambox/templates/integrations/**",
         "itambox/templates/navigation/**",
         "itambox/templates/registration/**",
         "itambox/templates/rest_framework/**"

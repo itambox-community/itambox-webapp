@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% load i18n crispy_forms_tags %}
+{% block title %}{{ config_label }}: {{ tenant.name }} | ITAMbox{% endblock %}
+{% block page_header %}
+  <div class="page-pretitle">{% translate "Admin / Authentication & Integrations" %}</div>
+  <h2 class="page-title">
+    {% if is_new %}
+      {% translate "Configure" %}
+    {% else %}
+      {% translate "Edit" %}
+    {% endif %}
+    {{ config_label }}: {{ tenant.name }}
+  </h2>
+{% endblock %}
+{% block content %}
+  {% include "integrations/_encryption_banner.html" %}
+  {% if status.shadowed %}
+    <div class="alert alert-warning" role="alert">
+      {% translate "A database entry exists for this configuration but is shadowed by the environment and has no effect at runtime." %}
+    </div>
+  {% endif %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-header">
+      <h3 class="card-title mb-0">{% translate "Connector configuration" %}</h3>
+      <div class="text-muted small">
+        {% translate "Secret fields are write-only: leave a secret blank to keep the stored value, enter a new value to rotate it, or use the clear checkbox to remove an optional secret." %}
+      </div>
+    </div>
+    <div class="card-body">{% crispy form %}</div>
+    <div class="card-footer d-flex flex-wrap gap-2">
+      <button type="button"
+              class="btn btn-outline-primary"
+              hx-post="{{ test_url }}"
+              hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+              hx-include="#integration-config-form"
+              hx-target="#test-results"
+              hx-swap="innerHTML">
+        <i class="mdi mdi-stethoscope"></i>
+        {% translate "Test Connection" %}
+      </button>
+      <a href="{% url 'organization:tenant_integration_config_detail' pk=tenant.pk config_type=config_type %}"
+         class="btn btn-outline-secondary ms-auto"
+         hx-boost="false">{% translate "Back to status" %}</a>
+    </div>
+  </div>
+  <div id="test-results"></div>
+{% endblock %}

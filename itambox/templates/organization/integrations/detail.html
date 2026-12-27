@@ -1,0 +1,135 @@
+{% extends "layout.html" %}
+{% load i18n %}
+{% block title %}{{ config_label }}: {{ tenant.name }} | ITAMbox{% endblock %}
+{% block page_header %}
+  <div class="page-pretitle">{% translate "Admin / Authentication & Integrations" %}</div>
+  <h2 class="page-title">{{ config_label }}: {{ tenant.name }}</h2>
+{% endblock %}
+{% block page_actions %}
+  <a href="{% url 'organization:integration_overview' %}"
+     class="btn btn-outline-secondary"
+     hx-boost="false">
+    <i class="mdi mdi-arrow-left"></i>
+    {% translate "Back to overview" %}
+  </a>
+{% endblock %}
+{% block content %}
+  {% include "integrations/_encryption_banner.html" %}
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+  {% if notice %}
+    <div class="alert alert-info" role="alert">{{ notice }}</div>
+  {% endif %}
+  {% if status.shadowed %}
+    <div class="alert alert-warning" role="alert">
+      {% translate "A database entry exists for this configuration but is shadowed by the environment and has no effect at runtime." %}
+    </div>
+  {% endif %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-header d-flex align-items-center">
+      <h3 class="card-title mb-0">{% translate "Configuration status" %}</h3>
+      <div class="ms-auto d-inline-flex gap-1">
+        {% with cell=status %}
+          {% include "integrations/_status_badge.html" %}
+          {% include "integrations/_test_badge.html" %}
+        {% endwith %}
+      </div>
+    </div>
+    <div class="card-body">
+      {% if status.state == "env" %}
+        <p class="text-muted">
+          {% translate "Managed by environment via" %} <code>{{ status.env_setting }}</code>.
+          {% translate "All fields are read-only; secrets are never displayed." %}
+        </p>
+      {% elif status.state == "unconfigured" %}
+        <p class="text-muted">{% translate "No configuration exists for this connector yet." %}</p>
+      {% endif %}
+      {% if settings_items %}
+        <h4 class="subheader mb-2">{% translate "Settings" %}</h4>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm align-middle border mb-0">
+            <tbody>
+              {% for key, value in settings_items %}
+                <tr>
+                  <th class="w-25"><code>{{ key }}</code></th>
+                  <td>
+                    <pre class="mb-0 text-wrap"><code>{{ value }}</code></pre>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+      {% if secret_keys %}
+        <h4 class="subheader mb-2">{% translate "Secrets" %}</h4>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm align-middle border mb-0">
+            <tbody>
+              {% for key in secret_keys %}
+                <tr>
+                  <th class="w-25"><code>{{ key }}</code></th>
+                  <td>
+                    <span class="text-muted">••••••••</span>
+                    {% if status.state == "env" %}
+                      <span class="text-muted small ms-2">{% translate "Configured via environment" %}</span>
+                    {% else %}
+                      <span class="text-muted small ms-2">{% translate "Stored encrypted" %}{% if row %} (v{{ row.secrets_version }}){% endif %}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+      {% if row and row.last_tested_at %}
+        <h4 class="subheader mb-2">{% translate "Last test" %}</h4>
+        <p class="text-muted small">
+          {{ row.last_tested_at|date:"Y-m-d H:i" }} ·
+          {% if row.last_test_status == "passed" %}
+            <span class="badge bg-green-lt">{% translate "Passed" %}</span>
+          {% else %}
+            <span class="badge bg-red-lt">{% translate "Failed" %}</span>
+          {% endif %}
+          {% if row.last_test_message %}<span class="ms-1">{{ row.last_test_message }}</span>{% endif %}
+        </p>
+      {% endif %}
+    </div>
+    <div class="card-footer d-flex flex-wrap gap-2">
+      {% if can_change and not status.read_only %}
+        <a href="{% url 'organization:tenant_integration_config_edit' pk=tenant.pk config_type=config_type %}"
+           class="btn btn-primary"
+           hx-boost="false">
+          <i class="mdi mdi-pencil"></i>
+          {% if status.row_pk %}
+            {% translate "Edit" %}
+          {% else %}
+            {% translate "Configure" %}
+          {% endif %}
+        </a>
+      {% endif %}
+      {% if can_change %}
+        <button type="button"
+                class="btn btn-outline-primary"
+                hx-post="{% url 'organization:tenant_integration_config_test' pk=tenant.pk config_type=config_type %}"
+                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                hx-target="#test-results"
+                hx-swap="innerHTML">
+          <i class="mdi mdi-stethoscope"></i>
+          {% translate "Test Connection" %}
+        </button>
+      {% endif %}
+      {% if can_delete and status.row_pk and not status.read_only %}
+        <a href="{% url 'organization:tenant_integration_config_delete' pk=tenant.pk config_type=config_type %}"
+           class="btn btn-outline-danger ms-auto"
+           hx-boost="false">
+          <i class="mdi mdi-delete"></i>
+          {% translate "Delete" %}
+        </a>
+      {% endif %}
+    </div>
+  </div>
+  <div id="test-results"></div>
+{% endblock %}

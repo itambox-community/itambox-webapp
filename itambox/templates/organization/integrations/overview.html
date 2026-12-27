@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% load i18n %}
+{% block title %}{% translate "Tenant Integrations & SSO" %} | ITAMbox{% endblock %}
+{% block page_header %}
+  <div class="page-pretitle">{% translate "Admin / Authentication & Integrations" %}</div>
+  <h2 class="page-title">{% translate "Tenant Integrations & SSO" %}</h2>
+{% endblock %}
+{% block content %}
+  {% include "integrations/_encryption_banner.html" %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-header">
+      <h3 class="card-title mb-0">{% translate "Connector status per tenant" %}</h3>
+      <div class="text-muted small">
+        {% translate "Env entries are managed by environment variables and read-only here; UI entries are stored encrypted in the database." %}
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle border mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>{% translate "Tenant" %}</th>
+            {% for column in config_columns %}
+              <th>{{ column.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in table_rows %}
+            <tr>
+              <td>
+                <a href="{% url 'organization:tenant_detail' pk=row.tenant.pk %}"
+                   class="text-reset font-weight-medium">{{ row.tenant.name }}</a>
+              </td>
+              {% for cell in row.cells %}
+                <td>
+                  <a href="{% url 'organization:tenant_integration_config_detail' pk=row.tenant.pk config_type=cell.config_type %}"
+                     class="text-decoration-none d-inline-flex flex-column gap-1">
+                    {% include "integrations/_status_badge.html" %}
+                    {% include "integrations/_test_badge.html" %}
+                  </a>
+                </td>
+              {% endfor %}
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-muted text-center py-4">
+                {% translate "No tenants are visible in your current scope." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -1104,6 +1104,23 @@ class TenantLoginDomain(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
     def __str__(self):
         return f"{self.domain} (tenant_id={self.tenant_id})"
 
+    @classmethod
+    def claimed_elsewhere(cls, domain, *, exclude_tenant_id=None, exclude_pk=None):
+        """Whether an active row already claims ``domain``.
+
+        Login-domain claims are unique globally across all tenants, so this
+        lookup deliberately reads every tenant's rows: a tenant-scoped query
+        would hide collisions with other tenants' claims. Callers in governed
+        layers (forms/views) reach this through the model so the scoping
+        decision stays in one place.
+        """
+        queryset = cls.objects.filter(domain=domain)
+        if exclude_tenant_id is not None:
+            queryset = queryset.exclude(tenant_id=exclude_tenant_id)
+        if exclude_pk is not None:
+            queryset = queryset.exclude(pk=exclude_pk)
+        return queryset.exists()
+
     def clean(self):
         super().clean()
         self.domain = self._normalized_domain()

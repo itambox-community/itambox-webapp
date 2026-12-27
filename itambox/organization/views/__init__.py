@@ -35,6 +35,14 @@ from .costcenter_views import (
     CostCenterEditView,
     CostCenterListView,
 )
+from .integration_config_views import (
+    IntegrationOverviewView,
+    TenantIntegrationConfigDeleteView,
+    TenantIntegrationConfigDetailView,
+    TenantIntegrationConfigEditView,
+    TenantIntegrationConfigTestView,
+    TenantIntegrationsTabView,
+)
 from .location_views import (
     LocationBulkDeleteView,
     LocationBulkEditView,
@@ -158,6 +166,7 @@ __all__ = [
     "CostCenterDetailView",
     "CostCenterEditView",
     "CostCenterListView",
+    "IntegrationOverviewView",
     "LocationBulkDeleteView",
     "LocationBulkEditView",
     "LocationCloneView",
@@ -210,6 +219,11 @@ __all__ = [
     "TenantGroupDetailView",
     "TenantGroupEditView",
     "TenantGroupListView",
+    "TenantIntegrationConfigDeleteView",
+    "TenantIntegrationConfigDetailView",
+    "TenantIntegrationConfigEditView",
+    "TenantIntegrationConfigTestView",
+    "TenantIntegrationsTabView",
     "TenantListView",
     "TenantManagedTenantsTabView",
     "TenantResourceGrantCreateView",

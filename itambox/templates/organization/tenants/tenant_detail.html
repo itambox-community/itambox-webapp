@@ -34,6 +34,29 @@
       </a>
     </li>
   {% endif %}
+  {% if perms.core.view_tenantintegrationconfig or request.user.is_superuser %}
+    <li class="nav-item"
+        role="presentation"
+        data-bs-toggle="tooltip"
+        data-bs-placement="top"
+        title="{% translate 'Integrations & SSO' %}">
+      <a href="?tab=integrations"
+         class="nav-link {% if request.GET.tab == 'integrations' %}active{% endif %}"
+         data-bs-toggle="tab"
+         data-bs-target="#integrations"
+         role="tab"
+         hx-boost="false"
+         hx-get="{% url 'organization:tenant_integrations_tab' pk=object.pk %}"
+         hx-target="#integrations"
+         hx-swap="innerHTML"
+         hx-trigger="click once"
+         hx-sync="#detail-tabs:replace"
+         aria-selected="{% if request.GET.tab == 'integrations' %}true{% else %}false{% endif %}">
+        <i class="mdi mdi-shield-key-outline text-azure"></i>
+        <span class="d-none d-xl-inline ms-1">{% translate "Integrations & SSO" %}</span>
+      </a>
+    </li>
+  {% endif %}
   <li class="nav-item"
       role="presentation"
       data-bs-toggle="tooltip"
@@ -282,6 +305,18 @@
         <div class="spinner-border spinner-border-sm text-primary mb-2"
              role="status"></div>
         <div>{% translate "Loading Managed Tenants..." %}</div>
+      </div>
+    </div>
+  {% endif %}
+  {% if perms.core.view_tenantintegrationconfig or request.user.is_superuser %}
+    {# Integrations & SSO Tab Pane #}
+    <div class="tab-pane tab-pane--lazy fade {% if request.GET.tab == 'integrations' %}show active{% endif %}"
+         id="integrations"
+         role="tabpanel">
+      <div class="text-center py-5 text-muted">
+        <div class="spinner-border spinner-border-sm text-primary mb-2"
+             role="status"></div>
+        <div>{% translate "Loading Integrations & SSO..." %}</div>
       </div>
     </div>
   {% endif %}
