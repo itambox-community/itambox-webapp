@@ -1,4 +1,4 @@
-{% extends "layout.html" %}
+{% extends base_template|default:"layout.html" %}
 {% load i18n %}
 {% block title %}{{ choice_set.label }} - ITAMbox{% endblock %}
 {% block page_header %}<h2 class="page-title">{{ choice_set.label }}</h2>{% endblock %}

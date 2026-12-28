@@ -1,4 +1,4 @@
-{% extends "layout.html" %}
+{% extends base_template|default:"layout.html" %}
 {% load i18n crispy_forms_tags %}
 {% block title %}{{ config_label }}: {{ tenant.name }} | ITAMbox{% endblock %}
 {% block page_header %}
