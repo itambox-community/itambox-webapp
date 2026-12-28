@@ -57,7 +57,7 @@ package is called out explicitly.
 
 ## @fontsource-variable/inter
 
-- Version: 5.3.0
+- Version: 5.3.2
 - License: OFL-1.1
 - Copyright: Copyright 2016 The Inter Project Authors
   (https://github.com/rsms/inter)
