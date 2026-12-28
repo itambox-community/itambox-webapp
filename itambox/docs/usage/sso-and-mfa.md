@@ -220,7 +220,7 @@ Fernet keyring with the `enc$` prefix. Non-secret settings are stored in
 | Config type | Stored encrypted | Stored as non-secret settings |
 |---|---|---|
 | `oidc` | `OIDC_RP_CLIENT_SECRET`, optional `OIDC_RP_IDP_SIGN_KEY` | Client ID, endpoints, issuer, signing algorithm, scopes, display name, group and provider-role mappings |
-| `saml` | Optional `sp_private_key` when signed requests are enabled | Entity ID, base URL, metadata, signing and validation flags, display name, group-role mapping |
+| `saml` | Optional `sp_private_key` when signed requests are enabled | Entity ID, base URL, metadata (inline XML only in the UI), signing and validation flags, display name, group-role mapping |
 | `ldap` | `BIND_PASSWORD` | Server URI, bind DN, search settings, group mapping, TLS and referral options |
 | `intune` | `client_secret` | Azure tenant ID, client ID, sync options, schedule settings |
 | `login_discovery` | *(none)* | Discovery method; domains are stored in a dedicated table |
@@ -266,11 +266,18 @@ payload in memory without saving it:
   remote endpoints, and classify failures as sanitized integration
   diagnostics. Raw exception strings, response bodies, tokens, and bind
   passwords are never shown in the UI or written to logs.
+- Every outbound HTTP(S) probe routes through the SSRF-guarded pinned
+  transport (`core.http.request_pinned`): target URLs are validated against
+  loopback, link-local (including cloud metadata endpoints), private and
+  otherwise non-routable addresses — failing closed on unresolvable hosts —
+  and the connection is pinned to the validated address, so a dry-run cannot
+  be turned into a probe of internal services. Blocked targets are reported
+  as a generic configuration error without naming internal addresses.
 
 | Connector | Dry-run checks |
 |---|---|
 | **OIDC** | Required fields, signing algorithm against the JWKS or static key, optional HTTPS fetch of the discovery document with issuer match, and validation of the JWKS response as a JWK set. |
-| **SAML** | `entityid` and `base_url`, compiling the `pysaml2` service-provider config, parsing inline or remote IdP metadata, verifying the SSO endpoint and signing certificate, and warning when `want_assertions_signed` or `want_response_signed` is disabled. |
+| **SAML** | `entityid` and `base_url`, compiling the `pysaml2` service-provider config, parsing inline IdP metadata (remote metadata of environment-managed entries is fetched through the pinned transport; local files are never read during the dry-run), verifying the SSO endpoint and signing certificate, and warning when `want_assertions_signed` or `want_response_signed` is disabled. |
 | **LDAP** | Availability of `django-auth-ldap`, `SERVER_URI` validation (warning for plaintext `ldap://` without `START_TLS`), bind with `BIND_DN` and `BIND_PASSWORD`, and a `sizelimit=1` probe against `USER_SEARCH_BASE` that returns no user attributes or personal data. |
 | **Intune** | Required fields and the `default_status` status-label slug, an isolated OAuth2 token request that bypasses the token cache, and a `GET /deviceManagement/managedDevices?$top=1&$select=id` probe confirming `DeviceManagementManagedDevices.Read.All` consent. Saved configurations also offer **Run Dry-Run Sync**, which enqueues `sync_tenant_intune(..., dry_run=True)`. |
 | **Login discovery** | Domain normalization, rejection of public email domains, collision checks against environment entries and other tenants, verification of a usable OIDC/SAML provider matching the selected method, and a simulated login-route resolution for `probe@<domain>`. |
@@ -290,10 +297,10 @@ table instead of a JSON blob. The rules match the environment setting:
   at least one active UI-managed domain exists for an enabled login discovery
   configuration.
 
-Claiming domains through the UI is restricted to superusers (or the configured
-policy) in multi-tenant MSP deployments. Global uniqueness and the public-domain
-blocklist prevent cross-tenant domain hijacking. An environment entry always
-wins over a UI-managed claim for the same domain.
+Claiming domains through the UI is restricted to platform superusers. Global
+uniqueness and the public-domain blocklist prevent cross-tenant domain
+hijacking. An environment entry always wins over a UI-managed claim for the
+same domain.
 
 ### Permissions and audit logging
 
@@ -305,8 +312,9 @@ wins over a UI-managed claim for the same domain.
   authentication configuration.
 - Install-wide **Requisition Auto-Approval** requires a superuser.
 - `OIDC_GROUP_PROVIDER_ROLE_MAPPING` grants provider-staff roles and may only
-  be edited by platform superusers or authorized provider admins on the
-  provider tenant, never by customer tenant administrators.
+  be edited by platform superusers, never by customer tenant administrators.
+- Claiming login-discovery domains through the UI is restricted to platform
+  superusers.
 - All UI configuration mutations are written to the `ObjectChange` audit log:
   actor, timestamp, target tenant and configuration type, non-secret setting
   changes, and `secrets_version` / `secrets_updated_at` deltas. The excluded
@@ -490,7 +498,7 @@ shown on the login page because the callback could not be scoped safely.
 | Parameter | Description |
 |---|---|
 | `entityid` | The SAML entity ID of this ITAMbox instance as a Service Provider. Usually the metadata URL (e.g. `https://your-instance/saml2/metadata/`). |
-| `metadata` | IdP metadata source. Use `{"remote": [{"url": "..."}]}` to fetch metadata from a URL, or `{"local": ["/path/to/metadata.xml"]}` for a local file. |
+| `metadata` | IdP metadata source. In environment entries use `{"remote": [{"url": "..."}]}` to fetch metadata from a URL, or `{"local": ["/path/to/metadata.xml"]}` for a local file. **UI-managed (database) entries support inline XML only** (`{"inline": "..."}` or a list of XML strings, plus the optional ITAMbox-only `idp_entity_id` hint): any other metadata source key — `local` paths, `remote` URLs, `mdq`/`mdfile`/`loader` or unknown keys — is refused in the Admin Config UI, again by model validation on save, and at load time, and the runtime loader hands pysaml2 only the normalized inline XML, never the raw stored object. pysaml2 would otherwise read arbitrary server files, perform unpinned outbound fetches (SSRF) or import arbitrary classes on every SAML request. |
 
 ### Optional Parameters
 

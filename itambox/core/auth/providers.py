@@ -21,6 +21,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
 
 from core import config_store, tenant_scope
+from core.validators import ui_saml_metadata_refused
 
 SAML = "SAML"
 OIDC = "OIDC"
@@ -54,10 +55,15 @@ def get_login_providers(next_url="", *, tenant_slug=None):
     # Environment entries first (authoritative, whole-entry); database-backed
     # integration configs follow for the slugs the environment does not pin.
     # The SAML ``default`` key is already resolved into the sole live tenant's
-    # slug by ``configured_entries``.
-    saml_configs = {
-        slug: entry.data for slug, entry in config_store.configured_entries(config_store.CONFIG_SAML).items()
-    }
+    # slug by ``configured_entries``. A database row whose metadata fails the
+    # inline-only guard is refused at load time (``core.auth.saml``), so its
+    # login button is not advertised either — it would only 404 on click.
+    saml_configs = {}
+    for slug, entry in config_store.configured_entries(config_store.CONFIG_SAML).items():
+        if entry.source == config_store.SOURCE_DB and isinstance(entry.data, dict):
+            if ui_saml_metadata_refused(entry.data.get("metadata")):
+                continue
+        saml_configs[slug] = entry.data
     oidc_configs = {
         slug: entry.data for slug, entry in config_store.configured_entries(config_store.CONFIG_OIDC).items()
     }

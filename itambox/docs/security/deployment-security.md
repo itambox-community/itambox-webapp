@@ -216,19 +216,39 @@ deprecated.
   resolved in memory for the probe and never returned. Probes enforce strict
   timeouts, disallow redirects on token and metadata requests, require HTTPS
   in production for remote endpoints, and return sanitized diagnostics instead
-  of raw exceptions, response bodies, tokens, or bind passwords. Saved
+  of raw exceptions, response bodies, tokens, or bind passwords. Every outbound
+  HTTP(S) probe routes through the SSRF-guarded pinned transport
+  (`core.http.request_pinned`): targets are validated against loopback,
+  link-local (including cloud metadata endpoints), private and otherwise
+  non-routable addresses — failing closed on unresolvable hosts — and the
+  connection is pinned to the validated address, so a tenant-admin-controlled
+  payload cannot turn a dry-run into an SSRF probe of internal services.
+  Blocked targets surface as a generic configuration error without naming
+  internal addresses or DNS answers. Saved
   configurations that were explicitly tested have their `last_test_status`
   updated; draft payloads never do. See
   [Test Connection (dry-run)](../usage/sso-and-mfa.md#test-connection-dry-run).
+- **SAML metadata sources.** UI-managed (database) SAML entries support inline
+  IdP metadata XML only (an `inline` string or list of strings, plus the
+  optional ITAMbox-only `idp_entity_id` hint): any other metadata source key —
+  `local` file paths, `remote` URLs, `mdq`/`mdfile`/`loader` or unknown keys —
+  would make pysaml2 read arbitrary server files, perform unpinned outbound
+  fetches (SSRF) or import arbitrary classes on every SAML request, and
+  non-object payloads (pysaml2 list specs) would resolve through `importlib`.
+  All of these are refused in the Admin Config UI form, again by model
+  validation on save (including the pre-save validation signal), and at load
+  time in `core.auth.saml`, which treats a non-compliant database row as
+  unconfigured; the runtime loader additionally hands pysaml2 only the
+  normalized inline XML, never the raw stored object. Environment-managed
+  entries (`ITAMBOX_TENANT_SAML_CONFIGS`) are operator-controlled and keep the
+  full pysaml2 metadata contract.
 - **Authorization.** Tenant-scoped write operations require the standard
   Django model permission `core.change_tenantintegrationconfig` anchored to
   the exact target tenant (viewing uses `core.view_tenantintegrationconfig`),
   so permissions on a sibling tenant do not authorize changes. Install-wide
   auto-approval requires a superuser. `OIDC_GROUP_PROVIDER_ROLE_MAPPING` may
-  only be edited by platform superusers or authorized provider admins on the
-  provider tenant. Claiming login-discovery domains through the UI is
-  restricted to superusers (or the configured policy) in multi-tenant MSP
-  deployments.
+  only be edited by platform superusers. Claiming login-discovery domains
+  through the UI is restricted to platform superusers.
 - **Audit logging.** Every UI configuration mutation writes an `ObjectChange`
   entry with actor, timestamp, target tenant, changed non-secret settings, and
   `secrets_version` / `secrets_updated_at` deltas. `updated_at`,

@@ -19,6 +19,11 @@ from core.email_domains import normalize_domain
 from core.forms.integration_config_forms import IntegrationConfigFormBase, _is_empty
 from core.models import TenantLoginDomain
 from core.schedules import valid_cron_expression
+from core.validators import (
+    saml_metadata_source_has_content,
+    ui_saml_metadata_forbidden_sources,
+    ui_saml_metadata_inline_is_text,
+)
 
 _SECRET_WIDGET = forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"})
 _JSON_WIDGET = forms.Textarea(attrs={"rows": 4, "class": "font-monospace"})
@@ -185,9 +190,9 @@ class SAMLConfigForm(IntegrationConfigFormBase):
         _("IdP metadata"),
         required=True,
         help_text=_(
-            'JSON object with "inline" (XML string), "remote" ({"url": ...}) or "local" (path) keys, '
-            "optionally "
-            '"idp_entity_id".'
+            'JSON object with "inline" (XML string or list of XML strings), optionally "idp_entity_id". '
+            "No other metadata source keys are accepted for UI-managed configurations (no local files, "
+            "remote URLs, mdq/mdfile/loader); paste the IdP metadata XML inline."
         ),
     )
     allow_unsolicited = forms.BooleanField(required=False, initial=False, label=_("Allow unsolicited responses"))
@@ -217,6 +222,38 @@ class SAMLConfigForm(IntegrationConfigFormBase):
             self.add_error("entityid", _("Set an entity ID or a base URL to derive one from."))
         self._validate_idp_identity(cleaned)
         return cleaned
+
+    def clean_metadata(self):
+        """UI-managed SAML metadata is inline XML only.
+
+        The saved row is handed to pysaml2 at login time, so only the
+        allowlisted keys (``inline`` plus the ITAMbox-only ``idp_entity_id``
+        hint) are accepted: any other source key with content — ``local``
+        paths, ``remote`` URLs, ``mdq``/``mdfile``/``loader`` or unknown keys —
+        would make pysaml2 read arbitrary server files, perform unpinned
+        outbound fetches (SSRF) or import arbitrary classes. Non-object
+        payloads (e.g. pysaml2 list specs) and non-text ``inline`` values are
+        refused as well. This is enforced again in
+        ``TenantIntegrationConfig.clean()`` and at load time in
+        ``core.auth.saml``; environment-managed entries are operator-controlled
+        and keep the full pysaml2 metadata contract.
+        """
+        metadata = self.cleaned_data["metadata"]
+        if not isinstance(metadata, dict):
+            raise ValidationError(_('Provide the IdP metadata as inline XML under the "inline" key.'))
+        forbidden = ui_saml_metadata_forbidden_sources(metadata)
+        if forbidden:
+            raise ValidationError(
+                _(
+                    "Metadata source(s) %(sources)s are not allowed in UI-managed SAML configurations; "
+                    'paste the IdP metadata XML as "inline" instead.'
+                )
+                % {"sources": ", ".join(f'"{key}"' for key in forbidden)}
+            )
+        inline = metadata.get("inline")
+        if not ui_saml_metadata_inline_is_text(inline) or not saml_metadata_source_has_content(inline):
+            raise ValidationError(_('Provide the IdP metadata as inline XML under the "inline" key.'))
+        return metadata
 
     def _validate_idp_identity(self, cleaned):
         """Mirror the startup duplicate-IdP check (core.W007) for explicit ids."""

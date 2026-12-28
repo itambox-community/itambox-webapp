@@ -30,6 +30,7 @@ from core.errors import IntegrationConfigurationError, IntegrationContext
 from core.management.commands.bind_oidc_identity import configured_oidc_issuers
 from core.management.commands.rotate_encryption_keys import encrypted_field_specs
 from core.models import TenantIntegrationConfig, TenantLoginDomain
+from core.validators import saml_metadata_source_has_content, ui_saml_metadata_refused
 from organization.models import Tenant
 
 OIDC_CONFIG = {
@@ -45,6 +46,13 @@ OIDC_CONFIG = {
 SAML_CONFIG = {
     "entityid": "https://sp.example.com/saml2/metadata/",
     "metadata": {"remote": [{"url": "https://idp.example.com/metadata"}]},
+}
+
+# Database-managed SAML rows support inline metadata only (see
+# ui_saml_metadata_forbidden_sources); remote/local sources are env-only.
+SAML_DB_CONFIG = {
+    "entityid": "https://sp.example.com/saml2/metadata/",
+    "metadata": {"inline": ["<EntityDescriptor/>"]},
 }
 
 
@@ -363,6 +371,158 @@ class IntegrationConfigModelTests(TestCase):
                 tenant=None, config_type=config_store.CONFIG_REQUISITION_AUTO_APPROVAL
             )
 
+    def test_saml_row_with_local_metadata_fails_clean(self):
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"local": ["/etc/passwd"]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("/etc/passwd", str(ctx.exception))
+
+    def test_saml_row_with_remote_metadata_fails_clean(self):
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"remote": [{"url": "https://169.254.169.254/latest/meta-data"}]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("169.254.169.254", str(ctx.exception))
+
+    def test_saml_row_with_inline_metadata_passes_clean(self):
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data=SAML_DB_CONFIG,
+        ).full_clean()
+
+    def test_saml_row_with_empty_local_list_passes_clean(self):
+        """``{"local": []}`` declares no local source and stays valid."""
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": ["<EntityDescriptor/>"], "local": []}},
+        ).full_clean()
+
+    def test_saml_row_with_mdq_metadata_fails_clean(self):
+        """pysaml2 ``mdq`` would perform unpinned outbound fetches (SSRF)."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={
+                "metadata": {
+                    "inline": ["<EntityDescriptor/>"],
+                    "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}],
+                }
+            },
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("169.254.169.254", str(ctx.exception))
+
+    def test_saml_row_with_mdfile_metadata_fails_clean(self):
+        """pysaml2 ``mdfile`` would read arbitrary server files."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": ["<EntityDescriptor/>"], "mdfile": ["/etc/passwd"]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("/etc/passwd", str(ctx.exception))
+
+    def test_saml_row_with_loader_metadata_fails_clean(self):
+        """pysaml2 ``loader`` would import arbitrary classes."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": ["<EntityDescriptor/>"], "loader": ["saml2.mdstore.MetaDataFile"]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("saml2.mdstore.MetaDataFile", str(ctx.exception))
+
+    def test_saml_row_with_unknown_metadata_key_fails_clean(self):
+        """Keys future pysaml2 versions may add are refused ahead of time."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={
+                "metadata": {
+                    "inline": ["<EntityDescriptor/>"],
+                    "future_source": [{"url": "https://idp.example.com/metadata"}],
+                }
+            },
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("idp.example.com", str(ctx.exception))
+
+    def test_saml_row_with_non_object_metadata_fails_clean(self):
+        """A pysaml2 list spec must never reach ``MetadataStore.imp`` (importlib)."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": [{"class": "saml2.mdstore.MetaDataFile", "metadata": ["/etc/passwd"]}]},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("/etc/passwd", str(ctx.exception))
+
+    def test_saml_row_with_non_text_inline_fails_clean(self):
+        """``inline`` carries XML text only, never nested objects."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": [{"xml": "<EntityDescriptor/>"}]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+
+    def test_saml_row_with_idp_entity_id_hint_passes_clean(self):
+        """The ITAMbox-only duplicate-IdP hint is allowlisted alongside inline."""
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={
+                "metadata": {"inline": ["<EntityDescriptor/>"], "idp_entity_id": "https://idp.example.com/metadata"}
+            },
+        ).full_clean()
+
+    def test_non_saml_rows_are_not_affected_by_the_metadata_guard(self):
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_OIDC,
+            settings_data={"metadata": {"local": ["/etc/passwd"]}},
+        ).full_clean()
+
+
+class SAMLMetadataGuardHelperTests(TestCase):
+    """Unit tests for the pure UI-SAML metadata guard helpers in core.validators."""
+
+    def test_none_source_value_declares_no_content(self):
+        self.assertFalse(saml_metadata_source_has_content(None))
+
+    def test_scalar_source_values_count_by_truthiness(self):
+        self.assertTrue(saml_metadata_source_has_content(1))
+        self.assertFalse(saml_metadata_source_has_content(0))
+
+    def test_absent_metadata_payload_is_not_refused(self):
+        self.assertFalse(ui_saml_metadata_refused(None))
+
+    def test_payload_with_forbidden_source_key_is_refused(self):
+        self.assertTrue(ui_saml_metadata_refused({"mdq": [{"url": "http://169.254.169.254/latest/meta-data"}]}))
+
 
 class LoginDomainModelTests(TestCase):
     def setUp(self):
@@ -557,20 +717,92 @@ class ConsumerParityTests(TestCase):
     def test_saml_tenant_config_reads_database_row_with_secrets(self):
         self._db_config(
             config_store.CONFIG_SAML,
-            SAML_CONFIG,
+            SAML_DB_CONFIG,
             secrets={"SP_PRIVATE_KEY": "private-key"},
         )
         config = _configured_saml_tenant("acme")
-        self.assertEqual(config["entityid"], SAML_CONFIG["entityid"])
+        self.assertEqual(config["entityid"], SAML_DB_CONFIG["entityid"])
         self.assertEqual(config["SP_PRIVATE_KEY"], "private-key")
 
         with override_settings(
-            ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_CONFIG, "entityid": "https://env.example/"}}
+            ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_DB_CONFIG, "entityid": "https://env.example/"}}
         ):
             self.assertEqual(_configured_saml_tenant("acme")["entityid"], "https://env.example/")
 
+    def test_saml_database_row_with_local_metadata_fails_closed_at_load(self):
+        """Defense in depth: a row written without model validation is refused at load.
+
+        ``bulk_create`` sends no pre_save signal, simulating a write path that
+        bypassed the form and model guards.
+        """
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={**SAML_DB_CONFIG, "metadata": {"local": ["/etc/passwd"]}},
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_database_row_with_remote_metadata_fails_closed_at_load(self):
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant, config_type=config_store.CONFIG_SAML, settings_data=SAML_CONFIG
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_database_row_with_mdq_metadata_fails_closed_at_load(self):
+        """A bypassed row with an ``mdq`` source is refused before pysaml2 sees it."""
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={
+                        **SAML_DB_CONFIG,
+                        "metadata": {
+                            "inline": ["<EntityDescriptor/>"],
+                            "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}],
+                        },
+                    },
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_database_row_with_non_object_metadata_fails_closed_at_load(self):
+        """A bypassed list-spec row would reach ``MetadataStore.imp`` (importlib)."""
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={
+                        **SAML_DB_CONFIG,
+                        "metadata": [{"class": "saml2.mdstore.MetaDataFile", "metadata": ["/etc/passwd"]}],
+                    },
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_env_entry_keeps_remote_and_local_metadata(self):
+        """Environment entries are operator-controlled and keep the full contract."""
+        with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={"acme": SAML_CONFIG}):
+            self.assertEqual(_configured_saml_tenant("acme"), SAML_CONFIG)
+        with override_settings(
+            ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_CONFIG, "metadata": {"local": ["/srv/idp.xml"]}}}
+        ):
+            config = _configured_saml_tenant("acme")
+            self.assertEqual(config["metadata"], {"local": ["/srv/idp.xml"]})
+
     def test_saml_disabled_entries_fail_closed(self):
-        self._db_config(config_store.CONFIG_SAML, SAML_CONFIG, enabled=False)
+        self._db_config(config_store.CONFIG_SAML, SAML_DB_CONFIG, enabled=False)
         self.assertIsNone(_configured_saml_tenant("acme"))
 
         with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_CONFIG, "enabled": False}}):
@@ -646,3 +878,36 @@ class ConsumerParityTests(TestCase):
             providers = get_login_providers()
 
         self.assertEqual([(p["protocol"], p["key"]) for p in providers], [("OIDC", "acme")])
+
+    def test_login_page_provider_enumeration_includes_database_saml_rows(self):
+        from core.auth.providers import get_login_providers
+
+        self._db_config(config_store.CONFIG_SAML, SAML_DB_CONFIG)
+        with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={}, ITAMBOX_TENANT_OIDC_CONFIGS={}):
+            providers = get_login_providers()
+
+        self.assertEqual([(p["protocol"], p["key"]) for p in providers], [("SAML", "acme")])
+
+    def test_login_page_provider_enumeration_skips_refused_database_saml_rows(self):
+        """A row that bypassed validation (bulk_create) must not advertise a login button."""
+        from core.auth.providers import get_login_providers
+
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={
+                        **SAML_DB_CONFIG,
+                        "metadata": {
+                            "inline": ["<EntityDescriptor/>"],
+                            "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}],
+                        },
+                    },
+                )
+            ]
+        )
+        with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={}, ITAMBOX_TENANT_OIDC_CONFIGS={}):
+            providers = get_login_providers()
+
+        self.assertEqual(providers, [])

@@ -9,6 +9,7 @@ from saml2.config import SPConfig
 
 from core import config_store, identity_provisioning, tenant_scope
 from core.managers import get_current_tenant, set_current_tenant
+from core.validators import ui_saml_metadata_forbidden_sources, ui_saml_metadata_refused
 
 logger = logging.getLogger(__name__)
 
@@ -71,15 +72,51 @@ def _live_tenant(slug):
     return tenant_model._base_manager.filter(slug=slug, deleted_at__isnull=True).first()
 
 
-def _configured_saml_tenant(slug):
-    """Return the enabled config for ``slug`` or a safe single-tenant default."""
+def _resolved_saml_entry(slug):
+    """The usable resolved SAML entry for ``slug``, or ``None`` (fail closed).
+
+    Database-managed entries support inline IdP metadata only: pysaml2 would
+    otherwise read arbitrary server files (``local``/``mdfile``), perform
+    unpinned outbound fetches (``remote``/``mdq``) or import arbitrary classes
+    (``loader``/list specs) on every SAML request. The Admin Config UI form and
+    ``TenantIntegrationConfig.clean()`` already refuse those payloads on the
+    write path; this guard is the defense-in-depth at load time, so a row that
+    bypassed them is treated as unconfigured everywhere (bind, restore, load).
+    Environment-managed entries are operator-controlled and keep the full
+    pysaml2 metadata contract.
+    """
     resolved = config_store.resolve(slug, config_store.CONFIG_SAML)
     if not resolved.configured:
         return None
     config = resolved.data
     if not isinstance(config, dict) or config.get("enabled", True) is False:
         return None
-    return config
+    if resolved.source == config_store.SOURCE_DB:
+        metadata = config.get("metadata")
+        forbidden = ui_saml_metadata_forbidden_sources(metadata)
+        if forbidden:
+            logger.warning(
+                "Refusing database-managed SAML config for tenant %r: forbidden metadata source(s): %s",
+                slug,
+                ", ".join(str(key) for key in forbidden),
+            )
+            return None
+        if ui_saml_metadata_refused(metadata):
+            # Not a JSON object (e.g. a pysaml2 list spec) or an "inline"
+            # value that is not text: refuse the row rather than hand an
+            # unexpected payload to pysaml2. No values are logged.
+            logger.warning(
+                "Refusing database-managed SAML config for tenant %r: metadata is not an inline-only object",
+                slug,
+            )
+            return None
+    return resolved
+
+
+def _configured_saml_tenant(slug):
+    """Return the enabled config for ``slug`` or a safe single-tenant default."""
+    resolved = _resolved_saml_entry(slug)
+    return resolved.data if resolved is not None else None
 
 
 def _tenant_saml_config(slug):
@@ -88,6 +125,32 @@ def _tenant_saml_config(slug):
     if not resolved.configured:
         return {}
     return resolved.data if isinstance(resolved.data, dict) else {}
+
+
+def _saml_metadata_for_spconfig(tenant_config, source):
+    """The metadata dict handed to pysaml2 for one resolved entry.
+
+    A database-managed entry never hands its raw stored dict to pysaml2: only
+    the normalized ``inline`` XML documents are passed on (string form becomes
+    a one-element list), so no present or future pysaml2 metadata source key
+    (``local`` paths, ``remote`` URLs, ``mdq``/``mdfile``/``loader``) can ever
+    be reached from a database row, and the ITAMbox-only ``idp_entity_id``
+    hint — which pysaml2 would reject as an unknown metadata type — is not
+    handed over either. Environment-managed entries are operator-controlled
+    and keep the full pysaml2 metadata contract.
+    """
+    if source != config_store.SOURCE_DB:
+        return tenant_config.get("metadata", {})
+    metadata = tenant_config.get("metadata")
+    if not isinstance(metadata, dict):
+        return {}
+    inline = metadata.get("inline")
+    if isinstance(inline, str):
+        inline = [inline]
+    if not isinstance(inline, (list, tuple)):
+        return {}
+    documents = [item for item in inline if isinstance(item, str)]
+    return {"inline": documents} if documents else {}
 
 
 def load_saml_config(request=None):
@@ -105,10 +168,13 @@ def load_saml_config(request=None):
     saml_configs = config_store.env_mapping(config_store.CONFIG_SAML)
 
     tenant_config = None
+    tenant_source = None
     if tenant_slug:
-        tenant_config = _configured_saml_tenant(tenant_slug)
-        if tenant_config is None:
+        resolved = _resolved_saml_entry(tenant_slug)
+        if resolved is None:
             raise Http404(f"SAML is not configured for tenant {tenant_slug!r}.")
+        tenant_config = resolved.data
+        tenant_source = resolved.source
 
     if tenant_config is None:
         if "default" in saml_configs:
@@ -148,7 +214,7 @@ def load_saml_config(request=None):
                 "want_response_signed": tenant_config.get("want_response_signed", True),
             },
         },
-        "metadata": tenant_config.get("metadata", {}),
+        "metadata": _saml_metadata_for_spconfig(tenant_config, tenant_source),
         "debug": settings.DEBUG,
     }
 

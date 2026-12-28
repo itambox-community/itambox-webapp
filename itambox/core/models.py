@@ -47,7 +47,7 @@ from core.mixins import (
 from core.oidc_identity import oidc_audit_excluded_fields, oidc_audit_object_repr
 from core.serialization import serialize_object
 from core.tenant_scope import build_accessible_tenant_permissions_map, get_descendant_tenant_group_ids
-from core.validators import CustomValidator
+from core.validators import CustomValidator, ui_saml_metadata_forbidden_sources, ui_saml_metadata_refused
 
 # Local application
 from itambox.registry import registry
@@ -1040,6 +1040,37 @@ class TenantIntegrationConfig(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
             raise ValidationError({"tenant": _("A tenant is required for this configuration type.")})
         if self.config_type in self.GLOBAL_CONFIG_TYPES and self.tenant_id is not None:
             raise ValidationError({"tenant": _("This configuration type is install-wide and must not name a tenant.")})
+        if self.config_type == IntegrationConfigType.SAML:
+            # Defense in depth behind the Admin Config UI form: a database row is
+            # handed to pysaml2 at login time, so its metadata must be an
+            # inline-only object. Any non-allowlisted source key with content
+            # ("local" paths, "remote" URLs, "mdq"/"mdfile"/"loader" or unknown
+            # keys) would make pysaml2 read arbitrary server files, perform
+            # unpinned outbound fetches (SSRF) or import arbitrary classes; a
+            # non-object payload (e.g. a pysaml2 list spec) or non-text
+            # "inline" value is refused as well. Environment-managed entries do
+            # not pass through this model and keep the full pysaml2 contract.
+            settings_data = self.settings_data if isinstance(self.settings_data, dict) else {}
+            metadata = settings_data.get("metadata")
+            forbidden = ui_saml_metadata_forbidden_sources(metadata)
+            if forbidden:
+                raise ValidationError(
+                    {
+                        "settings_data": _(
+                            "SAML metadata source(s) %(sources)s are not allowed in database-managed "
+                            "configurations; use inline XML metadata instead."
+                        )
+                        % {"sources": ", ".join(str(key) for key in forbidden)}
+                    }
+                )
+            if ui_saml_metadata_refused(metadata):
+                raise ValidationError(
+                    {
+                        "settings_data": _(
+                            'SAML metadata must be a JSON object with an "inline" XML string or list of XML strings.'
+                        )
+                    }
+                )
 
     def get_secrets(self) -> dict:
         """The decrypted secrets payload; empty when no secrets are stored."""

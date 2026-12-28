@@ -92,6 +92,91 @@ def validate_external_url(url, allow_private=False):
     return resolved
 
 
+def saml_metadata_source_has_content(value):
+    """Whether one SAML metadata source value declares actual content.
+
+    Empty strings, empty lists and empty mappings mean "no source of this
+    kind" (the runtime fallback itself uses ``{"local": []}``), so they never
+    count as content.
+    """
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, tuple)):
+        return any(saml_metadata_source_has_content(item) for item in value)
+    if isinstance(value, dict):
+        return any(saml_metadata_source_has_content(item) for item in value.values())
+    return bool(value)
+
+
+#: The only metadata keys a UI-/database-managed SAML entry may carry:
+#: ``inline`` XML plus the ITAMbox-only ``idp_entity_id`` hint (read by our own
+#: duplicate-IdP checks, never handed to pysaml2). Any other source key —
+#: ``local`` paths, ``remote`` URLs, ``mdq``/``mdfile``/``loader`` or keys
+#: future pysaml2 versions may add — would make pysaml2 read arbitrary server
+#: files, perform unpinned outbound fetches (SSRF) or import arbitrary classes.
+UI_SAML_METADATA_ALLOWED_KEYS = frozenset({"inline", "idp_entity_id", "idp_entityid"})
+
+
+def ui_saml_metadata_forbidden_sources(metadata):
+    """Return the non-allowlisted metadata keys carried with content.
+
+    UI-/database-managed SAML entries hand their metadata to pysaml2 at login
+    time, so only :data:`UI_SAML_METADATA_ALLOWED_KEYS` are accepted: any other
+    source key with content would make pysaml2 read arbitrary server files
+    (``local``/``mdfile``), perform unpinned outbound fetches (``remote``/
+    ``mdq``, SSRF) or import arbitrary classes (``loader``/list specs).
+    Empty values declare no source of that kind and never count as content.
+    Environment-managed entries are operator-controlled and exempt from this
+    rule; this helper only ever runs against database/UI payloads. The returned
+    key names are safe to show; the source values themselves (paths, URLs) are
+    never echoed. Non-dict payloads are reported by
+    :func:`ui_saml_metadata_refused` instead.
+    """
+    if not isinstance(metadata, dict):
+        return ()
+    return tuple(
+        key
+        for key in metadata
+        if key not in UI_SAML_METADATA_ALLOWED_KEYS and saml_metadata_source_has_content(metadata[key])
+    )
+
+
+def ui_saml_metadata_inline_is_text(value):
+    """Whether an ``inline`` metadata value is an XML string or a list of XML strings.
+
+    Nested mappings or other objects inside ``inline`` are refused: they are
+    not metadata documents and must never reach a pysaml2 metadata store.
+    """
+    if isinstance(value, str):
+        return True
+    if isinstance(value, (list, tuple)):
+        return all(isinstance(item, str) for item in value)
+    return False
+
+
+def ui_saml_metadata_refused(metadata):
+    """Whether a UI-/database-managed SAML metadata payload must be refused.
+
+    True when the payload is present but not a JSON object (e.g. a pysaml2
+    list spec, which ``MetadataStore.imp`` would resolve through
+    ``importlib``), or when its ``inline`` value is not text. Non-allowlisted
+    keys with content are reported by :func:`ui_saml_metadata_forbidden_sources`
+    and also make this True. An absent/``None`` payload declares no metadata
+    and is not refused here (callers requiring inline XML check that
+    separately); the runtime loader never hands a database payload to pysaml2
+    raw in any case.
+    """
+    if metadata is None:
+        return False
+    if not isinstance(metadata, dict):
+        return True
+    if ui_saml_metadata_forbidden_sources(metadata):
+        return True
+    return "inline" in metadata and not ui_saml_metadata_inline_is_text(metadata["inline"])
+
+
 class CustomValidator:
     def validate(self, instance, request=None):
         raise NotImplementedError
