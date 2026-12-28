@@ -4,8 +4,10 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 
 from core.context import override_current_tenant_scope, set_current_all_accessible
+from core.tests.mixins import TenantTestMixin
 from extras.definition_forms import ChoiceSetUpdateForm, ChoiceUpdateForm
 from extras.definition_views import (
     ChoiceRetireView,
@@ -233,5 +235,162 @@ class DefinitionManagementUITests(TestCase):
             response = ChoiceSetRetireView.as_view()(request, pk=self.choice_set.pk)
 
         self.assertEqual(response.status_code, 200)
+        response.render()
+        self.assertIn(b"<code>local/display-modes</code>", response.content)
         self.choice_set.refresh_from_db()
         self.assertEqual(self.choice_set.lifecycle, CustomFieldChoiceSet.LIFECYCLE_ACTIVE)
+
+
+class DefinitionManagementViewHttpTests(TenantTestMixin, TestCase):
+    """End-to-end regression tests for the definition management views (#1316).
+
+    These run through the full client stack (URL routing, middleware and
+    template rendering) so HTTP 500 regressions in the views or their
+    templates fail the test instead of passing silently.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.operator = User.objects.create_user(username="definition-http-operator", is_superuser=True)
+        cls.choice_set = CustomFieldChoiceSet.objects.create(
+            namespace="local",
+            slug="display-modes",
+            label="Display modes",
+        )
+        cls.first = CustomFieldChoice.objects.create(
+            choice_set=cls.choice_set,
+            key="compact",
+            label="Compact",
+            position=10,
+        )
+
+    def test_choice_set_create_view_renders_get_and_creates_via_post(self):
+        self.client.force_login(self.operator)
+        url = reverse("extras:definition_choice_set_add")
+
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'name="namespace"')
+        self.assertContains(page, 'name="slug"')
+        self.assertContains(page, 'name="label"')
+
+        response = self.client.post(
+            url,
+            {"namespace": "local", "slug": "panel-densities", "label": "Panel densities"},
+        )
+        self.assertEqual(response.status_code, 302)
+        created = CustomFieldChoiceSet.objects.get(namespace="local", slug="panel-densities")
+        self.assertEqual(created.management_kind, CustomFieldChoiceSet.MANAGEMENT_LOCAL)
+        self.assertEqual(created.label, "Panel densities")
+        self.assertEqual(response.url, reverse("extras:definition_choice_set_detail", kwargs={"pk": created.pk}))
+
+        self.setup_tenant_context(
+            name="Limited Tenant",
+            slug="limited-definition-http",
+            permissions=["extras.view_customfieldchoiceset", "extras.add_customfieldchoiceset"],
+        )
+        self.client_login_to_tenant(self.tenant_user, self.tenant)
+        # The add grant on a regular tenant must not authorize global catalogue
+        # writes: only the provider tenant may create choice sets.
+        self.assertEqual(self.client.get(url).status_code, 403)
+        response = self.client.post(
+            url,
+            {"namespace": "local", "slug": "limited-panel-densities", "label": "Limited panel densities"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            CustomFieldChoiceSet.objects.filter(namespace="local", slug="limited-panel-densities").exists()
+        )
+
+    def test_choice_create_view_renders_get_and_creates_via_post(self):
+        self.client.force_login(self.operator)
+        url = reverse("extras:definition_choice_add", kwargs={"choice_set_pk": self.choice_set.pk})
+
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "<code>local/display-modes</code>")
+        self.assertContains(page, 'name="key"')
+        self.assertContains(page, 'name="label"')
+        self.assertContains(page, 'name="position"')
+
+        response = self.client.post(url, {"key": "spacious", "label": "Spacious", "position": 30})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url, reverse("extras:definition_choice_set_detail", kwargs={"pk": self.choice_set.pk})
+        )
+        created = CustomFieldChoice.objects.get(choice_set=self.choice_set, key="spacious")
+        self.assertEqual((created.label, created.position), ("Spacious", 30))
+
+        core = CustomFieldChoiceSet.objects.create(
+            namespace="itambox",
+            slug="core-modes",
+            label="Core modes",
+            management_kind=CustomFieldChoiceSet.MANAGEMENT_CORE,
+        )
+        core_url = reverse("extras:definition_choice_add", kwargs={"choice_set_pk": core.pk})
+        self.assertEqual(self.client.get(core_url).status_code, 403)
+
+        outsider = User.objects.create_user(username="definition-http-outsider")
+        self.client.force_login(outsider)
+        for choice_set_pk in (self.choice_set.pk, self.choice_set.pk + 1000000):
+            probe_url = reverse("extras:definition_choice_add", kwargs={"choice_set_pk": choice_set_pk})
+            with self.subTest(choice_set_pk=choice_set_pk):
+                self.assertEqual(self.client.get(probe_url).status_code, 403)
+                self.assertEqual(
+                    self.client.post(probe_url, {"key": "x", "label": "X", "position": 1}).status_code,
+                    403,
+                )
+
+    def test_choice_set_retire_view_renders_get_and_rejected_post(self):
+        CustomField.objects.create(
+            name="dependent_mode",
+            namespace="local",
+            label="Dependent mode",
+            field_type=CustomField.FIELD_TYPE_SINGLE_SELECT,
+            activation=CustomField.ACTIVATION_GLOBAL,
+            choice_set=self.choice_set,
+            max_values=1,
+        )
+        self.client.force_login(self.operator)
+        url = reverse("extras:definition_choice_set_retire", kwargs={"pk": self.choice_set.pk})
+
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "<code>local/display-modes</code>")
+
+        response = self.client.post(
+            url,
+            {
+                "expected_resource_revision": ChoiceSetRetireView.current_revision(self.choice_set),
+                "replacement_identity": "",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<code>local/display-modes</code>")
+        self.choice_set.refresh_from_db()
+        self.assertEqual(self.choice_set.lifecycle, CustomFieldChoiceSet.LIFECYCLE_ACTIVE)
+
+    def test_choice_retire_view_renders_get_unchanged(self):
+        self.client.force_login(self.operator)
+        url = reverse(
+            "extras:definition_choice_retire",
+            kwargs={"choice_set_pk": self.choice_set.pk, "pk": self.first.pk},
+        )
+
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "<code>local/display-modes</code>")
+
+        response = self.client.post(
+            url,
+            {
+                "expected_resource_revision": ChoiceRetireView.current_revision(self.first),
+                "replacement_identity": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url, reverse("extras:definition_choice_set_detail", kwargs={"pk": self.choice_set.pk})
+        )
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.lifecycle, CustomFieldChoice.LIFECYCLE_DEPRECATED)

@@ -14,7 +14,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _
-from django.views.generic import CreateView, DetailView, FormView, ListView, UpdateView
+from django.views.generic import DetailView, FormView, ListView, UpdateView
 
 from assets.services.specifications.messages import specification_message
 from extras.definition_forms import (
@@ -218,10 +218,11 @@ class ChoiceSetDetailView(LoginRequiredMixin, _DefinitionPermissionMixin, Detail
         return context
 
 
-class ChoiceSetCreateView(LoginRequiredMixin, _DefinitionPermissionMixin, CreateView):
+class ChoiceSetCreateView(LoginRequiredMixin, _DefinitionPermissionMixin, FormView):
     form_class = ChoiceSetCreateForm
     permission_required = "extras.add_customfieldchoiceset"
     template_name = "extras/definitions/choice_set_form.html"
+    require_global_configuration = True
 
     def form_valid(self, form):
         result = create_custom_field_choice_set(
@@ -321,7 +322,13 @@ class ChoiceSetRetireView(LoginRequiredMixin, _LocalDefinitionMutationMixin, For
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update({"definition": self.object, "form_title": _("Retire choice set")})
+        context.update(
+            {
+                "definition": self.object,
+                "definition_identity": f"{self.object.namespace}/{self.object.slug}",
+                "form_title": _("Retire choice set"),
+            }
+        )
         return context
 
 
@@ -343,7 +350,7 @@ class _ChoiceMutationMixin(_LocalDefinitionMutationMixin):
         )
 
 
-class ChoiceCreateView(LoginRequiredMixin, _DefinitionPermissionMixin, CreateView):
+class ChoiceCreateView(LoginRequiredMixin, _DefinitionPermissionMixin, FormView):
     form_class = ChoiceCreateForm
     permission_required = "extras.add_customfieldchoice"
     template_name = "extras/definitions/choice_form.html"
@@ -461,7 +468,14 @@ class ChoiceRetireView(LoginRequiredMixin, _ChoiceMutationMixin, FormView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update({"definition": self.object, "choice_set": self.choice_set, "form_title": _("Retire choice")})
+        context.update(
+            {
+                "definition": self.object,
+                "choice_set": self.choice_set,
+                "definition_identity": f"{self.choice_set.namespace}/{self.choice_set.slug}",
+                "form_title": _("Retire choice"),
+            }
+        )
         return context
 
 
