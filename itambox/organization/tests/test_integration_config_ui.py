@@ -78,6 +78,17 @@ SAML_POST = {
     "SAML_CREATE_UNKNOWN_USER": "on",
 }
 
+#: A draft LDAP payload naming an arbitrary internal host: the port-scan
+#: vector #1319 closes. ldaps:// keeps the form valid in every environment.
+LDAP_POST = {
+    "enabled": "on",
+    "SERVER_URI": "ldaps://10.0.0.5:636",
+    "BIND_DN": "cn=admin,dc=example,dc=com",
+    "USER_SEARCH": json.dumps(
+        {"base_dn": "ou=users,dc=example,dc=com", "filter": "(uid=%(user)s)", "scope": "SUBTREE"}
+    ),
+}
+
 
 def make_result(config_type="oidc", passed=True):
     status = "passed" if passed else "failed"
@@ -136,6 +147,20 @@ class IntegrationConfigTestBase(TenantTestMixin, TestCase):
         payload.update(overrides)
         settings_data, secrets = config_store.split_secrets(config_store.CONFIG_OIDC, payload)
         row = TenantIntegrationConfig(tenant=tenant, config_type=config_store.CONFIG_OIDC, settings_data=settings_data)
+        row.set_secrets(secrets)
+        row.save()
+        return row
+
+    def create_ldap_row(self, tenant, **overrides):
+        """A saved UI-managed LDAP row pointing at the tenant's own directory."""
+        payload = {
+            "SERVER_URI": "ldaps://directory.alpha.example:636",
+            "BIND_DN": "cn=admin,dc=alpha,dc=example,dc=com",
+            "USER_SEARCH": {"base_dn": "ou=users,dc=alpha,dc=example,dc=com", "filter": "(uid=%(user)s)"},
+        }
+        payload.update(overrides)
+        settings_data, secrets = config_store.split_secrets(config_store.CONFIG_LDAP, payload)
+        row = TenantIntegrationConfig(tenant=tenant, config_type=config_store.CONFIG_LDAP, settings_data=settings_data)
         row.set_secrets(secrets)
         row.save()
         return row
@@ -704,6 +729,91 @@ class TestConnectionTests(IntegrationConfigTestBase):
             )
         )
         self.assertEqual(response.status_code, 404)
+
+
+class LdapTestGateTests(IntegrationConfigTestBase):
+    """The LDAP bind probe is a raw-socket reachability oracle (#1319).
+
+    The test action is gated to platform superusers: a tenant admin holding
+    the change permission must not be able to probe arbitrary hosts, while
+    the authorized path keeps working against internal directory servers.
+    """
+
+    def test_tenant_admin_gets_403_on_ldap_test(self):
+        self.create_ldap_row(self.tenant)
+        self.login_alpha_admin()
+        with patch("organization.views.integration_config_views.run_diagnostics") as mock_run:
+            response = self.client.post(self.conn_test_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 403)
+        mock_run.assert_not_called()
+
+    def test_tenant_admin_cannot_probe_arbitrary_host_with_draft_payload(self):
+        """The port-scan vector: a draft SERVER_URI naming any internal host:port."""
+        self.login_alpha_admin()
+        with patch("organization.views.integration_config_views.run_diagnostics") as mock_run:
+            response = self.client.post(self.conn_test_url(self.tenant, "ldap"), data=LDAP_POST)
+        self.assertEqual(response.status_code, 403)
+        mock_run.assert_not_called()
+
+    def test_member_without_change_permission_gets_403_on_ldap_test(self):
+        self.login_member()
+        response = self.client.post(self.conn_test_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_superuser_can_test_saved_ldap_config(self):
+        row = self.create_ldap_row(self.tenant)
+        self.login_superuser()
+        with patch(
+            "organization.views.integration_config_views.run_diagnostics",
+            return_value=make_result(config_type="ldap"),
+        ):
+            response = self.client.post(self.conn_test_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Constant message.")
+        self.assertContains(response, "Result saved")
+        row.refresh_from_db()
+        self.assertEqual(row.last_test_status, "passed")
+        self.assertIsNotNone(row.last_tested_at)
+
+    def test_superuser_can_test_ldap_draft_payload(self):
+        """The authorized path still reaches the diagnostics with a draft host."""
+        self.login_superuser()
+        with patch(
+            "organization.views.integration_config_views.run_diagnostics",
+            return_value=make_result(config_type="ldap"),
+        ) as mock_run:
+            response = self.client.post(self.conn_test_url(self.tenant, "ldap"), data=LDAP_POST)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Constant message.")
+        mock_run.assert_called_once()
+
+    def test_test_button_hidden_from_tenant_admin_on_ldap_pages(self):
+        self.create_ldap_row(self.tenant)
+        self.login_alpha_admin()
+        response = self.client.get(self.detail_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Test Connection")
+        response = self.client.get(self.edit_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Test Connection")
+
+    def test_test_button_visible_for_superuser_on_ldap_pages(self):
+        self.create_ldap_row(self.tenant)
+        self.login_superuser()
+        response = self.client.get(self.detail_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Test Connection")
+        response = self.client.get(self.edit_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Test Connection")
+
+    def test_other_connectors_keep_the_tenant_admin_test(self):
+        """The gate is LDAP-specific; OIDC testing is unchanged for tenant admins."""
+        self.create_oidc_row(self.tenant)
+        self.login_alpha_admin()
+        with patch("organization.views.integration_config_views.run_diagnostics", return_value=make_result()):
+            response = self.client.post(self.conn_test_url(self.tenant, "oidc"))
+        self.assertEqual(response.status_code, 200)
 
 
 class LoginDiscoveryTests(IntegrationConfigTestBase):
