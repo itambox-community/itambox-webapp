@@ -6,9 +6,23 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-28
+
+Maintenance release on the 1.3 line bundling documentation and contributor-guidance updates, a test-isolation fix, and runtime dependency patch updates. Supported upgrade origin: `1.3.0`. No database migrations.
+
 ### Added
 
-- **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and every issue form warns reporters not to include secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
+- **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and every issue form warns reporters not to include secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser. (#1281, #1310)
+
+### Changed
+
+- Aligned the development database setup documentation with the canonical PostgreSQL port and explicit development settings (#1282, #1305).
+- Required public artifacts (issues, pull-request titles and descriptions, review comments, and commit messages) to reference work items only through GitHub issues and pull requests (#1285, #1311).
+- Updated vendored frontend dependencies: `html5-qrcode` 2.3.8 → 2.3.9 and `@fontsource-variable/inter` 5.3.0 → 5.3.2, with matching `THIRD-PARTY-NOTICES.md` version pins (#1301, #1307; #1303, #1308).
+
+### Fixed
+
+- Restored the migration-seeded temperature `CustomField` rows in the custom-field API contract tests after an earlier `TransactionTestCase` teardown flushed the core vocabulary, with a serial-only regression test for the parallel-lane flush ordering (#1284, #1306).
 
 ## [1.3.0] - 2026-12-23
 
@@ -782,7 +796,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.3.1
 [1.3.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.3.0
 [1.2.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.0
