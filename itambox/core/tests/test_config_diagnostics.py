@@ -11,6 +11,7 @@ import socket
 from unittest.mock import MagicMock, patch
 
 import ldap as real_ldap
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from core import config_diagnostics, config_store
@@ -583,6 +584,18 @@ class IntuneDiagnosticsTests(TestCase):
         self.assertEqual(check.message, IntegrationAuthenticationError.user_message)
         self.assertEqual(_check(result, "intune.graph_probe").status, config_diagnostics.STATUS_SKIPPED)
         self.assertEqual(mock_pinned.call_count, 1)
+
+    def test_token_guard_refusal_is_classified_as_blocked_url_without_leaks(self):
+        """The URL guard's refusal reaches the token probe as a constant cause type."""
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = ValidationError("host 10.0.0.1 is not a public address")
+            result = config_diagnostics.run_diagnostics(config_store.CONFIG_INTUNE, INTUNE_CONFIG, probe_network=True)
+        self.assertFalse(result.passed)
+        check = _check(result, "intune.token")
+        self.assertEqual(check.status, config_diagnostics.STATUS_FAILED)
+        self.assertEqual(check.message, IntegrationConfigurationError.user_message)
+        self.assertEqual(_check(result, "intune.graph_probe").status, config_diagnostics.STATUS_SKIPPED)
+        self.assertNotIn("10.0.0.1", _all_messages(result))
 
     def test_graph_probe_403_fails_consent_check(self):
         with patch("core.config_diagnostics.request_pinned") as mock_pinned:

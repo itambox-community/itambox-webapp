@@ -30,6 +30,7 @@ from core.errors import IntegrationConfigurationError, IntegrationContext
 from core.management.commands.bind_oidc_identity import configured_oidc_issuers
 from core.management.commands.rotate_encryption_keys import encrypted_field_specs
 from core.models import TenantIntegrationConfig, TenantLoginDomain
+from core.validators import saml_metadata_source_has_content, ui_saml_metadata_refused
 from organization.models import Tenant
 
 OIDC_CONFIG = {
@@ -506,6 +507,23 @@ class IntegrationConfigModelTests(TestCase):
         ).full_clean()
 
 
+class SAMLMetadataGuardHelperTests(TestCase):
+    """Unit tests for the pure UI-SAML metadata guard helpers in core.validators."""
+
+    def test_none_source_value_declares_no_content(self):
+        self.assertFalse(saml_metadata_source_has_content(None))
+
+    def test_scalar_source_values_count_by_truthiness(self):
+        self.assertTrue(saml_metadata_source_has_content(1))
+        self.assertFalse(saml_metadata_source_has_content(0))
+
+    def test_absent_metadata_payload_is_not_refused(self):
+        self.assertFalse(ui_saml_metadata_refused(None))
+
+    def test_payload_with_forbidden_source_key_is_refused(self):
+        self.assertTrue(ui_saml_metadata_refused({"mdq": [{"url": "http://169.254.169.254/latest/meta-data"}]}))
+
+
 class LoginDomainModelTests(TestCase):
     def setUp(self):
         self.tenant = Tenant.objects.create(name="Acme Corp", slug="acme")
@@ -860,3 +878,36 @@ class ConsumerParityTests(TestCase):
             providers = get_login_providers()
 
         self.assertEqual([(p["protocol"], p["key"]) for p in providers], [("OIDC", "acme")])
+
+    def test_login_page_provider_enumeration_includes_database_saml_rows(self):
+        from core.auth.providers import get_login_providers
+
+        self._db_config(config_store.CONFIG_SAML, SAML_DB_CONFIG)
+        with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={}, ITAMBOX_TENANT_OIDC_CONFIGS={}):
+            providers = get_login_providers()
+
+        self.assertEqual([(p["protocol"], p["key"]) for p in providers], [("SAML", "acme")])
+
+    def test_login_page_provider_enumeration_skips_refused_database_saml_rows(self):
+        """A row that bypassed validation (bulk_create) must not advertise a login button."""
+        from core.auth.providers import get_login_providers
+
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={
+                        **SAML_DB_CONFIG,
+                        "metadata": {
+                            "inline": ["<EntityDescriptor/>"],
+                            "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}],
+                        },
+                    },
+                )
+            ]
+        )
+        with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={}, ITAMBOX_TENANT_OIDC_CONFIGS={}):
+            providers = get_login_providers()
+
+        self.assertEqual(providers, [])

@@ -17,7 +17,7 @@ from django.http import Http404
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 
-from core import identity_provisioning
+from core import config_store, identity_provisioning
 from core.auth import saml as saml_module
 from core.managers import set_current_tenant
 from core.models import TenantIntegrationConfig
@@ -493,6 +493,23 @@ class SAMLDatabaseMetadataGuardTests(TestCase):
             saml_module.load_saml_config()
         sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
         self.assertEqual(sp_config_dict["metadata"], {"inline": ["<EntityDescriptor/>"]})
+
+    def test_spconfig_handoff_drops_non_object_metadata(self):
+        """Structural defense: bypassed non-object payloads hand nothing to pysaml2."""
+        self.assertEqual(saml_module._saml_metadata_for_spconfig({"metadata": ["spec"]}, config_store.SOURCE_DB), {})
+        self.assertEqual(saml_module._saml_metadata_for_spconfig({}, config_store.SOURCE_DB), {})
+
+    def test_spconfig_handoff_drops_non_text_inline_values(self):
+        """Only XML text reaches pysaml2; other inline shapes hand nothing over."""
+        self.assertEqual(
+            saml_module._saml_metadata_for_spconfig({"metadata": {"inline": 42}}, config_store.SOURCE_DB), {}
+        )
+        self.assertEqual(
+            saml_module._saml_metadata_for_spconfig(
+                {"metadata": {"inline": {"xml": "<EntityDescriptor/>"}}}, config_store.SOURCE_DB
+            ),
+            {},
+        )
 
     @override_settings(
         ITAMBOX_TENANT_SAML_CONFIGS={
