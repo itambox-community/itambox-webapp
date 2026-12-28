@@ -92,6 +92,40 @@ def validate_external_url(url, allow_private=False):
     return resolved
 
 
+def saml_metadata_source_has_content(value):
+    """Whether one SAML metadata source value declares actual content.
+
+    Empty strings, empty lists and empty mappings mean "no source of this
+    kind" (the runtime fallback itself uses ``{"local": []}``), so they never
+    count as content.
+    """
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, tuple)):
+        return any(saml_metadata_source_has_content(item) for item in value)
+    if isinstance(value, dict):
+        return any(saml_metadata_source_has_content(item) for item in value.values())
+    return bool(value)
+
+
+def ui_saml_metadata_forbidden_sources(metadata):
+    """Return the forbidden metadata source keys (``"local"``/``"remote"``) carried with content.
+
+    UI-/database-managed SAML entries hand their metadata to pysaml2 at login
+    time, so they support inline XML only: ``local`` paths would make pysaml2
+    read arbitrary server files and ``remote`` URLs would make it perform
+    unpinned outbound fetches (SSRF) on every SAML request. Environment-managed
+    entries are operator-controlled and exempt from this rule; this helper only
+    ever runs against database/UI payloads. The returned key names are safe to
+    show; the source values themselves (paths, URLs) are never echoed.
+    """
+    if not isinstance(metadata, dict):
+        return ()
+    return tuple(key for key in ("local", "remote") if saml_metadata_source_has_content(metadata.get(key)))
+
+
 class CustomValidator:
     def validate(self, instance, request=None):
         raise NotImplementedError

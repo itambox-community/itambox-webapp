@@ -20,7 +20,14 @@ bodies, tokens and bind passwords never reach the UI, the persisted
 
 Network probes use strict connect/read timeouts, refuse redirects
 (``allow_redirects=False``) and require HTTPS for remote endpoints outside
-debug mode.
+debug mode. Every outbound HTTP(S) probe routes through
+:func:`core.http.request_pinned`: the target URL is validated against internal,
+loopback, link-local and otherwise non-routable addresses (fail closed, incl.
+unresolvable hosts) and the connection is pinned to the validated address, so a
+tenant-admin-controlled payload cannot turn a dry-run into an SSRF probe.
+``ValidationError`` from that guard is classified as an
+``IntegrationConfigurationError`` with a constant cause type — blocked
+addresses and DNS answers never reach the UI, persisted messages or logs.
 """
 
 from __future__ import annotations
@@ -31,9 +38,9 @@ from dataclasses import dataclass
 from urllib.parse import quote, urlsplit
 from xml.etree import ElementTree
 
-import requests
 from django.apps import apps
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from requests import exceptions as requests_exceptions
@@ -57,6 +64,7 @@ from core.errors import (
     IntegrationUnavailableError,
     IntegrationUnexpectedError,
 )
+from core.http import request_pinned
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +173,7 @@ def _check_remote_url(url, *, context):
 
 @sensitive_variables("headers")
 def _http_get(url, *, context, operation, headers=None):
-    """GET with strict timeouts and no redirects; classify failures safely."""
+    """GET via the pinned SSRF-guarded transport; classify failures safely."""
     context = IntegrationContext(
         provider=context.provider,
         operation=operation,
@@ -174,7 +182,13 @@ def _http_get(url, *, context, operation, headers=None):
         request_id=context.request_id,
     )
     try:
-        response = requests.get(url, headers=headers or {}, timeout=HTTP_TIMEOUT, allow_redirects=False)
+        response = request_pinned("GET", url, headers=headers, timeout=HTTP_TIMEOUT)
+    except ValidationError:
+        # validate_external_url refuses internal/loopback/link-local targets and
+        # unresolvable hosts (fail closed). The refusal reason names internal
+        # addresses or DNS answers, so it is reduced to a constant cause type:
+        # neither the UI, persisted messages nor logs may see it.
+        raise IntegrationConfigurationError(context=context, cause_type="blocked_url") from None
     except (
         requests_exceptions.SSLError,
         requests_exceptions.InvalidURL,
@@ -507,22 +521,31 @@ def _test_saml(payload, *, context_factory, probe_network, tenant_slug):
         )
         checks.extend(remote_checks)
         checks.extend(_saml_metadata_checks(fetched_remote, origin="remote"))
-    if local and not inline and not remote_urls:
+    if local:
+        # Local files are never read during a dry-run: handing tenant-influenced
+        # paths to pysaml2 would turn the probe into a server file-read oracle.
+        # Environment-managed entries load them at runtime instead.
         checks.append(
             DiagnosticCheck(
                 "saml.metadata_local",
                 STATUS_SKIPPED,
-                "Local metadata files are compiled but not re-parsed during the dry-run.",
+                "Local metadata files are not read during the dry-run.",
             )
         )
 
-    checks.extend(_saml_sp_config_check(payload, inline, fetched_remote, local, tenant_slug=tenant_slug))
+    checks.extend(_saml_sp_config_check(payload, inline, fetched_remote, tenant_slug=tenant_slug))
     checks.extend(_saml_signature_flag_checks(payload))
     return checks
 
 
-def _saml_sp_config_check(payload, inline, fetched_remote, local, *, tenant_slug):
-    """Compile the pysaml2 SPConfig exactly as the runtime loader builds it."""
+def _saml_sp_config_check(payload, inline, fetched_remote, *, tenant_slug):
+    """Compile the pysaml2 SPConfig exactly as the runtime loader builds it.
+
+    Only inline XML (including remote documents fetched through the pinned
+    transport above) is handed to pysaml2: ``local`` paths are never passed, so
+    the compile cannot read server files, and pysaml2 never fetches ``remote``
+    URLs itself during the dry-run.
+    """
     name = "saml.sp_config"
     if shutil.which("xmlsec1") is None:
         # pysaml2 initialises its xmlsec backend at load time; without the
@@ -539,8 +562,6 @@ def _saml_sp_config_check(payload, inline, fetched_remote, local, *, tenant_slug
     metadata = {}
     if inline or fetched_remote:
         metadata["inline"] = [*inline, *fetched_remote]
-    if local:
-        metadata["local"] = local
     sp_config = {
         "entityid": payload.get("entityid") or f"{base_url}/saml2/metadata/",
         "service": {
@@ -728,7 +749,8 @@ def _fetch_intune_token(azure_tenant_id, client_id, client_secret, *, context):
     """
     url = f"https://login.microsoftonline.com/{quote(azure_tenant_id, safe='')}/oauth2/v2.0/token"
     try:
-        response = requests.post(
+        response = request_pinned(
+            "POST",
             url,
             data={
                 "grant_type": "client_credentials",
@@ -737,8 +759,11 @@ def _fetch_intune_token(azure_tenant_id, client_id, client_secret, *, context):
                 "scope": "https://graph.microsoft.com/.default",
             },
             timeout=HTTP_TIMEOUT,
-            allow_redirects=False,
         )
+    except ValidationError:
+        # Same fail-closed classification as _http_get: the guard's reason
+        # (internal addresses, DNS answers) never leaves this module.
+        raise IntegrationConfigurationError(context=context, cause_type="blocked_url") from None
     except (
         requests_exceptions.SSLError,
         requests_exceptions.InvalidURL,

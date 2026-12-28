@@ -9,6 +9,7 @@ from saml2.config import SPConfig
 
 from core import config_store, identity_provisioning, tenant_scope
 from core.managers import get_current_tenant, set_current_tenant
+from core.validators import ui_saml_metadata_forbidden_sources
 
 logger = logging.getLogger(__name__)
 
@@ -71,15 +72,40 @@ def _live_tenant(slug):
     return tenant_model._base_manager.filter(slug=slug, deleted_at__isnull=True).first()
 
 
-def _configured_saml_tenant(slug):
-    """Return the enabled config for ``slug`` or a safe single-tenant default."""
+def _resolved_saml_entry(slug):
+    """The usable resolved SAML entry for ``slug``, or ``None`` (fail closed).
+
+    Database-managed entries support inline IdP metadata only: pysaml2 would
+    otherwise read arbitrary server files (``local``) or perform unpinned
+    outbound fetches (``remote``) on every SAML request. The Admin Config UI
+    form and ``TenantIntegrationConfig.clean()`` already refuse those sources
+    on the write path; this guard is the defense-in-depth at load time, so a
+    row that bypassed them is treated as unconfigured everywhere (bind,
+    restore, load). Environment-managed entries are operator-controlled and
+    keep the full pysaml2 metadata contract.
+    """
     resolved = config_store.resolve(slug, config_store.CONFIG_SAML)
     if not resolved.configured:
         return None
     config = resolved.data
     if not isinstance(config, dict) or config.get("enabled", True) is False:
         return None
-    return config
+    if resolved.source == config_store.SOURCE_DB:
+        forbidden = ui_saml_metadata_forbidden_sources(config.get("metadata"))
+        if forbidden:
+            logger.warning(
+                "Refusing database-managed SAML config for tenant %r: forbidden metadata source(s): %s",
+                slug,
+                ", ".join(forbidden),
+            )
+            return None
+    return resolved
+
+
+def _configured_saml_tenant(slug):
+    """Return the enabled config for ``slug`` or a safe single-tenant default."""
+    resolved = _resolved_saml_entry(slug)
+    return resolved.data if resolved is not None else None
 
 
 def _tenant_saml_config(slug):

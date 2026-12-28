@@ -47,7 +47,7 @@ from core.mixins import (
 from core.oidc_identity import oidc_audit_excluded_fields, oidc_audit_object_repr
 from core.serialization import serialize_object
 from core.tenant_scope import build_accessible_tenant_permissions_map, get_descendant_tenant_group_ids
-from core.validators import CustomValidator
+from core.validators import CustomValidator, ui_saml_metadata_forbidden_sources
 
 # Local application
 from itambox.registry import registry
@@ -1040,6 +1040,24 @@ class TenantIntegrationConfig(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
             raise ValidationError({"tenant": _("A tenant is required for this configuration type.")})
         if self.config_type in self.GLOBAL_CONFIG_TYPES and self.tenant_id is not None:
             raise ValidationError({"tenant": _("This configuration type is install-wide and must not name a tenant.")})
+        if self.config_type == IntegrationConfigType.SAML:
+            # Defense in depth behind the Admin Config UI form: a database row is
+            # handed to pysaml2 at login time, so its metadata must never carry
+            # "local" paths (arbitrary server file reads) or "remote" URLs
+            # (unpinned outbound fetches / SSRF). Environment-managed entries do
+            # not pass through this model and keep the full pysaml2 contract.
+            settings_data = self.settings_data if isinstance(self.settings_data, dict) else {}
+            forbidden = ui_saml_metadata_forbidden_sources(settings_data.get("metadata"))
+            if forbidden:
+                raise ValidationError(
+                    {
+                        "settings_data": _(
+                            "SAML metadata source(s) %(sources)s are not allowed in database-managed "
+                            "configurations; use inline XML metadata instead."
+                        )
+                        % {"sources": ", ".join(forbidden)}
+                    }
+                )
 
     def get_secrets(self) -> dict:
         """The decrypted secrets payload; empty when no secrets are stored."""
