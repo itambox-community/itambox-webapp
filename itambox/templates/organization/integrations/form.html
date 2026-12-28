@@ -28,16 +28,18 @@
     </div>
     <div class="card-body">{% crispy form %}</div>
     <div class="card-footer d-flex flex-wrap gap-2">
-      <button type="button"
-              class="btn btn-outline-primary"
-              hx-post="{{ test_url }}"
-              hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-              hx-include="#integration-config-form"
-              hx-target="#test-results"
-              hx-swap="innerHTML">
-        <i class="mdi mdi-stethoscope"></i>
-        {% translate "Test Connection" %}
-      </button>
+      {% if can_test %}
+        <button type="button"
+                class="btn btn-outline-primary"
+                hx-post="{{ test_url }}"
+                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                hx-include="#integration-config-form"
+                hx-target="#test-results"
+                hx-swap="innerHTML">
+          <i class="mdi mdi-stethoscope"></i>
+          {% translate "Test Connection" %}
+        </button>
+      {% endif %}
       <a href="{% url 'organization:tenant_integration_config_detail' pk=tenant.pk config_type=config_type %}"
          class="btn btn-outline-secondary ms-auto"
          hx-boost="false">{% translate "Back to status" %}</a>

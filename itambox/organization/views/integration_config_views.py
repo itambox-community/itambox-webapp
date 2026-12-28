@@ -227,6 +227,25 @@ class TenantIntegrationBaseView(LoginRequiredMixin, View):
             return self.request.user.is_superuser
         return self.request.user.is_superuser or self.request.user.has_perm(DELETE_PERMISSION, obj=self.tenant)
 
+    def requires_superuser_for_test(self):
+        """Raw-socket probes require a platform superuser, not just the change permission.
+
+        The LDAP bind probe opens a TCP connection to whatever host and port
+        ``SERVER_URI`` names and reports classified reachability, which turns
+        the test action into a blind port-scan oracle for anyone holding the
+        tenant-level change permission (#1319). The HTTP probes are already
+        pinned and address-validated by ``core.http.request_pinned``;
+        python-ldap offers no equivalent seam, and blocking private address
+        ranges would break internal directory servers, so the probe is gated
+        on the superuser instead of on the target address.
+        """
+        return self.config_type == config_store.CONFIG_LDAP
+
+    def can_test(self):
+        if self.requires_superuser_for_test():
+            return self.request.user.is_superuser
+        return self.can_change()
+
     def check_view_permission(self):
         if not self.can_view():
             raise PermissionDenied(_("You do not have permission to view this integration configuration."))
@@ -269,6 +288,7 @@ class TenantIntegrationBaseView(LoginRequiredMixin, View):
             "error": error,
             "notice": notice,
             "can_change": self.can_change(),
+            "can_test": self.can_test(),
             "can_delete": self.can_delete(),
             "encryption_warning": is_using_derived_encryption_key(),
         }
@@ -443,11 +463,15 @@ class TenantIntegrationConfigTestView(TenantIntegrationBaseView):
     when a secret input is blank. The result is persisted via
     ``record_test_result`` only when an unmodified saved database config was
     tested — draft payloads and environment entries never write anything.
+
+    Connectors whose probe opens a raw socket to an operator-supplied target
+    (LDAP) are gated to platform superusers via :meth:`can_test` (#1319); the
+    button is hidden for everyone else.
     """
 
     def post(self, request, *args, **kwargs):
         self.check_view_permission()
-        if not self.can_change():
+        if not self.can_test():
             raise PermissionDenied(_("You do not have permission to test this integration configuration."))
         if is_rate_limited(
             request,
