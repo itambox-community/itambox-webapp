@@ -273,12 +273,21 @@ payload in memory without saving it:
   and the connection is pinned to the validated address, so a dry-run cannot
   be turned into a probe of internal services. Blocked targets are reported
   as a generic configuration error without naming internal addresses.
+- The **LDAP** test action is restricted to platform superusers. Its bind
+  probe opens a raw TCP connection to whatever host and port `SERVER_URI`
+  names and reports classified reachability, which would otherwise turn the
+  action into a blind port-scan oracle for any tenant admin holding the
+  change permission. Blocking private address ranges is not an option —
+  internal directory servers live exactly there — so the probe is gated on
+  the operator role instead of the target address. Tenant admins can still
+  manage the LDAP configuration itself; only the probe requires a
+  superuser, and the button is hidden for everyone else.
 
 | Connector | Dry-run checks |
 |---|---|
 | **OIDC** | Required fields, signing algorithm against the JWKS or static key, optional HTTPS fetch of the discovery document with issuer match, and validation of the JWKS response as a JWK set. |
 | **SAML** | `entityid` and `base_url`, compiling the `pysaml2` service-provider config, parsing inline IdP metadata (remote metadata of environment-managed entries is fetched through the pinned transport; local files are never read during the dry-run), verifying the SSO endpoint and signing certificate, and warning when `want_assertions_signed` or `want_response_signed` is disabled. |
-| **LDAP** | Availability of `django-auth-ldap`, `SERVER_URI` validation (warning for plaintext `ldap://` without `START_TLS`), bind with `BIND_DN` and `BIND_PASSWORD`, and a `sizelimit=1` probe against `USER_SEARCH_BASE` that returns no user attributes or personal data. |
+| **LDAP** | Superusers only (see the note above). Availability of `django-auth-ldap`, `SERVER_URI` validation (warning for plaintext `ldap://` without `START_TLS`), bind with `BIND_DN` and `BIND_PASSWORD`, and a `sizelimit=1` probe against `USER_SEARCH_BASE` that returns no user attributes or personal data. |
 | **Intune** | Required fields and the `default_status` status-label slug, an isolated OAuth2 token request that bypasses the token cache, and a `GET /deviceManagement/managedDevices?$top=1&$select=id` probe confirming `DeviceManagementManagedDevices.Read.All` consent. Saved configurations also offer **Run Dry-Run Sync**, which enqueues `sync_tenant_intune(..., dry_run=True)`. |
 | **Login discovery** | Domain normalization, rejection of public email domains, collision checks against environment entries and other tenants, verification of a usable OIDC/SAML provider matching the selected method, and a simulated login-route resolution for `probe@<domain>`. |
 | **Auto-approval** | Supported keys (`accessory`, `consumable`) and non-negative integer thresholds. |

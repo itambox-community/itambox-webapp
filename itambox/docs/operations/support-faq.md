@@ -95,7 +95,8 @@ entry for a tenant, that entry wins at runtime and the matching Admin Config UI
 connector is read-only. There is no field-level merging, and mutations are
 rejected with HTTP `409 Conflict`. Remove the tenant's environment entry and
 restart the application to edit the connector in the UI again. Secrets are
-masked; **Test Connection** remains available as a read-only diagnostic. See
+masked; **Test Connection** remains available as a read-only diagnostic
+(the LDAP probe is restricted to platform superusers). See
 [Admin Config UI](../usage/sso-and-mfa.md#admin-config-ui).
 
 ### Where do I configure SSO, login discovery, Intune, or auto-approval without `.env`?
