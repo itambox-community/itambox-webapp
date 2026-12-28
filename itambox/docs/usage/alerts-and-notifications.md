@@ -8,8 +8,9 @@ end-of-life dates, and overdue audits — without having to check dashboards man
 > **Disclaimer:** Alerts are evaluated once per day by background workers
 > (`django-q2`). They are not real-time; the worst-case delay between a condition
 > being met and a notification being sent is the next daily evaluation run.
-> Evaluation is state-based, not event-based: a delayed or missed run is not
-> replayed, and the next successful run evaluates the full current state.
+> Evaluation is state-based, not event-based: registered schedule occurrences
+> missed during downtime are replayed by django-q2 catch-up, but historical
+> alert state is not backfilled — every run evaluates the full current state.
 
 ---
 
@@ -44,8 +45,9 @@ graph TD
 The whole pipeline lives in `extras/models.py` (models `AlertRule`,
 `NotificationChannel`, and `AlertLog`), `extras/tasks/alerts.py` (evaluation,
 dispatch scheduling, and pending-dispatch recovery) and `core/events.py` (the
-channel boundaries and typed delivery results). Evaluation is triggered by a
-`django-q2` schedule, not by user actions.
+channel boundaries and typed delivery results). Evaluation runs on a `django-q2`
+schedule; users can also trigger an on-demand evaluation of one rule with
+**Run now**.
 
 ---
 
@@ -160,9 +162,11 @@ The `Daily Alert Rule Evaluation` schedule row is registered by the `extras` app
 from `post_migrate` (idempotently — repeated `migrate` runs or restarts never
 create duplicates), so a standard `qcluster` deployment needs no manual cron
 entry. Failed evaluation runs surface in the queue's failed-task list; a failed
-run is never silently swallowed. Runs that are delayed or missed (worker down,
-deployment window) are **not backfilled**: the next successful run evaluates the
-full current state.
+run is never silently swallowed. The registered schedule uses django-q2
+catch-up: after downtime, missed task occurrences are replayed (the oldest
+missed occurrence, one per scheduling pass). Each execution still evaluates the
+full **current** state, not the state at the missed time, so historical alerts
+are not backfilled.
 
 > [!IMPORTANT]
 > Because evaluation runs in a background worker context (no request user), the
@@ -182,8 +186,12 @@ with a terminal failed state — there is **no automatic retry**:
   duplicate delivery for the same alert. A claimed dispatch owns its alert for
   a claim lease (15 minutes): a parallel evaluation never re-dispatches an
   in-flight attempt, while a crashed run's claim is recovered by a later
-  evaluation once the lease has expired. Completion metadata is fenced to the
-  owning delivery id, so a superseded run cannot overwrite a newer result.
+  evaluation once the lease has expired. An unclaimed pending marker without a
+  claim or notification timestamp is recoverable immediately. Recovery still
+  requires the rule to be active, unmuted, and currently matching, and starts a
+  fresh dispatch independent of the re-notification interval. Completion
+  metadata is fenced to the owning delivery id, so a superseded run cannot
+  overwrite a newer result.
 - The per-channel outcome is recorded as a typed result:
   `success`, `retryable` (transient-class failure, e.g. SMTP timeout or HTTP 5xx),
   or `terminal` (permanent failure, e.g. rejected credentials or 4xx response),
@@ -199,9 +207,15 @@ with a terminal failed state — there is **no automatic retry**:
 - **No manual redelivery** exists: there is no UI action and no API endpoint to
   re-send a failed delivery, and nothing in the UI advertises one.
 - Re-notification is a *separate, deliberate* feature, not a retry: an alert
-  whose delivery failed stays in the inbox, and if the rule's renotification
-  interval is configured (or you use **Run now**), a **fresh** dispatch attempt
-  with a new delivery identifier starts on the next evaluation.
+  whose completed delivery failed stays in the inbox, and if the rule's
+  renotification interval is configured and due, a **fresh** dispatch attempt
+  with a new delivery identifier starts on the next evaluation. **Run now**
+  enqueues that same evaluation as a background task for a worker rather than
+  running it inline in the request; it is not an unconditional retry of a
+  completed failed attempt and does not bypass the renotification interval for
+  completed failures. A recovery-capable `pending` dispatch is different: the
+  same evaluation path recovers and re-dispatches it independently of the
+  renotification interval, as described above.
 
 #### Filtering on delivery outcome
 

@@ -230,6 +230,5 @@ Follow [SECURITY.md](https://github.com/itambox-community/itambox-webapp/blob/ma
 report privately through [security@itambox.dev](mailto:security@itambox.dev)
 with the subject prefix `[ITAMbox Security]`, or via GitHub Private
 Vulnerability Reporting — never through public issues. The latest published
-prerelease is the current supported target; reports against current source are
-still welcome, and response or remediation times are not guaranteed during the
-prerelease period.
+stable release is the current supported target; reports against `main` are
+still welcome, and response or remediation times are not guaranteed.
