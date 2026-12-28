@@ -287,10 +287,20 @@ class DefinitionManagementViewHttpTests(TenantTestMixin, TestCase):
         self.setup_tenant_context(
             name="Limited Tenant",
             slug="limited-definition-http",
-            permissions=["extras.view_customfieldchoiceset"],
+            permissions=["extras.view_customfieldchoiceset", "extras.add_customfieldchoiceset"],
         )
         self.client_login_to_tenant(self.tenant_user, self.tenant)
+        # The add grant on a regular tenant must not authorize global catalogue
+        # writes: only the provider tenant may create choice sets.
         self.assertEqual(self.client.get(url).status_code, 403)
+        response = self.client.post(
+            url,
+            {"namespace": "local", "slug": "limited-panel-densities", "label": "Limited panel densities"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            CustomFieldChoiceSet.objects.filter(namespace="local", slug="limited-panel-densities").exists()
+        )
 
     def test_choice_create_view_renders_get_and_creates_via_post(self):
         self.client.force_login(self.operator)
