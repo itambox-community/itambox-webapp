@@ -15,7 +15,7 @@ ITAMbox accepts focused changes through pull requests. This guide describes the 
 | Tool | Supported version or purpose |
 |---|---|
 | Python | Metadata pins 3.12 (`>=3.12,<3.13`); Python 3.12 is the currently qualified and canonical interpreter for CI, Docker, native Windows development, and lint |
-| PostgreSQL | 15 or newer; CI uses PostgreSQL 16 and SQLite is not supported |
+| PostgreSQL | 16 or newer; primary CI lanes use 18 with a 16 compatibility lane. SQLite is not supported |
 | Node.js | 26, with the npm version supplied by that release |
 | Git | Current maintained release |
 | Docker Compose | Optional for deployment and production smoke tests; the smoke test requires v2.24.4 or newer |
@@ -58,14 +58,14 @@ uv `0.14.0`, and review both files together. Use `uv lock --upgrade-package
 <name>` for a targeted update or `uv lock --upgrade` for a deliberate full
 refresh; normal setup and CI must use `--locked` and must never rewrite the lock.
 
-Copy the environment template, select development mode, and point it at a PostgreSQL database whose user can create test databases and install the `btree_gist` extension.
+Copy the environment template and point it at a PostgreSQL database whose user can create test databases and install the `btree_gist` extension.
 
 ```bash
 cp .env.example .env
 # PowerShell: Copy-Item .env.example .env
 ```
 
-Set `ITAMBOX_ENV=dev` and the `ITAMBOX_DB_*` values in `.env`. If you need a disposable local database and already have Docker, this is sufficient for development and tests:
+Set the `ITAMBOX_DB_*` values in `.env`. The settings module is selected from the process environment before `.env` is read, so export `ITAMBOX_ENV=dev` in your shell (or prefix each management command with it); setting it only in `.env` is too late and otherwise falls back to production. If you need a disposable local database and already have Docker, this is sufficient for development and tests:
 
 ```bash
 docker run --name itambox-postgres-dev --rm -d \
@@ -86,10 +86,13 @@ Build the frontend and initialize the application:
 cd itambox
 npm ci
 npm run build:all
+export ITAMBOX_ENV=dev
 uv run --locked --group dev python manage.py migrate
 uv run --locked --group dev python manage.py seed_data --skip-drop
 uv run --locked --group dev python manage.py runserver
 ```
+
+PowerShell: use `$env:ITAMBOX_ENV = "dev"` instead of `export`.
 
 The seed creates and updates public demo users, organizations, and assets. Use it only against a disposable development database. `--skip-drop` prevents the command from clearing existing records; running `seed_data` without that flag resets domain data. The application is available at <http://127.0.0.1:8000>.
 
