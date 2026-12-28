@@ -80,7 +80,7 @@ package is called out explicitly.
 
 ## html5-qrcode
 
-- Version: 2.3.8
+- Version: 2.3.9
 - License: Apache-2.0
 - Copyright: Copyright [2020] [MINHAZ <minhazav@gmail.com>]
 - License text: [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)
