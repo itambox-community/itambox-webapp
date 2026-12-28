@@ -498,7 +498,7 @@ shown on the login page because the callback could not be scoped safely.
 | Parameter | Description |
 |---|---|
 | `entityid` | The SAML entity ID of this ITAMbox instance as a Service Provider. Usually the metadata URL (e.g. `https://your-instance/saml2/metadata/`). |
-| `metadata` | IdP metadata source. In environment entries use `{"remote": [{"url": "..."}]}` to fetch metadata from a URL, or `{"local": ["/path/to/metadata.xml"]}` for a local file. **UI-managed (database) entries support inline XML only** (`{"inline": "..."}`): `local` paths and `remote` URLs are refused in the Admin Config UI, again by model validation on save, and at load time — pysaml2 would otherwise read arbitrary server files or perform unpinned outbound fetches on every SAML request. |
+| `metadata` | IdP metadata source. In environment entries use `{"remote": [{"url": "..."}]}` to fetch metadata from a URL, or `{"local": ["/path/to/metadata.xml"]}` for a local file. **UI-managed (database) entries support inline XML only** (`{"inline": "..."}` or a list of XML strings, plus the optional ITAMbox-only `idp_entity_id` hint): any other metadata source key — `local` paths, `remote` URLs, `mdq`/`mdfile`/`loader` or unknown keys — is refused in the Admin Config UI, again by model validation on save, and at load time, and the runtime loader hands pysaml2 only the normalized inline XML, never the raw stored object. pysaml2 would otherwise read arbitrary server files, perform unpinned outbound fetches (SSRF) or import arbitrary classes on every SAML request. |
 
 ### Optional Parameters
 

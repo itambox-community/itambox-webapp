@@ -397,10 +397,67 @@ class SAMLDatabaseMetadataGuardTests(TestCase):
         with self.assertRaises(Http404):
             saml_module.load_saml_config()
 
+    def test_database_row_with_mdq_metadata_is_refused_at_load(self):
+        """``mdq`` would make pysaml2 perform unpinned outbound fetches (SSRF)."""
+        self.create_db_row(
+            {"inline": ["<EntityDescriptor/>"], "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}]},
+            bypass_validation=True,
+        )
+        self.activate_tenant()
+        with self.assertLogs("core.auth.saml", level="WARNING") as logs:
+            with self.assertRaises(Http404):
+                saml_module.load_saml_config()
+        self.assertNotIn("169.254.169.254", "\n".join(logs.output))
+
+    def test_database_row_with_mdfile_metadata_is_refused_at_load(self):
+        """``mdfile`` would make pysaml2 read arbitrary server files."""
+        self.create_db_row({"inline": ["<EntityDescriptor/>"], "mdfile": ["/etc/passwd"]}, bypass_validation=True)
+        self.activate_tenant()
+        with self.assertLogs("core.auth.saml", level="WARNING") as logs:
+            with self.assertRaises(Http404):
+                saml_module.load_saml_config()
+        self.assertNotIn("/etc/passwd", "\n".join(logs.output))
+
+    def test_database_row_with_loader_metadata_is_refused_at_load(self):
+        """``loader`` would make pysaml2 import arbitrary classes."""
+        self.create_db_row(
+            {"inline": ["<EntityDescriptor/>"], "loader": ["saml2.mdstore.MetaDataFile"]}, bypass_validation=True
+        )
+        self.activate_tenant()
+        with self.assertRaises(Http404):
+            saml_module.load_saml_config()
+
+    def test_database_row_with_list_spec_metadata_is_refused_at_load(self):
+        """A non-object payload would reach ``MetadataStore.imp`` (importlib)."""
+        self.create_db_row(
+            [{"class": "saml2.mdstore.MetaDataFile", "metadata": ["/etc/passwd"]}], bypass_validation=True
+        )
+        self.activate_tenant()
+        with self.assertLogs("core.auth.saml", level="WARNING") as logs:
+            with self.assertRaises(Http404):
+                saml_module.load_saml_config()
+        self.assertNotIn("/etc/passwd", "\n".join(logs.output))
+
+    def test_database_row_with_non_text_inline_is_refused_at_load(self):
+        """``inline`` carries XML text only, never nested objects."""
+        self.create_db_row({"inline": [{"xml": "<EntityDescriptor/>"}]}, bypass_validation=True)
+        self.activate_tenant()
+        with self.assertRaises(Http404):
+            saml_module.load_saml_config()
+
     def test_database_row_with_local_metadata_is_refused_at_write(self):
         """The pre_save validation signal refuses forbidden metadata on save()."""
         with self.assertRaises(ValidationError):
             self.create_db_row({"local": ["/etc/passwd"]})
+
+    def test_database_row_with_mdq_metadata_is_refused_at_write(self):
+        """The pre_save validation signal refuses any non-allowlisted source key."""
+        with self.assertRaises(ValidationError):
+            self.create_db_row({"inline": ["<EntityDescriptor/>"], "mdq": [{"url": "http://169.254.169.254/"}]})
+
+    def test_database_row_with_list_spec_metadata_is_refused_at_write(self):
+        with self.assertRaises(ValidationError):
+            self.create_db_row([{"class": "saml2.mdstore.MetaDataFile", "metadata": ["/etc/passwd"]}])
 
     def test_database_row_with_inline_metadata_loads(self):
         self.create_db_row({"inline": ["<EntityDescriptor/>"]})
@@ -410,14 +467,32 @@ class SAMLDatabaseMetadataGuardTests(TestCase):
         sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
         self.assertEqual(sp_config_dict["metadata"], {"inline": ["<EntityDescriptor/>"]})
 
+    def test_database_row_with_string_inline_metadata_loads_as_single_document(self):
+        """The string form is normalized to a one-element list for pysaml2."""
+        self.create_db_row({"inline": "<EntityDescriptor/>"})
+        self.activate_tenant()
+        with patch.object(saml_module, "SPConfig") as mock_sp_config:
+            saml_module.load_saml_config()
+        sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
+        self.assertEqual(sp_config_dict["metadata"], {"inline": ["<EntityDescriptor/>"]})
+
+    def test_database_row_with_idp_entity_id_hint_hands_only_inline_to_pysaml2(self):
+        """pysaml2 rejects unknown metadata types; the hint stays ITAMbox-only."""
+        self.create_db_row({"inline": ["<EntityDescriptor/>"], "idp_entity_id": "https://idp.example.com/metadata"})
+        self.activate_tenant()
+        with patch.object(saml_module, "SPConfig") as mock_sp_config:
+            saml_module.load_saml_config()
+        sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
+        self.assertEqual(sp_config_dict["metadata"], {"inline": ["<EntityDescriptor/>"]})
+
     def test_database_row_with_empty_local_list_loads(self):
-        """``{"local": []}`` declares no local source; the loader passes it through."""
+        """``{"local": []}`` declares no local source; only inline reaches pysaml2."""
         self.create_db_row({"inline": ["<EntityDescriptor/>"], "local": []})
         self.activate_tenant()
         with patch.object(saml_module, "SPConfig") as mock_sp_config:
             saml_module.load_saml_config()
         sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
-        self.assertEqual(sp_config_dict["metadata"]["inline"], ["<EntityDescriptor/>"])
+        self.assertEqual(sp_config_dict["metadata"], {"inline": ["<EntityDescriptor/>"]})
 
     @override_settings(
         ITAMBOX_TENANT_SAML_CONFIGS={

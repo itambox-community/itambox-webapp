@@ -407,6 +407,97 @@ class IntegrationConfigModelTests(TestCase):
             settings_data={"metadata": {"inline": ["<EntityDescriptor/>"], "local": []}},
         ).full_clean()
 
+    def test_saml_row_with_mdq_metadata_fails_clean(self):
+        """pysaml2 ``mdq`` would perform unpinned outbound fetches (SSRF)."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={
+                "metadata": {
+                    "inline": ["<EntityDescriptor/>"],
+                    "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}],
+                }
+            },
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("169.254.169.254", str(ctx.exception))
+
+    def test_saml_row_with_mdfile_metadata_fails_clean(self):
+        """pysaml2 ``mdfile`` would read arbitrary server files."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": ["<EntityDescriptor/>"], "mdfile": ["/etc/passwd"]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("/etc/passwd", str(ctx.exception))
+
+    def test_saml_row_with_loader_metadata_fails_clean(self):
+        """pysaml2 ``loader`` would import arbitrary classes."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": ["<EntityDescriptor/>"], "loader": ["saml2.mdstore.MetaDataFile"]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("saml2.mdstore.MetaDataFile", str(ctx.exception))
+
+    def test_saml_row_with_unknown_metadata_key_fails_clean(self):
+        """Keys future pysaml2 versions may add are refused ahead of time."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={
+                "metadata": {
+                    "inline": ["<EntityDescriptor/>"],
+                    "future_source": [{"url": "https://idp.example.com/metadata"}],
+                }
+            },
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("idp.example.com", str(ctx.exception))
+
+    def test_saml_row_with_non_object_metadata_fails_clean(self):
+        """A pysaml2 list spec must never reach ``MetadataStore.imp`` (importlib)."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": [{"class": "saml2.mdstore.MetaDataFile", "metadata": ["/etc/passwd"]}]},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("/etc/passwd", str(ctx.exception))
+
+    def test_saml_row_with_non_text_inline_fails_clean(self):
+        """``inline`` carries XML text only, never nested objects."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": [{"xml": "<EntityDescriptor/>"}]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+
+    def test_saml_row_with_idp_entity_id_hint_passes_clean(self):
+        """The ITAMbox-only duplicate-IdP hint is allowlisted alongside inline."""
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={
+                "metadata": {"inline": ["<EntityDescriptor/>"], "idp_entity_id": "https://idp.example.com/metadata"}
+            },
+        ).full_clean()
+
     def test_non_saml_rows_are_not_affected_by_the_metadata_guard(self):
         TenantIntegrationConfig(
             tenant=self.tenant,
@@ -642,6 +733,41 @@ class ConsumerParityTests(TestCase):
             [
                 TenantIntegrationConfig(
                     tenant=self.tenant, config_type=config_store.CONFIG_SAML, settings_data=SAML_CONFIG
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_database_row_with_mdq_metadata_fails_closed_at_load(self):
+        """A bypassed row with an ``mdq`` source is refused before pysaml2 sees it."""
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={
+                        **SAML_DB_CONFIG,
+                        "metadata": {
+                            "inline": ["<EntityDescriptor/>"],
+                            "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}],
+                        },
+                    },
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_database_row_with_non_object_metadata_fails_closed_at_load(self):
+        """A bypassed list-spec row would reach ``MetadataStore.imp`` (importlib)."""
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={
+                        **SAML_DB_CONFIG,
+                        "metadata": [{"class": "saml2.mdstore.MetaDataFile", "metadata": ["/etc/passwd"]}],
+                    },
                 )
             ]
         )

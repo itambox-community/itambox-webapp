@@ -427,6 +427,80 @@ class SAMLMetadataGuardTests(IntegrationConfigTestBase):
         self.assertContains(response, "inline")
         self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
 
+    def test_mdq_metadata_source_is_rejected(self):
+        """pysaml2 ``mdq`` would perform unpinned outbound fetches (SSRF)."""
+        response = self.post_saml(
+            {"inline": [SAML_METADATA_XML], "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}]}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not allowed in UI-managed SAML configurations")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_mdfile_metadata_source_is_rejected(self):
+        """pysaml2 ``mdfile`` would read arbitrary server files."""
+        response = self.post_saml({"inline": [SAML_METADATA_XML], "mdfile": ["/etc/passwd"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not allowed in UI-managed SAML configurations")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_loader_metadata_source_is_rejected(self):
+        """pysaml2 ``loader`` would import arbitrary classes."""
+        response = self.post_saml({"inline": [SAML_METADATA_XML], "loader": ["saml2.mdstore.MetaDataFile"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not allowed in UI-managed SAML configurations")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_unknown_metadata_key_with_content_is_rejected(self):
+        """Keys future pysaml2 versions may add are refused ahead of time."""
+        response = self.post_saml(
+            {"inline": [SAML_METADATA_XML], "future_source": [{"url": "https://idp.example.com/metadata"}]}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not allowed in UI-managed SAML configurations")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_non_object_metadata_is_rejected(self):
+        """A pysaml2 list spec would import arbitrary classes via importlib."""
+        response = self.post_saml([{"class": "saml2.mdstore.MetaDataFile", "metadata": ["/etc/passwd"]}])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "inline")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_inline_metadata_with_non_text_items_is_rejected(self):
+        """``inline`` carries XML text only, never nested objects."""
+        response = self.post_saml({"inline": [{"xml": SAML_METADATA_XML}]})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "inline")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_idp_entity_id_hint_is_accepted(self):
+        """The ITAMbox-only duplicate-IdP hint is allowlisted alongside inline."""
+        response = self.post_saml({"inline": [SAML_METADATA_XML], "idp_entity_id": "https://idp.example.com/metadata"})
+        self.assertEqual(response.status_code, 302)
+
+    def test_rejection_message_never_echoes_source_values(self):
+        """Only key names reach the error: paths, URLs and class names never do."""
+        from organization.forms.integration_config_forms import SAMLConfigForm
+
+        form = SAMLConfigForm(
+            data={
+                **SAML_POST,
+                "metadata": json.dumps(
+                    {
+                        "inline": [SAML_METADATA_XML],
+                        "mdq": [{"url": "http://169.254.169.254/latest/meta-data"}],
+                        "mdfile": ["/etc/passwd"],
+                    }
+                ),
+            },
+            tenant=self.tenant,
+            user=self.tenant_user,
+        )
+        self.assertFalse(form.is_valid())
+        errors = " ".join(form.errors["metadata"])
+        self.assertNotIn("169.254.169.254", errors)
+        self.assertNotIn("/etc/passwd", errors)
+
     def test_rejection_message_names_only_the_source_key(self):
         """The validation error never echoes the submitted path or URL."""
         from organization.forms.integration_config_forms import SAMLConfigForm

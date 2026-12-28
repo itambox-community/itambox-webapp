@@ -229,14 +229,19 @@ deprecated.
   updated; draft payloads never do. See
   [Test Connection (dry-run)](../usage/sso-and-mfa.md#test-connection-dry-run).
 - **SAML metadata sources.** UI-managed (database) SAML entries support inline
-  IdP metadata XML only: `local` file paths would make pysaml2 read arbitrary
-  server files and `remote` URLs would make it perform unpinned outbound
-  fetches on every SAML request. Both are refused in the Admin Config UI form,
-  again by model validation on save (including the pre-save validation signal),
-  and at load time in `core.auth.saml`, which treats a non-compliant database
-  row as unconfigured. Environment-managed entries
-  (`ITAMBOX_TENANT_SAML_CONFIGS`) are operator-controlled and keep the full
-  pysaml2 metadata contract.
+  IdP metadata XML only (an `inline` string or list of strings, plus the
+  optional ITAMbox-only `idp_entity_id` hint): any other metadata source key —
+  `local` file paths, `remote` URLs, `mdq`/`mdfile`/`loader` or unknown keys —
+  would make pysaml2 read arbitrary server files, perform unpinned outbound
+  fetches (SSRF) or import arbitrary classes on every SAML request, and
+  non-object payloads (pysaml2 list specs) would resolve through `importlib`.
+  All of these are refused in the Admin Config UI form, again by model
+  validation on save (including the pre-save validation signal), and at load
+  time in `core.auth.saml`, which treats a non-compliant database row as
+  unconfigured; the runtime loader additionally hands pysaml2 only the
+  normalized inline XML, never the raw stored object. Environment-managed
+  entries (`ITAMBOX_TENANT_SAML_CONFIGS`) are operator-controlled and keep the
+  full pysaml2 metadata contract.
 - **Authorization.** Tenant-scoped write operations require the standard
   Django model permission `core.change_tenantintegrationconfig` anchored to
   the exact target tenant (viewing uses `core.view_tenantintegrationconfig`),
