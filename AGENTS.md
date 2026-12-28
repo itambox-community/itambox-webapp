@@ -6,6 +6,16 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 This repository is public, so its issues, pull-request titles and descriptions, review comments, and commit messages are public artifacts. Reference work items only through GitHub issues and pull requests (`#123`, `owner/repo#123`, `Closes #123`, `Fixes #123`). Do not include internal issue-tracker identifiers, private issue keys, or links to internal tools in these artifacts. If no public GitHub issue exists, describe the problem or change directly instead of citing an internal reference.
 
+## Commit trailers
+
+Every commit message and squash merge commit ends with the human co-author trailer:
+
+```text
+Co-authored-by: René Rettig <rene@itambox.dev>
+```
+
+Include the trailer in each commit on a pull request branch. Do not add AI attribution, bot signatures, or generator footers to commits, issues, pull requests, review comments, or release notes.
+
 ## Project layout
 
 All Python/Django code lives in `itambox/`. Commands below assume you `cd itambox` first (or prefix paths accordingly). `manage.py` is at `itambox/manage.py`.
