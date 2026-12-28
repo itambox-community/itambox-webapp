@@ -68,7 +68,7 @@ body:
     id: conditions
     attributes:
       label: Conditional diagnostics (optional)
-      description: For relevant cases, include browser/OS, Python/Django versions, capability details from `python manage.py capabilities --format json`, or `qcluster`/queue state. Write "Not applicable" for unused categories.
+      description: For relevant cases, include browser/OS, Python/Django versions, or `qcluster`/queue state. Write "Not applicable" for unused categories.
   - type: textarea
     id: hypothesis
     attributes:

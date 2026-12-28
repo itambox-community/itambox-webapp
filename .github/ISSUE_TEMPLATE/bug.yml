@@ -107,17 +107,6 @@ body:
       label: Background-job details (conditional)
       description: For scheduled work, alerts, reports, webhooks, or other background jobs, provide the task or schedule, relevant queue state, and sanitized output of `docker compose ps` or the equivalent `qcluster` status. Otherwise write "Not applicable".
   - type: textarea
-    id: capability
-    attributes:
-      label: Capability details (conditional)
-      description: |
-        For a capability-specific defect, provide its key, maturity grade,
-        activation mode, and the `active` state and `probe_error` values from
-        `python manage.py capabilities --format json` (the JSON reports
-        `probe_error` as an exception type, not error text). A UI badge may be
-        added as supporting evidence, but is not available on every surface.
-        Otherwise write "Not applicable".
-  - type: textarea
     id: source_versions
     attributes:
       label: Python and Django versions (optional)

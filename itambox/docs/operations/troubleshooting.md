@@ -63,21 +63,8 @@ the effect. Catch-up does not replay arbitrary queued tasks or work that was
 never registered as a schedule. For an unscheduled operation, first verify its
 own idempotency and current state, then use its documented recovery procedure.
 
-## 3. A capability is "off" or a Beta/Experimental badge is missing
+## 3. Plugin version mismatch or startup failure
 
-Capability state is declared per capability, not per module:
-
-```bash
-python manage.py capabilities
-```
-
-- **Inactive, opt-in capability** — check the activation source: the
-  configuration setting (`ITAMBOX_PLUGINS`,
-  `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS`) or the application object
-  (active Scheduled Report row, enabled `EventRule`, active `AlertRule`). The Report Designer is always on and needs no setting. See
-  [Capability Maturity](capability-maturity.md).
-- **`error` state** — the capability's probe could not run (for example the
-  database is unreachable); the exception *type* is shown, never the message.
 - **Plugin version mismatch or startup failure** — a version-incompatible
   plugin is skipped; a missing package, invalid configuration, or other
   startup failure aborts the process. Run `python manage.py plugins --check`

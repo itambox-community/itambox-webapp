@@ -36,22 +36,11 @@ fix is scheduled, dated, or guaranteed.
 - Prereleases (`alpha`, `beta`, `rc`) are superseded by `v1.0.0` and receive no
   fixes once it is published.
 
-## Support by capability grade
+## Security and isolation baseline
 
-The grade of a capability, as described in the
-[compatibility policy](compatibility.md) and listed in
-[Capability maturity](../operations/capability-maturity.md), decides how a defect
-report is treated:
-
-| Grade | Defect reports |
-|---|---|
-| **Stable** | Accepted as regressions against the documented contract. |
-| **Beta** | Accepted. The data model, API shape, or feature set may change between minor releases, so a fix may arrive as a change of shape. |
-| **Experimental** | Security fixes only. Functional defects are accepted as feedback, not as regressions. |
-
-No grade waives tenant isolation, authorization, preservation of recorded data,
-or secret handling. A defect that lowers one of them is handled as a security
-matter whatever the grade.
+No feature or configuration option waives tenant isolation, authorization,
+preservation of recorded data, or secret handling. A defect that lowers one of
+them is handled as a security matter.
 
 ## Reporting a defect
 
@@ -96,9 +85,6 @@ Conditional or optional for bug reports, when relevant:
   request and response with secrets removed, and relevant response headers.
 - **Background-job defects**: task or schedule, queue state, and sanitized
   worker status.
-- **Capability-specific defects**: capability key, maturity grade, activation
-  mode, and the `active` state and `probe_error` values from
-  `python manage.py capabilities --format json`.
 - **Logs and configuration**: sanitized `app` and `worker` logs around the
   failure and relevant settings such as caching, proxy, and SSO, without secret
   values.
@@ -133,7 +119,7 @@ Maintenance is best-effort. Reports are read as capacity allows and answered whe
 there is something to say.
 
 - A report that meets the requirements above is triaged and labelled. A
-  reproducible regression in a Stable surface is prioritized over other work.
+  reproducible regression in a supported release is prioritized over other work.
 - There is no acknowledgement deadline, no resolution deadline, and no escalation
   path with a time attached.
 - A report can be declined: out of scope, not reproducible, or against an
@@ -167,7 +153,7 @@ in Discussions, without commitment:
   release is the security-supported target and security support follows the
   security policy.
 - No assistance recovering a deployment that has no verified backup.
-- No support for Experimental surfaces beyond security fixes.
+- No support for Experimental plugin SDK attributes beyond security fixes.
 
 ## Related
 
