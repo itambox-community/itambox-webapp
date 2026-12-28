@@ -269,6 +269,7 @@ A reviewable pull request includes:
 4. Screenshots or a short recording for visible interface changes.
 5. Migration, deployment, rollback, and compatibility notes when applicable.
 6. Documentation and changelog updates for user-visible behavior.
+7. Commit messages ending with the required trailer `Co-authored-by: René Rettig <rene@itambox.dev>` (see [Commit trailer](#commit-trailer)).
 
 Keep generated files in sync with their sources. Do not include unrelated formatting changes, local environment files, credentials, database dumps, build output, or editor state.
 
@@ -291,5 +292,28 @@ queue. Every merge lands through the queue:
 - The strict up-to-date requirement stays enabled as an additional guard.
 
 Merging is done by a maintainer via the queue once every required check is green on the current head.
+
+### Commit trailer
+
+Every squash commit merged into `main` or a protected `release/X.Y` branch must end with the standalone trailer line:
+
+```text
+Co-authored-by: René Rettig <rene@itambox.dev>
+```
+
+Add the trailer to every commit on the pull request branch. The repository's squash settings build the merge commit message from those commits, but a single-commit pull request whose author resolves to the trailer identity can lose the self-referential trailer while the merge queue builds the squash message. For single-commit pull requests, backports, and release-preparation pull requests, set the merge commit message explicitly so it ends with the trailer, for example:
+
+```bash
+gh pr merge <number> --squash --body "$(printf '%s\n\n%s\n' '<merge message body>' 'Co-authored-by: René Rettig <rene@itambox.dev>')"
+```
+
+After the merge, verify the resulting commit on the target branch:
+
+```bash
+git fetch origin
+git show -s --format=%B origin/<target-branch>
+```
+
+The `Release` workflow refuses to prepare a draft release when the reviewed commit is missing this trailer.
 
 By submitting a contribution, you agree that it is licensed under the repository's [Apache License 2.0](LICENSE), as described by the license's contribution terms.
