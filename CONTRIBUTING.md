@@ -264,7 +264,7 @@ The smoke test requires Docker Compose v2.24.4 or newer and tears down its own t
 A reviewable pull request includes:
 
 1. A concise explanation of the problem and why the chosen fix is appropriate.
-2. A linked issue when one exists.
+2. A linked issue when one exists. Reference it only as a GitHub issue or pull request (`#123`, `Closes #123`); public issues, pull-request titles and descriptions, comments, and reviews must not contain internal issue-tracker identifiers, private issue keys, or links to internal tools.
 3. The exact automated and manual verification performed.
 4. Screenshots or a short recording for visible interface changes.
 5. Migration, deployment, rollback, and compatibility notes when applicable.
