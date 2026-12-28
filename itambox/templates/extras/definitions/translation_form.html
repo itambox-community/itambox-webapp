@@ -1,4 +1,4 @@
-{% extends "layout.html" %}
+{% extends base_template|default:"layout.html" %}
 {% load i18n %}
 {% block title %}{{ form_title }} - ITAMbox{% endblock %}
 {% block page_header %}<h2 class="page-title">{{ form_title }}</h2>{% endblock %}

@@ -1,4 +1,4 @@
-{% extends "layout.html" %}
+{% extends base_template|default:"layout.html" %}
 {% load i18n %}
 {% block title %}{% translate "Tenant Integrations & SSO" %} | ITAMbox{% endblock %}
 {% block page_header %}

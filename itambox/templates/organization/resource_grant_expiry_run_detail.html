@@ -1,4 +1,4 @@
-{% extends "layout.html" %}
+{% extends base_template|default:"layout.html" %}
 {% load i18n %}
 {% block page_header %}
   <div class="page-pretitle">{% translate "Resource grant expiry run" %}</div>
