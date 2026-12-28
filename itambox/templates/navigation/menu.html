@@ -26,17 +26,12 @@
         <div class="dropdown-menu-columns">
           <div class="dropdown-menu-column">
             {% for group, items in groups %}
-              <span class="dropdown-header text-info">{{ group.label }}{% if group.beta %} <span class="badge bg-yellow-lt ms-1"
-       aria-label="{% translate 'Beta capability' %}"><span class="visually-hidden">{% translate "Maturity:" %}</span>{% translate "Beta" %}</span>{% endif %}</span>
+              <span class="dropdown-header text-info">{{ group.label }}</span>
               {% for item, buttons in items %}
                 <div class="dropdown-item d-flex justify-content-between align-items-center ps-3 py-0 text-wrap u-nav-wrap-item">
                   <a href="{{ item.url }}"
                      class="py-1 text-reset text-decoration-none flex-fill text-wrap lh-sm u-min-w-0-wrap"
                      {% if '/admin/' in item.url %}hx-boost="false"{% endif %}>{{ item.link_text }}</a>
-                  {% if item.beta %}
-                    <span class="badge bg-yellow-lt ms-1 flex-shrink-0"
-                          aria-label="{% translate 'Beta capability' %}"><span class="visually-hidden">{% translate "Maturity:" %}</span>{% translate "Beta" %}</span>
-                  {% endif %}
                   {% if buttons %}
                     <div class="btn-group ms-2 flex-shrink-0">
                       {% for button in buttons %}

@@ -10,7 +10,6 @@ from django.utils.translation import override
 from django.views.generic import ListView
 
 from core.data_transfer import policy_for
-from core.features import STABLE
 from core.forms.import_forms import is_model_importable
 from core.managers import Scope
 from itambox.labels import user_label_print_url
@@ -18,7 +17,6 @@ from itambox.registry import registry
 from itambox.utils import get_help_url, get_model_viewname
 from itambox.views.generic.authorization import PermissionResolver
 from itambox.views.generic.bulk_policy import bulk_action_url
-from itambox.views.generic.capability_notices import capability_notice
 from itambox.views.generic.extensions import (
     build_list_provider_context,
     filter_list_provider_queryset,
@@ -209,12 +207,6 @@ class ObjectListView(PermissionRequiredMixin, LoginRequiredMixin, BaseHTMXView, 
         context["app_label"] = model._meta.app_label
         context["model_name"] = model._meta.model_name
         context["object_type"] = model._meta.verbose_name
-
-        # The registry answers per model; `is_beta_module` stays for the views
-        # that still set it directly and is derived from the notice otherwise.
-        notice = capability_notice(model)
-        context.setdefault("capability_notice", notice)
-        context.setdefault("is_beta_module", notice is not None and notice["maturity"] != STABLE)
         context.setdefault("title", model._meta.verbose_name_plural)
         return user_can_mutate_model(self.request.user, model)
 

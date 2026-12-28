@@ -8412,15 +8412,6 @@ msgstr "Bestandspool hinzufügen für:"
 msgid "Add Stock"
 msgstr "Bestand hinzufügen"
 
-# --- Beta module banner ---
-msgid ""
-"This module is in <strong>Beta</strong>. The API and data model may change "
-"in future releases. Your feedback is welcome."
-msgstr ""
-"Dieses Modul befindet sich im <strong>Beta</strong>-Stadium. API und "
-"Datenmodell können sich in zukünftigen Versionen ändern. Ihr Feedback ist "
-"willkommen."
-
 msgid "Dismiss"
 msgstr "Schließen"
 
@@ -8983,9 +8974,6 @@ msgstr "Kits, die diese Lizenz zuweisen"
 
 msgid "No kits allocate this license."
 msgstr "Keine Kits weisen diese Lizenz zu."
-
-msgid "Beta"
-msgstr "Beta"
 
 msgid "Offline"
 msgstr "Offline"
@@ -12421,38 +12409,9 @@ msgstr "Zustellverlauf"
 msgid "No webhook deliveries have been recorded for this endpoint."
 msgstr "Für diesen Endpunkt wurden noch keine Webhook-Zustellungen erfasst."
 
-#: itambox/templates/generic/includes/beta_banner.html:22
-#, python-format
-msgid ""
-"<strong>%(name)s</strong> is <strong>%(grade)s</strong>. Its API and data "
-"model may change in future releases. Your feedback is welcome."
-msgstr ""
-"<strong>%(name)s</strong> hat den Reifegrad <strong>%(grade)s</strong>. API "
-"und Datenmodell können sich in zukünftigen Versionen ändern. Ihr Feedback "
-"ist willkommen."
-
-#: itambox/templates/generic/includes/beta_banner.html:33
-msgid "Read the capability details"
-msgstr "Funktionsumfang anzeigen"
-
 #: itambox/templates/generic/includes/bulk_action_toolbar.html:37
 msgid "Purge"
 msgstr "Endgültig löschen"
-
-#: itambox/templates/generic/includes/capability_badge.html:8
-#, python-format
-msgid "%(name)s maturity: %(grade)s"
-msgstr "Reifegrad von %(name)s: %(grade)s"
-
-#: itambox/templates/generic/includes/capability_badge.html:9
-#, python-format
-msgid "%(name)s is still settling; its API and data model may change."
-msgstr ""
-"%(name)s ist noch nicht stabil; API und Datenmodell können sich ändern."
-
-#: itambox/templates/generic/includes/capability_badge.html:9
-msgid "Maturity:"
-msgstr "Reifegrad:"
 
 #: itambox/templates/global_includes/_breadcrumbs.html:7
 msgid "Breadcrumb"
@@ -12493,10 +12452,6 @@ msgstr "Finanzierendes Abonnement:"
 #: itambox/templates/licenses/includes/detail/license_info.html:29
 msgid "None (perpetual / standalone)"
 msgstr "Keines (unbefristet / eigenständig)"
-
-#: itambox/templates/navigation/menu.html:30
-msgid "Beta capability"
-msgstr "Beta-Funktion"
 
 #: itambox/templates/organization/tenants/tenant_detail.html:284
 msgid "Loading Managed Tenants..."

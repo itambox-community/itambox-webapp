@@ -14,7 +14,7 @@
  * strict enforcement is to intercept the click in the capture phase — before
  * htmx's body-level listener — and perform the navigation ourselves. This is
  * the enforcement layer: per-link `hx-boost="false"` remains as defense in
- * depth (e.g. beta_banner.html), but new links are safe by default without
+ * depth, but new links are safe by default without
  * remembering an attribute.
  */
 
