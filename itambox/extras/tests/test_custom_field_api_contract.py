@@ -1,18 +1,22 @@
 import json
+import unittest
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages.storage.cookie import CookieStorage
 from django.core.exceptions import PermissionDenied
 from django.db import connection
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from assets.api.serializers import AssetSerializer, AssetTypeSerializer
 from assets.api.specification_api import SpecificationCommandAPIException, create_fieldset_selection_from_values
+from assets.migrations._core_vocabulary import CORE_VOCABULARY
 from assets.models import Asset, AssetType, AssetTypeFieldset, Manufacturer
 from assets.services.specifications.commands import preview_asset_type_create
 from assets.services.specifications.contracts import CommandRejectedDTO
@@ -25,6 +29,61 @@ from itambox.views.generic import ObjectDeleteView, ObjectEditView
 
 
 class CustomFieldAPISerializerContractTests(TenantTestMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls._restore_seeded_temperature_fields()
+
+    @staticmethod
+    def _restore_seeded_temperature_fields():
+        """Re-seed the core temperature fields if an earlier flush removed them.
+
+        TransactionTestCase teardown flushes every table, and flush's
+        post_migrate does not re-run data migrations, so the core vocabulary
+        rows seeded by assets.0005_core_vocabulary can be missing for later
+        tests in the same worker. Re-seed the two fields this class reads from
+        the migration's frozen vocabulary inside the class-level transaction;
+        idempotent get_or_create leaves an intact database untouched.
+
+        This restores the field row values only. It does not recreate the
+        migration's object_types or core fieldset M2M links, which these
+        contract tests do not rely on.
+        """
+        rows = {row["key"]: row for row in CORE_VOCABULARY["active_fields"]}
+        for name in ("operating_temperature_min", "operating_temperature_max"):
+            row = rows[name]
+            validation = row["validation"]
+            CustomField.objects.get_or_create(
+                name=name,
+                defaults={
+                    "namespace": row["namespace"],
+                    "label": row["label"],
+                    "help_text": row["help_text"],
+                    "field_type": row["field_type"],
+                    "activation": row["activation"],
+                    "quantity_kind": row["quantity_kind"],
+                    "canonical_unit": row["canonical_unit"],
+                    "minimum_value": (
+                        Decimal(validation["minimum"]) if validation.get("minimum") is not None else None
+                    ),
+                    "maximum_value": (
+                        Decimal(validation["maximum"]) if validation.get("maximum") is not None else None
+                    ),
+                    "regex": validation.get("regex"),
+                    "decimal_scale": validation.get("scale"),
+                    "max_values": validation.get("max_values"),
+                    "text_max_length": validation.get("max_length"),
+                    "validation_rule": validation.get("rule"),
+                    "required": row["required"],
+                    "nullable": row["nullable"],
+                    "mappings": [],
+                    "choice_set_id": None,
+                    "version": 1,
+                    "lifecycle": row["lifecycle"],
+                    "management_kind": CustomField.MANAGEMENT_CORE,
+                },
+            )
+
     def setUp(self):
         super().setUp()
         self.setup_tenant_context(
@@ -947,3 +1006,33 @@ class CustomFieldAPISerializerContractTests(TenantTestMixin, TestCase):
         self.assertEqual(response.status_code, 403)
         field.refresh_from_db()
         self.assertEqual(field.management_kind, CustomField.MANAGEMENT_LOCAL)
+
+
+@pytest.mark.serial_only
+class SeededCoreVocabularyFlushOrderingRegressionTests(TransactionTestCase):
+    """Replay the parallel-lane flush source before the temperature contract test.
+
+    In the parallel lane, xdist's loadscope scheduler orders scopes by test
+    count. WebhookDeliveryStateMachineTests (35 tests, TransactionTestCase) is
+    the only transactional scope scheduled before
+    CustomFieldAPISerializerContractTests (30 tests), and its teardown flushes
+    every table. Running that flush source and then the target test in one
+    process/database fails without the seeded-field restoration and passes with
+    it.
+    """
+
+    def test_temperature_contract_after_webhook_state_machine_flush(self):
+        from extras.tests.test_webhook_delivery_state_machine import WebhookDeliveryStateMachineTests
+
+        suite = unittest.TestSuite()
+        suite.addTest(WebhookDeliveryStateMachineTests("test_success_persists_record_and_v1_envelope"))
+        suite.addTest(
+            CustomFieldAPISerializerContractTests("test_asset_type_temperature_rule_patch_rejects_invalid_range")
+        )
+        result = unittest.TestResult()
+        suite.run(result)
+
+        self.assertEqual(result.testsRun, 2)
+        self.assertFalse(result.failures, result.failures)
+        self.assertFalse(result.errors, result.errors)
+        self.assertFalse(result.skipped, result.skipped)
