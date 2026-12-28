@@ -47,6 +47,13 @@ SAML_CONFIG = {
     "metadata": {"remote": [{"url": "https://idp.example.com/metadata"}]},
 }
 
+# Database-managed SAML rows support inline metadata only (see
+# ui_saml_metadata_forbidden_sources); remote/local sources are env-only.
+SAML_DB_CONFIG = {
+    "entityid": "https://sp.example.com/saml2/metadata/",
+    "metadata": {"inline": ["<EntityDescriptor/>"]},
+}
+
 
 class ConfigStoreResolutionTests(TestCase):
     def setUp(self):
@@ -363,6 +370,50 @@ class IntegrationConfigModelTests(TestCase):
                 tenant=None, config_type=config_store.CONFIG_REQUISITION_AUTO_APPROVAL
             )
 
+    def test_saml_row_with_local_metadata_fails_clean(self):
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"local": ["/etc/passwd"]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("/etc/passwd", str(ctx.exception))
+
+    def test_saml_row_with_remote_metadata_fails_clean(self):
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"remote": [{"url": "https://169.254.169.254/latest/meta-data"}]}},
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            row.full_clean()
+        self.assertIn("settings_data", ctx.exception.message_dict)
+        self.assertNotIn("169.254.169.254", str(ctx.exception))
+
+    def test_saml_row_with_inline_metadata_passes_clean(self):
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data=SAML_DB_CONFIG,
+        ).full_clean()
+
+    def test_saml_row_with_empty_local_list_passes_clean(self):
+        """``{"local": []}`` declares no local source and stays valid."""
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_SAML,
+            settings_data={"metadata": {"inline": ["<EntityDescriptor/>"], "local": []}},
+        ).full_clean()
+
+    def test_non_saml_rows_are_not_affected_by_the_metadata_guard(self):
+        TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type=config_store.CONFIG_OIDC,
+            settings_data={"metadata": {"local": ["/etc/passwd"]}},
+        ).full_clean()
+
 
 class LoginDomainModelTests(TestCase):
     def setUp(self):
@@ -557,20 +608,57 @@ class ConsumerParityTests(TestCase):
     def test_saml_tenant_config_reads_database_row_with_secrets(self):
         self._db_config(
             config_store.CONFIG_SAML,
-            SAML_CONFIG,
+            SAML_DB_CONFIG,
             secrets={"SP_PRIVATE_KEY": "private-key"},
         )
         config = _configured_saml_tenant("acme")
-        self.assertEqual(config["entityid"], SAML_CONFIG["entityid"])
+        self.assertEqual(config["entityid"], SAML_DB_CONFIG["entityid"])
         self.assertEqual(config["SP_PRIVATE_KEY"], "private-key")
 
         with override_settings(
-            ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_CONFIG, "entityid": "https://env.example/"}}
+            ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_DB_CONFIG, "entityid": "https://env.example/"}}
         ):
             self.assertEqual(_configured_saml_tenant("acme")["entityid"], "https://env.example/")
 
+    def test_saml_database_row_with_local_metadata_fails_closed_at_load(self):
+        """Defense in depth: a row written without model validation is refused at load.
+
+        ``bulk_create`` sends no pre_save signal, simulating a write path that
+        bypassed the form and model guards.
+        """
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant,
+                    config_type=config_store.CONFIG_SAML,
+                    settings_data={**SAML_DB_CONFIG, "metadata": {"local": ["/etc/passwd"]}},
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_database_row_with_remote_metadata_fails_closed_at_load(self):
+        TenantIntegrationConfig.objects.bulk_create(
+            [
+                TenantIntegrationConfig(
+                    tenant=self.tenant, config_type=config_store.CONFIG_SAML, settings_data=SAML_CONFIG
+                )
+            ]
+        )
+        self.assertIsNone(_configured_saml_tenant("acme"))
+
+    def test_saml_env_entry_keeps_remote_and_local_metadata(self):
+        """Environment entries are operator-controlled and keep the full contract."""
+        with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={"acme": SAML_CONFIG}):
+            self.assertEqual(_configured_saml_tenant("acme"), SAML_CONFIG)
+        with override_settings(
+            ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_CONFIG, "metadata": {"local": ["/srv/idp.xml"]}}}
+        ):
+            config = _configured_saml_tenant("acme")
+            self.assertEqual(config["metadata"], {"local": ["/srv/idp.xml"]})
+
     def test_saml_disabled_entries_fail_closed(self):
-        self._db_config(config_store.CONFIG_SAML, SAML_CONFIG, enabled=False)
+        self._db_config(config_store.CONFIG_SAML, SAML_DB_CONFIG, enabled=False)
         self.assertIsNone(_configured_saml_tenant("acme"))
 
         with override_settings(ITAMBOX_TENANT_SAML_CONFIGS={"acme": {**SAML_CONFIG, "enabled": False}}):

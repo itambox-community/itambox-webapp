@@ -54,6 +54,30 @@ ENV_OIDC_ENTRY = {
     "OIDC_OP_USER_ENDPOINT": "https://env-idp.example.com/userinfo",
 }
 
+SAML_METADATA_XML = (
+    '<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="https://idp.example.com/metadata">'
+    '<IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">'
+    '<KeyDescriptor use="signing">'
+    '<KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#">'
+    "<X509Data><X509Certificate>FAKEBASE64CERT</X509Certificate></X509Data>"
+    "</KeyInfo>"
+    "</KeyDescriptor>"
+    '<SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" '
+    'Location="https://idp.example.com/sso"/>'
+    "</IDPSSODescriptor>"
+    "</EntityDescriptor>"
+)
+
+SAML_POST = {
+    "enabled": "on",
+    "entityid": "https://sp.example.com/saml2/metadata/",
+    "base_url": "https://sp.example.com",
+    "metadata": json.dumps({"inline": [SAML_METADATA_XML]}),
+    "want_assertions_signed": "on",
+    "want_response_signed": "on",
+    "SAML_CREATE_UNKNOWN_USER": "on",
+}
+
 
 def make_result(config_type="oidc", passed=True):
     status = "passed" if passed else "failed"
@@ -337,6 +361,93 @@ class UIManagedCrudTests(IntegrationConfigTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "super-secret-value")
         self.assertContains(response, "Stored encrypted")
+
+
+class SAMLMetadataGuardTests(IntegrationConfigTestBase):
+    """UI-managed SAML metadata is inline XML only (SSRF / file-read hardening).
+
+    ``local`` paths would make pysaml2 read arbitrary server files and
+    ``remote`` URLs would trigger unpinned outbound fetches at login time, so
+    both are refused for database-managed rows — for tenant admins and
+    superusers alike. Environment-managed entries are operator-controlled and
+    keep the full pysaml2 metadata contract (they never pass through this form).
+    """
+
+    def post_saml(self, metadata, user="admin"):
+        if user == "admin":
+            self.login_alpha_admin()
+        else:
+            self.login_superuser()
+        data = dict(SAML_POST)
+        data["metadata"] = json.dumps(metadata)
+        return self.client.post(self.edit_url(self.tenant, "saml"), data=data)
+
+    def test_inline_metadata_is_accepted(self):
+        response = self.post_saml({"inline": [SAML_METADATA_XML]})
+        self.assertEqual(response.status_code, 302)
+        row = TenantIntegrationConfig.objects.get(tenant=self.tenant, config_type="saml")
+        self.assertEqual(row.settings_data["metadata"]["inline"], [SAML_METADATA_XML])
+
+    def test_inline_metadata_string_form_is_accepted(self):
+        response = self.post_saml({"inline": SAML_METADATA_XML})
+        self.assertEqual(response.status_code, 302)
+
+    def test_local_metadata_path_is_rejected_for_tenant_admin(self):
+        response = self.post_saml({"local": ["/etc/passwd"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not allowed in UI-managed SAML configurations")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_local_metadata_path_is_rejected_for_superuser(self):
+        """Superusers editing through the UI still produce database rows."""
+        response = self.post_saml({"local": ["/etc/passwd"]}, user="superuser")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not allowed in UI-managed SAML configurations")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_remote_metadata_url_is_rejected(self):
+        response = self.post_saml({"remote": [{"url": "https://idp.example.com/metadata"}]})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not allowed in UI-managed SAML configurations")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_remote_metadata_url_to_internal_address_is_rejected(self):
+        response = self.post_saml({"remote": [{"url": "https://169.254.169.254/latest/meta-data"}]})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_empty_local_list_is_tolerated(self):
+        """``{"local": []}`` declares no local source and stays valid."""
+        response = self.post_saml({"inline": [SAML_METADATA_XML], "local": []})
+        self.assertEqual(response.status_code, 302)
+
+    def test_missing_inline_metadata_is_rejected(self):
+        response = self.post_saml({"idp_entity_id": "https://idp.example.com/metadata"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "inline")
+        self.assertFalse(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="saml").exists())
+
+    def test_rejection_message_names_only_the_source_key(self):
+        """The validation error never echoes the submitted path or URL."""
+        from organization.forms.integration_config_forms import SAMLConfigForm
+
+        form = SAMLConfigForm(
+            data={**SAML_POST, "metadata": json.dumps({"local": ["/etc/passwd"]})},
+            tenant=self.tenant,
+            user=self.tenant_user,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertFalse(any("/etc/passwd" in error for error in form.errors["metadata"]))
+
+    def test_test_connection_with_local_draft_never_reaches_diagnostics(self):
+        self.login_alpha_admin()
+        data = dict(SAML_POST)
+        data["metadata"] = json.dumps({"local": ["/etc/passwd"]})
+        with patch("organization.views.integration_config_views.run_diagnostics") as mocked:
+            response = self.client.post(self.conn_test_url(self.tenant, "saml"), data=data)
+        self.assertEqual(response.status_code, 200)
+        mocked.assert_not_called()
+        self.assertContains(response, "invalid")
 
 
 class PermissionTests(IntegrationConfigTestBase):

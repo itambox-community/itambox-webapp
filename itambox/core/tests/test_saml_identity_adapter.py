@@ -11,13 +11,16 @@ import sys
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import connection
+from django.http import Http404
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 
 from core import identity_provisioning
 from core.auth import saml as saml_module
 from core.managers import set_current_tenant
+from core.models import TenantIntegrationConfig
 from organization.models import AssetHolder, Membership, Role, RoleGrant, RoleGrantScope, Tenant
 from organization.services.identity_provisioning import organization_identity_provisioner
 
@@ -343,3 +346,91 @@ class SAMLAdapterLogBoundaryTests(TestCase):
         rendered = " ".join(record.getMessage() for record in records)
         self.assertNotIn("provider-error-canary", rendered)
         self.assertNotIn("log-group-canary", rendered)
+
+
+class SAMLDatabaseMetadataGuardTests(TestCase):
+    """Load-time defense in depth for database-managed SAML metadata.
+
+    UI/DB-managed rows support inline IdP metadata only: pysaml2 would
+    otherwise read arbitrary server files (``local``) or perform unpinned
+    outbound fetches (``remote``) on every SAML request. Rows written through
+    a path that bypassed form/model validation are refused at load time;
+    environment-managed entries are operator-controlled and exempt.
+    """
+
+    def setUp(self):
+        set_current_tenant(None)
+        self.tenant = Tenant.objects.create(name="SAML DB Customer", slug="saml-db-customer")
+        self.addCleanup(set_current_tenant, None)
+
+    def activate_tenant(self):
+        set_current_tenant(self.tenant)
+
+    def create_db_row(self, metadata, *, bypass_validation=False):
+        """Create a SAML config row; ``bypass_validation`` simulates a write path
+        that never ran model validation (bulk_create sends no pre_save signal)."""
+        row = TenantIntegrationConfig(
+            tenant=self.tenant,
+            config_type="saml",
+            settings_data={
+                "entityid": "https://sp.example.com/saml2/metadata/",
+                "metadata": metadata,
+            },
+        )
+        if bypass_validation:
+            TenantIntegrationConfig.objects.bulk_create([row])
+        else:
+            row.save()
+        return row
+
+    def test_database_row_with_local_metadata_is_refused_at_load(self):
+        self.create_db_row({"local": ["/etc/passwd"]}, bypass_validation=True)
+        self.activate_tenant()
+        with self.assertLogs("core.auth.saml", level="WARNING") as logs:
+            with self.assertRaises(Http404):
+                saml_module.load_saml_config()
+        self.assertNotIn("/etc/passwd", "\n".join(logs.output))
+
+    def test_database_row_with_remote_metadata_is_refused_at_load(self):
+        self.create_db_row({"remote": [{"url": "https://10.0.0.1/idp.xml"}]}, bypass_validation=True)
+        self.activate_tenant()
+        with self.assertRaises(Http404):
+            saml_module.load_saml_config()
+
+    def test_database_row_with_local_metadata_is_refused_at_write(self):
+        """The pre_save validation signal refuses forbidden metadata on save()."""
+        with self.assertRaises(ValidationError):
+            self.create_db_row({"local": ["/etc/passwd"]})
+
+    def test_database_row_with_inline_metadata_loads(self):
+        self.create_db_row({"inline": ["<EntityDescriptor/>"]})
+        self.activate_tenant()
+        with patch.object(saml_module, "SPConfig") as mock_sp_config:
+            saml_module.load_saml_config()
+        sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
+        self.assertEqual(sp_config_dict["metadata"], {"inline": ["<EntityDescriptor/>"]})
+
+    def test_database_row_with_empty_local_list_loads(self):
+        """``{"local": []}`` declares no local source; the loader passes it through."""
+        self.create_db_row({"inline": ["<EntityDescriptor/>"], "local": []})
+        self.activate_tenant()
+        with patch.object(saml_module, "SPConfig") as mock_sp_config:
+            saml_module.load_saml_config()
+        sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
+        self.assertEqual(sp_config_dict["metadata"]["inline"], ["<EntityDescriptor/>"])
+
+    @override_settings(
+        ITAMBOX_TENANT_SAML_CONFIGS={
+            "saml-db-customer": {
+                "entityid": "https://sp.example.com/saml2/metadata/",
+                "metadata": {"local": ["/srv/operator/idp.xml"]},
+            }
+        }
+    )
+    def test_environment_entry_with_local_metadata_keeps_loading(self):
+        """Operator-controlled env entries keep the full pysaml2 contract."""
+        self.activate_tenant()
+        with patch.object(saml_module, "SPConfig") as mock_sp_config:
+            saml_module.load_saml_config()
+        sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
+        self.assertEqual(sp_config_dict["metadata"], {"local": ["/srv/operator/idp.xml"]})

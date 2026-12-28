@@ -7,6 +7,7 @@ sizelimit probe, the Intune token-cache bypass and login-discovery
 collision/method checks.
 """
 
+import socket
 from unittest.mock import MagicMock, patch
 
 import ldap as real_ldap
@@ -115,21 +116,22 @@ class OIDCDiagnosticsTests(TestCase):
         self.assertEqual(_check(result, "oidc.signing").status, config_diagnostics.STATUS_FAILED)
 
     def test_well_known_probe_passes_on_issuer_match(self):
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.side_effect = [
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
                 _response(200, {"issuer": "https://idp.example.com/"}),
                 _response(200, {"keys": [{"kty": "RSA"}]}),
             ]
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, OIDC_CONFIG)
         self.assertTrue(result.passed, result.summary())
         self.assertEqual(_check(result, "oidc.well_known").status, config_diagnostics.STATUS_PASSED)
-        _, kwargs = mock_requests.get.call_args_list[0]
-        self.assertFalse(kwargs["allow_redirects"])
-        self.assertEqual(kwargs["timeout"], config_diagnostics.HTTP_TIMEOUT)
+        method, url = mock_pinned.call_args_list[0].args
+        self.assertEqual(method, "GET")
+        self.assertEqual(url, "https://idp.example.com/.well-known/openid-configuration")
+        self.assertEqual(mock_pinned.call_args_list[0].kwargs["timeout"], config_diagnostics.HTTP_TIMEOUT)
 
     def test_well_known_probe_fails_on_issuer_mismatch(self):
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.side_effect = [
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
                 _response(200, {"issuer": "https://other.example.com/"}),
                 _response(200, {"keys": [{"kty": "RSA"}]}),
             ]
@@ -141,9 +143,8 @@ class OIDCDiagnosticsTests(TestCase):
     def test_well_known_probe_classifies_timeout_as_unavailable(self):
         import requests as real_requests
 
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.side_effect = real_requests.exceptions.Timeout()
-            mock_requests.exceptions = real_requests.exceptions
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = real_requests.exceptions.Timeout()
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, OIDC_CONFIG)
         self.assertFalse(result.passed)
         check = _check(result, "oidc.well_known")
@@ -151,8 +152,8 @@ class OIDCDiagnosticsTests(TestCase):
         self.assertEqual(check.message, IntegrationUnavailableError.user_message)
 
     def test_well_known_probe_refuses_redirects(self):
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.return_value = _response(302)
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.return_value = _response(302)
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, OIDC_CONFIG)
         self.assertFalse(result.passed)
         check = _check(result, "oidc.well_known")
@@ -161,10 +162,10 @@ class OIDCDiagnosticsTests(TestCase):
     @override_settings(DEBUG=False)
     def test_plaintext_issuer_is_refused_outside_debug(self):
         payload = dict(OIDC_CONFIG, OIDC_OP_ISSUER="http://idp.example.com/")
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.return_value = _response(200, {"keys": [{"kty": "RSA"}]})
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.return_value = _response(200, {"keys": [{"kty": "RSA"}]})
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, payload)
-        requested_urls = [call.args[0] for call in mock_requests.get.call_args_list]
+        requested_urls = [call.args[1] for call in mock_pinned.call_args_list]
         self.assertFalse(any("well-known" in url for url in requested_urls))
         self.assertFalse(result.passed)
         check = _check(result, "oidc.well_known")
@@ -173,16 +174,16 @@ class OIDCDiagnosticsTests(TestCase):
     @override_settings(DEBUG=True)
     def test_plaintext_issuer_warns_in_debug(self):
         payload = dict(OIDC_CONFIG, OIDC_OP_ISSUER="http://idp.example.com/")
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.return_value = _response(200, {"issuer": "http://idp.example.com/"})
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.return_value = _response(200, {"issuer": "http://idp.example.com/"})
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, payload)
         warning = _check(result, "oidc.well_known.transport")
         self.assertIsNotNone(warning)
         self.assertEqual(warning.status, config_diagnostics.STATUS_WARNING)
 
     def test_jwks_probe_requires_non_empty_key_set(self):
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.side_effect = [
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
                 _response(200, {"issuer": "https://idp.example.com/"}),
                 _response(200, {"keys": []}),
             ]
@@ -192,8 +193,8 @@ class OIDCDiagnosticsTests(TestCase):
         self.assertEqual(_check(result, "oidc.well_known").status, config_diagnostics.STATUS_PASSED)
 
     def test_jwks_probe_passes_with_keys(self):
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.side_effect = [
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
                 _response(200, {"issuer": "https://idp.example.com/"}),
                 _response(200, {"keys": [{"kty": "RSA"}]}),
             ]
@@ -208,6 +209,109 @@ class OIDCDiagnosticsTests(TestCase):
     def test_unknown_config_type_is_rejected(self):
         with self.assertRaises(ValueError):
             config_diagnostics.run_diagnostics("unknown", {}, probe_network=False)
+
+
+class SSRFGuardTests(TestCase):
+    """Negative proof: tenant-controlled probe targets never leave the host.
+
+    These tests run the REAL ``core.http.request_pinned`` guard while DNS
+    fails closed and the actual socket send is patched, so any HTTP request to
+    a blocked target would fail the test. Refusal messages must not leak
+    internal addresses or DNS answers.
+    """
+
+    def run_without_network(self, config_type, payload, **kwargs):
+        """Run diagnostics with DNS refused and the raw socket send patched."""
+        with (
+            patch("socket.getaddrinfo", side_effect=socket.gaierror),
+            patch("requests.sessions.Session.request") as send,
+        ):
+            result = config_diagnostics.run_diagnostics(config_type, payload, **kwargs)
+        return result, send
+
+    def test_diagnostics_module_has_no_direct_requests_binding(self):
+        # The pinned transport is the single outbound seam; a direct
+        # ``requests`` binding in this module would bypass it unnoticed.
+        self.assertFalse(hasattr(config_diagnostics, "requests"))
+
+    def test_probes_route_through_request_pinned(self):
+        with (
+            patch("core.config_diagnostics.request_pinned") as mock_pinned,
+            patch("requests.sessions.Session.request") as send,
+        ):
+            mock_pinned.side_effect = [
+                _response(200, {"issuer": "https://idp.example.com/"}),
+                _response(200, {"keys": [{"kty": "RSA"}]}),
+            ]
+            result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, OIDC_CONFIG)
+        self.assertTrue(result.passed, result.summary())
+        called_urls = [call.args[1] for call in mock_pinned.call_args_list]
+        self.assertIn("https://idp.example.com/.well-known/openid-configuration", called_urls)
+        self.assertIn("https://idp.example.com/jwks", called_urls)
+        send.assert_not_called()
+
+    def test_loopback_issuer_is_refused_without_any_http_send(self):
+        payload = dict(OIDC_CONFIG, OIDC_OP_ISSUER="https://127.0.0.1:8443/")
+        result, send = self.run_without_network(config_store.CONFIG_OIDC, payload)
+        send.assert_not_called()
+        check = _check(result, "oidc.well_known")
+        self.assertEqual(check.status, config_diagnostics.STATUS_FAILED)
+        self.assertEqual(check.message, IntegrationConfigurationError.user_message)
+        self.assertNotIn("127.0.0.1", _all_messages(result))
+
+    def test_ipv6_loopback_jwks_endpoint_is_refused(self):
+        payload = dict(OIDC_CONFIG, OIDC_OP_JWKS_ENDPOINT="https://[::1]/jwks")
+        result, send = self.run_without_network(config_store.CONFIG_OIDC, payload)
+        send.assert_not_called()
+        check = _check(result, "oidc.jwks")
+        self.assertEqual(check.status, config_diagnostics.STATUS_FAILED)
+        self.assertEqual(check.message, IntegrationConfigurationError.user_message)
+        self.assertNotIn("::1", _all_messages(result))
+
+    def test_cloud_metadata_endpoint_is_refused(self):
+        payload = dict(OIDC_CONFIG, OIDC_OP_ISSUER="https://169.254.169.254/latest/meta-data")
+        result, send = self.run_without_network(config_store.CONFIG_OIDC, payload)
+        send.assert_not_called()
+        self.assertFalse(result.passed)
+        self.assertNotIn("169.254.169.254", _all_messages(result))
+
+    def test_rfc1918_saml_remote_metadata_is_refused(self):
+        payload = dict(SAML_CONFIG, metadata={"remote": [{"url": "https://10.0.0.1/idp.xml"}]})
+        result, send = self.run_without_network(
+            config_store.CONFIG_SAML, payload, tenant_slug="acme", probe_network=True
+        )
+        send.assert_not_called()
+        check = _check(result, "saml.metadata_remote")
+        self.assertEqual(check.status, config_diagnostics.STATUS_FAILED)
+        self.assertEqual(check.message, IntegrationConfigurationError.user_message)
+        self.assertNotIn("10.0.0.1", _all_messages(result))
+
+    def test_host_resolving_to_internal_address_is_refused(self):
+        # A DNS answer pointing at an internal address (rebinding-style) fails
+        # closed before any connection is attempted.
+        payload = dict(OIDC_CONFIG, OIDC_OP_JWKS_ENDPOINT="https://idp.example.com/jwks")
+        fake_infos = [(None, None, None, None, ("10.0.0.1", 443))]
+        with (
+            patch("socket.getaddrinfo", return_value=fake_infos),
+            patch("requests.sessions.Session.request") as send,
+        ):
+            result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, payload)
+        send.assert_not_called()
+        check = _check(result, "oidc.jwks")
+        self.assertEqual(check.status, config_diagnostics.STATUS_FAILED)
+        self.assertEqual(check.message, IntegrationConfigurationError.user_message)
+        self.assertNotIn("10.0.0.1", _all_messages(result))
+
+    def test_blocked_url_refusal_never_leaks_internal_addresses_into_logs(self):
+        payload = dict(OIDC_CONFIG, OIDC_OP_ISSUER="https://169.254.169.254/latest/meta-data")
+        with (
+            patch("socket.getaddrinfo", side_effect=socket.gaierror),
+            self.assertLogs("core.config_diagnostics", level="WARNING") as logs,
+        ):
+            result = config_diagnostics.run_diagnostics(config_store.CONFIG_OIDC, payload)
+        joined = "\n".join(logs.output)
+        self.assertNotIn("169.254.169.254", joined)
+        self.assertNotIn("169.254.169.254", _all_messages(result))
 
 
 class SAMLDiagnosticsTests(TestCase):
@@ -265,21 +369,22 @@ class SAMLDiagnosticsTests(TestCase):
             SAML_CONFIG,
             metadata={"remote": [{"url": "https://idp.example.com/metadata"}]},
         )
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.return_value = _response(200, text=SAML_METADATA_XML)
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.return_value = _response(200, text=SAML_METADATA_XML)
             result = config_diagnostics.run_diagnostics(
                 config_store.CONFIG_SAML, payload, tenant_slug="acme", probe_network=True
             )
         self.assertTrue(result.passed, result.summary())
-        _, kwargs = mock_requests.get.call_args
-        self.assertFalse(kwargs["allow_redirects"])
-        self.assertEqual(kwargs["timeout"], config_diagnostics.HTTP_TIMEOUT)
+        method, url = mock_pinned.call_args.args
+        self.assertEqual(method, "GET")
+        self.assertEqual(url, "https://idp.example.com/metadata")
+        self.assertEqual(mock_pinned.call_args.kwargs["timeout"], config_diagnostics.HTTP_TIMEOUT)
         self.assertEqual(_check(result, "saml.metadata_remote").status, config_diagnostics.STATUS_PASSED)
 
     def test_remote_metadata_fetch_failure_is_classified(self):
         payload = dict(SAML_CONFIG, metadata={"remote": [{"url": "https://idp.example.com/metadata"}]})
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.return_value = _response(500)
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.return_value = _response(500)
             result = config_diagnostics.run_diagnostics(
                 config_store.CONFIG_SAML, payload, tenant_slug="acme", probe_network=True
             )
@@ -288,14 +393,36 @@ class SAMLDiagnosticsTests(TestCase):
         self.assertEqual(check.message, IntegrationUnavailableError.user_message)
 
     def test_sp_config_compile_failure_is_reported(self):
-        payload = dict(SAML_CONFIG, metadata={"local": ["/nonexistent/metadata.xml"]})
-        with patch("core.config_diagnostics.shutil") as mock_shutil:
+        with (
+            patch("core.config_diagnostics.shutil") as mock_shutil,
+            patch("core.config_diagnostics.SPConfig") as mock_sp_config,
+        ):
+            mock_shutil.which.return_value = "/usr/bin/xmlsec1"
+            mock_sp_config.return_value.load.side_effect = ValueError("bad config")
+            result = config_diagnostics.run_diagnostics(
+                config_store.CONFIG_SAML, SAML_CONFIG, tenant_slug="acme", probe_network=False
+            )
+        self.assertFalse(result.passed)
+        self.assertEqual(_check(result, "saml.sp_config").status, config_diagnostics.STATUS_FAILED)
+
+    def test_sp_config_check_never_hands_local_paths_to_pysaml2(self):
+        """Local files are not read during the dry-run (no file-read oracle)."""
+        payload = dict(SAML_CONFIG, metadata={"local": ["/etc/passwd"], "inline": [SAML_METADATA_XML]})
+        with (
+            patch("core.config_diagnostics.shutil") as mock_shutil,
+            patch("core.config_diagnostics.SPConfig") as mock_sp_config,
+        ):
             mock_shutil.which.return_value = "/usr/bin/xmlsec1"
             result = config_diagnostics.run_diagnostics(
                 config_store.CONFIG_SAML, payload, tenant_slug="acme", probe_network=False
             )
-        self.assertFalse(result.passed)
-        self.assertEqual(_check(result, "saml.sp_config").status, config_diagnostics.STATUS_FAILED)
+        self.assertTrue(result.passed, result.summary())
+        sp_config_dict = mock_sp_config.return_value.load.call_args.args[0]
+        self.assertNotIn("local", sp_config_dict["metadata"])
+        self.assertEqual(sp_config_dict["metadata"]["inline"], [SAML_METADATA_XML])
+        local_check = _check(result, "saml.metadata_local")
+        self.assertIsNotNone(local_check)
+        self.assertEqual(local_check.status, config_diagnostics.STATUS_SKIPPED)
 
     def test_sp_config_check_skipped_without_xmlsec1(self):
         with patch("core.config_diagnostics.shutil") as mock_shutil:
@@ -429,34 +556,40 @@ class IntuneDiagnosticsTests(TestCase):
         from core.integrations import intune as intune_module
 
         cache_before = dict(intune_module._TOKEN_CACHE)
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.post.return_value = _response(200, {"access_token": "fresh-token"})
-            mock_requests.get.return_value = _response(200, {"value": []})
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
+                _response(200, {"access_token": "fresh-token"}),
+                _response(200, {"value": []}),
+            ]
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_INTUNE, INTUNE_CONFIG, probe_network=True)
         self.assertTrue(result.passed, result.summary())
         self.assertEqual(intune_module._TOKEN_CACHE, cache_before)
-        _, post_kwargs = mock_requests.post.call_args
-        self.assertFalse(post_kwargs["allow_redirects"])
-        self.assertEqual(post_kwargs["timeout"], config_diagnostics.HTTP_TIMEOUT)
-        _, get_kwargs = mock_requests.get.call_args
-        self.assertFalse(get_kwargs["allow_redirects"])
+        token_call, graph_call = mock_pinned.call_args_list
+        self.assertEqual(token_call.args[0], "POST")
+        self.assertIn("login.microsoftonline.com", token_call.args[1])
+        self.assertEqual(token_call.kwargs["timeout"], config_diagnostics.HTTP_TIMEOUT)
+        self.assertEqual(token_call.kwargs["data"]["client_secret"], "intune-secret")
+        self.assertEqual(graph_call.args[0], "GET")
+        self.assertEqual(graph_call.kwargs["timeout"], config_diagnostics.HTTP_TIMEOUT)
         self.assertNotIn("intune-secret", _all_messages(result))
         self.assertNotIn("fresh-token", _all_messages(result))
 
     def test_token_failure_is_classified_and_skips_graph_probe(self):
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.post.return_value = _response(401, {"error": "invalid_client"})
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.return_value = _response(401, {"error": "invalid_client"})
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_INTUNE, INTUNE_CONFIG, probe_network=True)
         self.assertFalse(result.passed)
         check = _check(result, "intune.token")
         self.assertEqual(check.message, IntegrationAuthenticationError.user_message)
         self.assertEqual(_check(result, "intune.graph_probe").status, config_diagnostics.STATUS_SKIPPED)
-        mock_requests.get.assert_not_called()
+        self.assertEqual(mock_pinned.call_count, 1)
 
     def test_graph_probe_403_fails_consent_check(self):
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.post.return_value = _response(200, {"access_token": "fresh-token"})
-            mock_requests.get.return_value = _response(403)
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
+                _response(200, {"access_token": "fresh-token"}),
+                _response(403),
+            ]
             result = config_diagnostics.run_diagnostics(config_store.CONFIG_INTUNE, INTUNE_CONFIG, probe_network=True)
         self.assertFalse(result.passed)
         check = _check(result, "intune.graph_probe")
@@ -619,13 +752,15 @@ class StoredSecretResolutionTests(TestCase):
         from assets.models import StatusLabel
 
         StatusLabel.objects.get_or_create(name="Deployable", defaults={"slug": "deployable"})
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.post.return_value = _response(200, {"access_token": "fresh-token"})
-            mock_requests.get.return_value = _response(200, {"value": []})
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
+                _response(200, {"access_token": "fresh-token"}),
+                _response(200, {"value": []}),
+            ]
             result = config_diagnostics.run_diagnostics(
                 config_store.CONFIG_INTUNE, payload, tenant_slug="acme", probe_network=True
             )
-        return result, mock_requests
+        return result, mock_pinned
 
     def test_blank_secret_resolves_from_database_row_in_memory(self):
         row = TenantIntegrationConfig.objects.create(
@@ -661,10 +796,10 @@ class StoredSecretResolutionTests(TestCase):
         row.save()
         payload = dict(INTUNE_CONFIG, client_secret="")
 
-        result, mock_requests = self._run_intune_blank_secret(payload)
+        result, mock_pinned = self._run_intune_blank_secret(payload)
 
         self.assertTrue(result.passed, result.summary())
-        self.assertEqual(mock_requests.post.call_args.kwargs["data"]["client_secret"], "stored-intune-db-secret")
+        self.assertEqual(mock_pinned.call_args_list[0].kwargs["data"]["client_secret"], "stored-intune-db-secret")
         self.assertEqual(payload["client_secret"], "")
         self.assertNotIn("stored-intune-db-secret", _all_messages(result))
 
@@ -672,25 +807,24 @@ class StoredSecretResolutionTests(TestCase):
     def test_intune_blank_secret_resolves_from_environment_entry(self):
         payload = dict(INTUNE_CONFIG, client_secret="")
 
-        result, mock_requests = self._run_intune_blank_secret(payload)
+        result, mock_pinned = self._run_intune_blank_secret(payload)
 
         self.assertTrue(result.passed, result.summary())
-        self.assertEqual(mock_requests.post.call_args.kwargs["data"]["client_secret"], "intune-secret")
+        self.assertEqual(mock_pinned.call_args_list[0].kwargs["data"]["client_secret"], "intune-secret")
         self.assertEqual(payload["client_secret"], "")
         self.assertNotIn("intune-secret", _all_messages(result))
 
     @override_settings(ITAMBOX_TENANT_INTUNE_CONFIGS={"acme": dict(INTUNE_CONFIG, client_secret="")})
     def test_intune_blank_secret_does_not_resolve_a_blank_stored_secret(self):
         payload = dict(INTUNE_CONFIG, client_secret="")
-        with patch("core.config_diagnostics.requests") as mock_requests:
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
             result = config_diagnostics.run_diagnostics(
                 config_store.CONFIG_INTUNE, payload, tenant_slug="acme", probe_network=True
             )
 
         self.assertFalse(result.passed)
         self.assertEqual(_check(result, "intune.required_fields").status, config_diagnostics.STATUS_FAILED)
-        mock_requests.post.assert_not_called()
-        mock_requests.get.assert_not_called()
+        mock_pinned.assert_not_called()
 
     def test_typed_secret_wins_over_stored_secret(self):
         row = TenantIntegrationConfig.objects.create(
@@ -701,8 +835,8 @@ class StoredSecretResolutionTests(TestCase):
         row.set_secrets({"OIDC_RP_CLIENT_SECRET": "stored-db-secret"})
         row.save()
         payload = dict(OIDC_CONFIG, OIDC_RP_CLIENT_SECRET="typed-secret")
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.side_effect = [
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.side_effect = [
                 _response(200, {"issuer": "https://idp.example.com/"}),
                 _response(200, {"keys": [{"kty": "RSA"}]}),
             ]
@@ -722,8 +856,8 @@ class StoredSecretResolutionTests(TestCase):
         row.set_secrets({"OIDC_RP_CLIENT_SECRET": "stored-db-secret"})
         row.save()
         payload = dict(OIDC_CONFIG, OIDC_RP_CLIENT_SECRET="")
-        with patch("core.config_diagnostics.requests") as mock_requests:
-            mock_requests.get.return_value = _response(500)
+        with patch("core.config_diagnostics.request_pinned") as mock_pinned:
+            mock_pinned.return_value = _response(500)
             with self.assertLogs("core.config_diagnostics", level="WARNING") as logs:
                 result = config_diagnostics.run_diagnostics(
                     config_store.CONFIG_OIDC, payload, tenant_slug="acme", probe_network=True
