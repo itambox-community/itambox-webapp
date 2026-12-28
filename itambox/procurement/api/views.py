@@ -3,10 +3,8 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from itambox.api.openapi import MATURITY_EXTENSION
 from itambox.api.permissions import StrictTenantPermission, TokenPermissions
 from itambox.api.viewsets import ITAMBoxModelViewSet
-from itambox.capabilities import STABLE
 from procurement.filters import ContractFilterSet, PurchaseOrderFilterSet
 from procurement.models import Contract, PurchaseOrder, PurchaseOrderLine
 from procurement.services import (
@@ -94,7 +92,6 @@ class PurchaseOrderViewSet(ITAMBoxModelViewSet):
         request=None,
         responses=PurchaseOrderActionResponseSerializer,
         description="Approve this Purchase Order through the sanctioned lifecycle transition.",
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
@@ -106,7 +103,6 @@ class PurchaseOrderViewSet(ITAMBoxModelViewSet):
         request=None,
         responses=PurchaseOrderActionResponseSerializer,
         description="Mark this approved Purchase Order as ordered through the sanctioned lifecycle transition.",
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["post"])
     def order(self, request, pk=None):
@@ -118,7 +114,6 @@ class PurchaseOrderViewSet(ITAMBoxModelViewSet):
         request=PurchaseOrderReceiveSerializer,
         responses=PurchaseOrderActionResponseSerializer,
         description="Receive quantities for this Purchase Order through the sanctioned lifecycle transition.",
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["post"], serializer_class=PurchaseOrderReceiveSerializer)
     def receive(self, request, pk=None):
@@ -139,7 +134,6 @@ class PurchaseOrderViewSet(ITAMBoxModelViewSet):
         request=None,
         responses=PurchaseOrderActionResponseSerializer,
         description="Cancel this Purchase Order through the sanctioned lifecycle transition.",
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -151,7 +145,6 @@ class PurchaseOrderViewSet(ITAMBoxModelViewSet):
         request=None,
         responses=PurchaseOrderActionResponseSerializer,
         description="Reopen this cancelled Purchase Order through the sanctioned lifecycle transition.",
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["post"])
     def reopen(self, request, pk=None):

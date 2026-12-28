@@ -2,16 +2,6 @@ from django.apps import AppConfig
 from django.db.models.signals import post_migrate
 from django.utils.translation import gettext_lazy as _
 
-from itambox.capabilities import (
-    ALWAYS_ON,
-    CAPABILITY_REGISTRY_DOC_URL,
-    CONTRACT_VERSION,
-    RESOURCE_GRANT_SECURITY_DOC_URL,
-    SOURCE_ALWAYS,
-    STABLE,
-    Capability,
-    registry,
-)
 from itambox.labels import LabelField, LabelSpec, label_registry
 
 
@@ -178,7 +168,6 @@ class OrganizationConfig(AppConfig):
         )
 
         post_migrate.connect(self._register_expiry_schedule, sender=self)
-        self._register_capabilities()
 
         # Location labels go on rooms, racks and shelves; audit sessions bound to a
         # location start from them.
@@ -207,46 +196,4 @@ class OrganizationConfig(AppConfig):
                 "schedule_type": Schedule.HOURLY,
                 "repeats": -1,
             },
-        )
-
-    def _register_capabilities(self):
-        registry.register_all(self._capabilities())
-
-    def _capabilities(self):
-        return (
-            Capability(
-                key="organization.role_grants",
-                title="Role Grants",
-                owning_area="area:auth-rbac",
-                maturity=STABLE,
-                security_critical=True,
-                # Security-critical by declaration, and therefore always-on by
-                # construction: the registry refuses a probe here, so no
-                # deployment state can ever report the authorization path off.
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=("organization.RoleGrant",),
-                docs_url=CAPABILITY_REGISTRY_DOC_URL,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
-            Capability(
-                key="organization.resource_grants",
-                title="Tenant Resource Grants",
-                owning_area="area:auth-rbac",
-                maturity=STABLE,
-                security_critical=True,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=(
-                    "organization.TenantResourceGrant",
-                    "organization.TenantResourceGrantExpiryRun",
-                    "organization.TenantResourceGrantExpiryRevocation",
-                ),
-                docs_url=RESOURCE_GRANT_SECURITY_DOC_URL,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
         )

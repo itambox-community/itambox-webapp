@@ -36,8 +36,6 @@ from .customfields import (
     ManagedDefinitionDetailView,
 )
 from .reports import (
-    REPORT_DESIGNER_CAPABILITY,
-    REPORTING_SCHEDULED_CAPABILITY,
     ReportTemplateBulkDeleteView,
     ReportTemplateCreateView,
     ReportTemplateDeleteView,
@@ -124,8 +122,6 @@ __all__ = [
     "NotificationChannelDeleteView",
     "NotificationChannelBulkDeleteView",
     "NotificationChannelTestView",
-    "REPORT_DESIGNER_CAPABILITY",
-    "REPORTING_SCHEDULED_CAPABILITY",
     "ReportTemplateListView",
     "ReportTemplateDetailView",
     "ReportTemplateCreateView",

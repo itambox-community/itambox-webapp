@@ -5,20 +5,7 @@ from django.db.migrations.recorder import MigrationRecorder
 from django.db.models.signals import post_migrate
 
 from core.schedules import register_schedule
-from itambox.capabilities import (
-    ALWAYS_ON,
-    CAPABILITY_REGISTRY_DOC_URL,
-    CONTRACT_VERSION,
-    SOURCE_ALWAYS,
-    STABLE,
-    Capability,
-)
-from itambox.capabilities import (
-    registry as capability_registry,
-)
 from itambox.registry import registry as generic_presentation_registry
-
-DOCS = CAPABILITY_REGISTRY_DOC_URL
 
 # Canonical schedules are registered only once the extras schema they depend on
 # is applied on the database being migrated, so a half-migrated database never
@@ -41,7 +28,6 @@ class ExtrasConfig(AppConfig):
         import extras.signals  # noqa: F401 -- side-effect import connects the event/watcher receivers
         from extras.feature_views import EXTRAS_GENERIC_PRESENTATION_PROVIDER
 
-        self._register_capabilities()
         self._register_generic_presentation(EXTRAS_GENERIC_PRESENTATION_PROVIDER)
         self._register_custom_field_data_validators()
         # ready() must stay query-free: the applied-migration probe below belongs
@@ -113,21 +99,6 @@ class ExtrasConfig(AppConfig):
             using=using,
         )
 
-    def _register_capabilities(self):
-        """Declare the reporting, alerting, and automation slices.
-
-        ``extras`` is the clearest case for a capability registry: one Django
-        app holds the curated report catalogue, the report designer, scheduled
-        reports, the alert inbox, alert rules, and webhook automation. Each is
-        declared as its own slice with its own published grade, so a single
-        app-level grade could only ever be wrong in one direction or the other.
-
-        ``register_all`` rather than a loop: ``ready()`` runs again whenever a
-        test swaps ``INSTALLED_APPS``, and with six entries a failure partway
-        through has to be finishable on the next run.
-        """
-        capability_registry.register_all(self._capabilities())
-
     def _register_generic_presentation(self, provider):
         job_model = self.apps.get_model("core", "Job")
         generic_presentation_registry.register_feature(job_model, "job_file_attachments")
@@ -147,92 +118,4 @@ class ExtrasConfig(AppConfig):
             list_filter=True,
             list_context=True,
             priority=100,
-        )
-
-    def _capabilities(self):
-        return (
-            Capability(
-                key="reporting.curated",
-                title="Curated Reports",
-                owning_area="area:operations",
-                maturity=STABLE,
-                security_critical=False,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=("core.reports",),
-                docs_url=DOCS,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
-            Capability(
-                key="reporting.designer",
-                title="Report Designer",
-                owning_area="area:operations",
-                maturity=STABLE,
-                security_critical=False,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=("extras.ReportTemplate",),
-                docs_url=DOCS,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
-            Capability(
-                key="reporting.scheduled",
-                title="Scheduled Reports",
-                owning_area="area:operations",
-                maturity=STABLE,
-                security_critical=False,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=("extras.ReportGenerationArchive", "extras.ScheduledReport"),
-                docs_url=DOCS,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
-            Capability(
-                key="alerting.inbox",
-                title="Alerts and Notifications",
-                owning_area="area:operations",
-                maturity=STABLE,
-                security_critical=False,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=("core.Notification", "extras.AlertLog"),
-                docs_url=DOCS,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
-            Capability(
-                key="alerting.rules",
-                title="Alert Rules and Channels",
-                owning_area="area:operations",
-                maturity=STABLE,
-                security_critical=False,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=("extras.AlertRule", "extras.NotificationChannel"),
-                docs_url=DOCS,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
-            Capability(
-                key="automation.webhooks",
-                title="Webhooks and Event Rules",
-                owning_area="area:operations",
-                maturity=STABLE,
-                security_critical=False,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=("extras.EventRule", "extras.WebhookEndpoint"),
-                docs_url=DOCS,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
         )
