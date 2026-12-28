@@ -1,6 +1,6 @@
 {
   "base_commit": "02007464c82b74ea1370ce22234978c294fff8c8",
-  "provenance": "All Python test modules changed since base_commit (reset at each release; currently v1.0.6), computed from git diff --name-only --find-renames=20% --diff-filter=d <base_commit> -- plus matching untracked files under itambox/*/tests/test_*.py and scripts/tests/test_*.py. Enforced by itambox/core/tests/test_import_boundaries.py::test_manifest_mandatory_selector_matches_complete_manifest; issue-level rationale lives in PR history.",
+  "provenance": "All Python test modules changed since base_commit (reset at each release; currently v1.0.6), computed from git diff --name-only --find-renames=20% --diff-filter=d <base_commit> -- plus matching untracked files under itambox/*/tests/test_*.py and scripts/tests/test_*.py. Enforced by itambox/core/tests/test_import_boundaries.py::test_manifest_mandatory_selector_matches_complete_manifest; issue-level rationale lives in PR history. Changed-tests entry for itambox/extras/tests/test_definition_management_ui.py added with the definition management view regression tests (#1316).",
   "changed_tests": [
     "itambox/assets/tests/test_api.py",
     "itambox/assets/tests/test_asset_detail_responsive.py",
@@ -67,6 +67,7 @@
     "itambox/extras/tests/test_custom_field_api_contract.py",
     "itambox/extras/tests/test_custom_fieldset_ui.py",
     "itambox/extras/tests/test_dashboard_widgets_package.py",
+    "itambox/extras/tests/test_definition_management_ui.py",
     "itambox/extras/tests/test_error_text_not_rendered.py",
     "itambox/extras/tests/test_event_rule_structured_conditions.py",
     "itambox/extras/tests/test_event_snapshots.py",
