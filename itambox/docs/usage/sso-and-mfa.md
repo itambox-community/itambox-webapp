@@ -141,6 +141,20 @@ successful authentication:
 > Set `ITAMBOX_SSO_AUTOCREATE_PRIVILEGED_ROLES=False` to disable auto-creation
 > of privileged roles entirely — group claims will fall back to Member.
 
+**Default role permission matrix** — auto-provisioned default roles carry a
+fixed permission set on every target: `Admin` receives
+`view`/`add`/`change`/`delete` plus the account-security permission
+`users.change_user_account`; `Manager` receives `view`/`add`/`change`;
+`Member` receives `view` only. All three roles additionally receive the
+personal dashboard permissions (`extras.view/add/change/delete_dashboard`).
+Write access beyond these defaults is granted deliberately through custom
+roles in the role matrix. Changing an existing user's `email` or `is_active`
+requires the elevated `users.change_user_account` permission;
+`is_superuser`, `is_staff`, `can_login`, and password changes on existing
+accounts remain superuser-only. Default roles provisioned by earlier versions
+keep their existing grants — review and tighten them in the role matrix if
+needed.
+
 ---
 
 ## Admin Config UI
