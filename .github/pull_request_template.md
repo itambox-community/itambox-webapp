@@ -46,9 +46,3 @@ List the exact commands and manual verification performed.
 
 - [ ] User/operator documentation is updated or not required
 - [ ] `CHANGELOG.md` is updated for user-visible, operational, compatibility, or security changes
-
-## Commit trailer
-
-<!-- Required on every commit message; see CONTRIBUTING.md#commit-trailer. -->
-
-- [ ] Commit messages end with `Co-authored-by: René Rettig <rene@itambox.dev>`
