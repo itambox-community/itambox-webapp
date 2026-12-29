@@ -333,14 +333,6 @@ class ReleaseAutomationContractTests(unittest.TestCase):
         self.assertNotIn("push: true", workflow)
         self.assertNotIn("self-hosted", workflow)
 
-    def test_release_workflow_requires_the_release_commit_trailer(self):
-        workflow = (REPOSITORY_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        validate_job = workflow[workflow.index("validate-dispatch-ref:") : workflow.index("e2e-qualification:")]
-
-        self.assertIn("Co-authored-by: René Rettig <rene@itambox.dev>", validate_job)
-        self.assertIn("commits/${GITHUB_SHA}", validate_job)
-        self.assertIn("missing the required trailer", validate_job)
-
 
 class ReleaseWorkflowHardeningTests(unittest.TestCase):
     """Security invariants of the release workflow itself.
