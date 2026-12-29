@@ -723,40 +723,6 @@ class LoginDiscoveryDiagnosticsTests(TestCase):
         self.assertEqual(TenantLoginDomain.objects.count(), 0)
 
 
-class AutoApprovalDiagnosticsTests(TestCase):
-    def _run(self, payload):
-        return config_diagnostics.run_diagnostics(
-            config_store.CONFIG_REQUISITION_AUTO_APPROVAL, payload, probe_network=False
-        )
-
-    def test_valid_thresholds_pass(self):
-        result = self._run({"accessory": 5, "consumable": 0})
-        self.assertTrue(result.passed)
-
-    def test_negative_threshold_fails(self):
-        result = self._run({"accessory": -1})
-        self.assertFalse(result.passed)
-        self.assertEqual(_check(result, "auto_approval.thresholds").status, config_diagnostics.STATUS_FAILED)
-
-    def test_boolean_threshold_is_rejected(self):
-        result = self._run({"accessory": True})
-        self.assertFalse(result.passed)
-
-    def test_non_integer_threshold_fails(self):
-        result = self._run({"consumable": "5"})
-        self.assertFalse(result.passed)
-
-    def test_unknown_key_fails(self):
-        result = self._run({"licenses": 3})
-        self.assertFalse(result.passed)
-        self.assertEqual(_check(result, "auto_approval.keys").status, config_diagnostics.STATUS_FAILED)
-
-    def test_empty_payload_warns_but_passes(self):
-        result = self._run({})
-        self.assertTrue(result.passed)
-        self.assertEqual(_check(result, "auto_approval.thresholds").status, config_diagnostics.STATUS_WARNING)
-
-
 class StoredSecretResolutionTests(TestCase):
     def setUp(self):
         self.tenant = Tenant.objects.create(name="Acme Corp", slug="acme")
@@ -931,8 +897,9 @@ class SummaryTests(TestCase):
         self.assertNotIn("test-secret", summary)
 
     def test_passed_ignores_warnings(self):
+        payload = dict(SAML_CONFIG, want_assertions_signed=False, want_response_signed=False)
         result = config_diagnostics.run_diagnostics(
-            config_store.CONFIG_REQUISITION_AUTO_APPROVAL, {}, probe_network=False
+            config_store.CONFIG_SAML, payload, tenant_slug="acme", probe_network=False
         )
         self.assertTrue(result.passed)
         self.assertTrue(any(check.status == config_diagnostics.STATUS_WARNING for check in result.checks))

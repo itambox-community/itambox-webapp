@@ -32,7 +32,6 @@ from itambox.tests.capability_harness import (
     probe_failing,
     temporary_experimental_capability,
 )
-from procurement import apps as procurement_apps
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCS_ROOT = REPO_ROOT / "itambox" / "docs"
@@ -232,43 +231,9 @@ class TestActivationDefaults:
                 assert state.probe_error == "", capability.key
                 assert state.active is False, capability.key
 
-    def test_the_seam_is_active_without_any_threshold_configuration(self):
+    def test_the_seam_is_always_active(self):
         state = registry.state("procurement.requisition_seam")
         assert state == ActivationState(active=True, value_present=True)
-
-    @override_settings(ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 3, "consumable": 5})
-    def test_threshold_configuration_no_longer_gates_the_seam(self):
-        state = registry.state("procurement.requisition_seam")
-        assert state == ActivationState(active=True, value_present=True)
-        assert "accessory" not in repr(state)
-        assert "consumable" not in repr(state)
-
-    @override_settings(ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS={})
-    def test_an_empty_threshold_object_keeps_the_seam_active(self):
-        state = registry.state("procurement.requisition_seam")
-
-        assert state == ActivationState(active=True, value_present=True)
-
-    @override_settings(
-        ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-        REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 2},
-    )
-    def test_the_legacy_threshold_setting_no_longer_gates_the_seam(self):
-        state = registry.state("procurement.requisition_seam")
-
-        assert state == ActivationState(active=True, value_present=True)
-        assert "accessory" not in repr(state)
-
-    @override_settings(
-        ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-        REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 2},
-    )
-    def test_a_legacy_django_setting_emits_the_startup_deprecation_warning(self):
-        warning_hook = getattr(procurement_apps, "_warn_legacy_auto_approval_setting", None)
-        assert callable(warning_hook), "legacy Django-setting warning hook is missing"
-
-        with pytest.warns(UserWarning, match="ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS"):
-            warning_hook()
 
     @override_settings(PLUGINS=[])
     def test_plugins_capability_is_always_active_with_zero_configured_plugins(self):

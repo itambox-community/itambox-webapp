@@ -153,8 +153,6 @@ class ConfigStoreResolutionTests(TestCase):
     def test_unknown_config_type_is_rejected(self):
         with self.assertRaises(ValueError):
             config_store.resolve("acme", "bogus")
-        with self.assertRaises(ValueError):
-            config_store.resolve_global(config_store.CONFIG_OIDC)
 
     def test_resolution_never_crosses_tenants(self):
         other = Tenant.objects.create(name="Other Corp", slug="other")
@@ -208,27 +206,6 @@ class ConfigStoreResolutionTests(TestCase):
             resolved = config_store.resolve("acme", config_store.CONFIG_SAML)
 
         self.assertEqual(resolved.data, own)
-
-    def test_auto_approval_thresholds_env_then_database(self):
-        self.assertIsNone(config_store.auto_approval_thresholds())
-
-        TenantIntegrationConfig.objects.create(
-            tenant=None,
-            config_type=config_store.CONFIG_REQUISITION_AUTO_APPROVAL,
-            settings_data={"accessory": 3},
-        )
-        self.assertEqual(config_store.auto_approval_thresholds(), {"accessory": 3})
-
-        with override_settings(ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS={"consumable": 2}):
-            self.assertEqual(config_store.auto_approval_thresholds(), {"consumable": 2})
-
-    def test_auto_approval_thresholds_keep_legacy_setting_parity(self):
-        with override_settings(REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 7}):
-            self.assertEqual(config_store.auto_approval_thresholds(), {"accessory": 7})
-
-    def test_resolve_global_rejects_per_tenant_types(self):
-        with self.assertRaises(ValueError):
-            config_store.resolve_global(config_store.CONFIG_LDAP)
 
 
 class IntegrationConfigSecretsTests(TestCase):
@@ -345,14 +322,8 @@ class IntegrationConfigModelTests(TestCase):
         with self.assertRaises(ValidationError):
             row.full_clean()
 
-    def test_global_type_must_not_name_a_tenant(self):
-        row = TenantIntegrationConfig(tenant=self.tenant, config_type=config_store.CONFIG_REQUISITION_AUTO_APPROVAL)
-        with self.assertRaises(ValidationError):
-            row.full_clean()
-
     def test_valid_combinations_pass_clean(self):
         TenantIntegrationConfig(tenant=self.tenant, config_type=config_store.CONFIG_OIDC).full_clean()
-        TenantIntegrationConfig(tenant=None, config_type=config_store.CONFIG_REQUISITION_AUTO_APPROVAL).full_clean()
 
     def test_one_active_row_per_tenant_and_type(self):
         TenantIntegrationConfig.objects.create(tenant=self.tenant, config_type=config_store.CONFIG_OIDC)
@@ -363,13 +334,6 @@ class IntegrationConfigModelTests(TestCase):
         row = TenantIntegrationConfig.objects.create(tenant=self.tenant, config_type=config_store.CONFIG_OIDC)
         row.delete()
         TenantIntegrationConfig.objects.create(tenant=self.tenant, config_type=config_store.CONFIG_OIDC)
-
-    def test_one_active_install_wide_row_per_type(self):
-        TenantIntegrationConfig.objects.create(tenant=None, config_type=config_store.CONFIG_REQUISITION_AUTO_APPROVAL)
-        with self.assertRaises(IntegrityError):
-            TenantIntegrationConfig.objects.create(
-                tenant=None, config_type=config_store.CONFIG_REQUISITION_AUTO_APPROVAL
-            )
 
     def test_saml_row_with_local_metadata_fails_clean(self):
         row = TenantIntegrationConfig(
