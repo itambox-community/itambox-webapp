@@ -305,7 +305,7 @@ class LicenseSeatAssignment(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
         verbose_name_plural = _("License Seat Assignments")
         constraints = [
             CheckConstraint(
-                check=Q(asset__isnull=False, assigned_holder__isnull=True)
+                condition=Q(asset__isnull=False, assigned_holder__isnull=True)
                 | Q(asset__isnull=True, assigned_holder__isnull=False),
                 name="chk_assignment_to_one_target",
             ),

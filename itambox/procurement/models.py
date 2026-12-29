@@ -333,7 +333,7 @@ class Contract(BaseModel, ChangeLoggingMixin, SoftDeleteMixin, TaggableMixin):
                 name="unique_contract_number_active",
             ),
             models.CheckConstraint(
-                check=models.Q(end_date__gte=models.F("start_date")),
+                condition=models.Q(end_date__gte=models.F("start_date")),
                 name="contract_end_date_gte_start_date",
             ),
         ]

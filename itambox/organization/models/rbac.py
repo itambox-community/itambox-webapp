@@ -222,7 +222,7 @@ class RoleGrant(ChangeLoggingMixin, models.Model):
         verbose_name_plural = _("Role grants")
         constraints = [
             models.CheckConstraint(
-                check=(
+                condition=(
                     models.Q(membership__isnull=False, user_group__isnull=True)
                     | models.Q(membership__isnull=True, user_group__isnull=False)
                 ),
@@ -453,7 +453,7 @@ class RoleGrantScope(ChangeLoggingMixin, models.Model):
         verbose_name_plural = _("Role grant scopes")
         constraints = [
             models.CheckConstraint(
-                check=(
+                condition=(
                     models.Q(
                         scope_type__in=["own", "all_managed"],
                         tenant__isnull=True,
@@ -642,14 +642,14 @@ class TenantResourceGrant(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
         verbose_name_plural = _("Resource Grants")
         constraints = [
             models.CheckConstraint(
-                check=(
+                condition=(
                     models.Q(grantee_tenant__isnull=False, grantee_tenant_group__isnull=True)
                     | models.Q(grantee_tenant__isnull=True, grantee_tenant_group__isnull=False)
                 ),
                 name="organization_trg_exactly_one_grantee",
             ),
             models.CheckConstraint(
-                check=(models.Q(grantee_tenant__isnull=True) | ~models.Q(grantee_tenant=models.F("tenant"))),
+                condition=(models.Q(grantee_tenant__isnull=True) | ~models.Q(grantee_tenant=models.F("tenant"))),
                 name="organization_trg_owner_not_grantee",
             ),
             models.UniqueConstraint(
@@ -821,15 +821,15 @@ class TenantResourceGrantExpiryRun(BaseModel):
                 name="organization_trg_expiry_run_tenant_slot_uniq",
             ),
             models.CheckConstraint(
-                check=models.Q(generation__gte=1),
+                condition=models.Q(generation__gte=1),
                 name="organization_trg_expiry_run_generation_ck",
             ),
             models.CheckConstraint(
-                check=models.Q(attempt_count__gte=0),
+                condition=models.Q(attempt_count__gte=0),
                 name="organization_trg_expiry_run_attempts_ck",
             ),
             models.CheckConstraint(
-                check=(
+                condition=(
                     models.Q(
                         state="queued",
                         outcome__isnull=True,
