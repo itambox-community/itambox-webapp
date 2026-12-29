@@ -225,6 +225,7 @@ DECLARATIONS = {
     "users.oidcidentity": _deny(R_AUTHZ, "external identity bindings"),
     "users.token": _deny(R_SECRET, "bearer token digests must never be serialized"),
     "users.user": _deny(R_AUTHZ, "identity records"),
+    "users.useraccountsecuritypermission": _deny(R_SYSTEM, "permission-only proxy has no transferred records"),
     "users.usergroup": _deny(R_NO_SCOPE, "default manager is intentionally unscoped; access control metadata"),
     "users.userpreference": _deny(R_PERSONAL, "personal preferences"),
 }
