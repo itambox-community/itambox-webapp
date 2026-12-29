@@ -48,9 +48,19 @@ class UserForm(TenantScopedFormMixin, forms.ModelForm):
             "is_superuser": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, user=None, can_administer_account=None, **kwargs):
         self.request_user = user
         super().__init__(*args, **kwargs)
+        # Account-security attributes (email, is_active) are global to the
+        # account: the email is the password-reset identity and is_active blocks
+        # sign-in in every tenant, so a plain users.change_user must never
+        # authorize changing them on an existing account. The calling view
+        # computes can_administer_account with the same shared-tenant anchoring
+        # it uses for change_user; when the kwarg is absent the gate fails closed
+        # (superuser only). Provisioning a NEW account keeps both fields editable.
+        if can_administer_account is None:
+            can_administer_account = bool(user and user.is_superuser)
+        self.can_administer_account = can_administer_account
         # A password set on an EXISTING account replaces that account's credential,
         # and a Django password is global: it authenticates the person everywhere
         # they are a member, not only in the tenant whose role granted the
@@ -78,6 +88,15 @@ class UserForm(TenantScopedFormMixin, forms.ModelForm):
                 self.fields["is_staff"].disabled = True
             if "can_login" in self.fields:
                 self.fields["can_login"].disabled = True
+
+        # Security check: email and is_active on an EXISTING account require the
+        # elevated account-security permission (see __init__ above). A disabled
+        # model-form field takes its initial value, so a crafted POST cannot
+        # change them either.
+        if self.instance and self.instance.pk and not self.can_administer_account:
+            for field_name in ("email", "is_active"):
+                if field_name in self.fields:
+                    self.fields[field_name].disabled = True
 
         self.helper = FormHelper(self)
         self.helper.form_method = "post"
@@ -148,8 +167,14 @@ class UserFilterForm(FilterForm):
 
 
 class UserBulkEditForm(BulkEditForm):
-    def __init__(self, *args, request_user=None, **kwargs):
+    def __init__(self, *args, request_user=None, can_administer_account=None, **kwargs):
         self.request_user = request_user
+        # Same fail-closed contract as UserForm: the calling view computes the
+        # account-security authority; when the kwarg is absent only a superuser
+        # passes.
+        if can_administer_account is None:
+            can_administer_account = bool(request_user and request_user.is_superuser)
+        self.can_administer_account = can_administer_account
         if "model" not in kwargs:
             kwargs["model"] = get_user_model()
         super().__init__(*args, **kwargs)
@@ -220,6 +245,13 @@ class UserBulkEditForm(BulkEditForm):
                     self.fields[f].disabled = True
                     self.fields[f].widget.attrs["disabled"] = "disabled"
 
+        # Security check: is_active is a global account flag (it blocks sign-in
+        # in every tenant), so bulk-changing it requires the elevated
+        # account-security permission, not just users.change_user.
+        if not self.can_administer_account and "is_active" in self.fields:
+            self.fields["is_active"].disabled = True
+            self.fields["is_active"].widget.attrs["disabled"] = "disabled"
+
     def clean(self):
         cleaned_data = super().clean()
         selected_fields = self.data.getlist("_selected_fields") if self.data else []
@@ -229,13 +261,21 @@ class UserBulkEditForm(BulkEditForm):
         if has_privilege_field_selected and (not self.request_user or not self.request_user.is_superuser):
             raise forms.ValidationError(_("Only superusers can grant or modify staff, superuser, or login status."))
 
+        # is_active is account-security: selecting it requires the elevated
+        # account-security permission, not just users.change_user.
+        if "is_active" in selected_fields and not self.can_administer_account:
+            raise forms.ValidationError(
+                _("Only users holding the account security permission can change the active status.")
+            )
+
         # Prevent non-nullable fields from being set to None if they are selected
         for field_name in ["is_active", "is_staff", "is_superuser", "can_login"]:
             if field_name in selected_fields:
                 val = cleaned_data.get(field_name)
                 # Superusers can edit these fields, so validate that they are
                 # not None. Other users were gated above; only validate fields
-                # that remain enabled (i.e. is_active).
+                # that remain enabled for them (is_active for holders of the
+                # account-security permission).
                 if val is None and (self.request_user and self.request_user.is_superuser or field_name == "is_active"):
                     self.add_error(field_name, _("Select Yes or No for this field."))
 

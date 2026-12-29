@@ -83,10 +83,12 @@ def _independent_live_permissions(role_name):
     actions = {
         "Admin": ("view", "add", "change", "delete"),
         "Manager": ("view", "add", "change"),
-        "Member": ("view", "add", "change"),
+        "Member": ("view",),
     }[role_name]
     candidates = {f"{app}.{action}_{model}" for _key, app, model in EXPECTED_TARGETS for action in actions}
     candidates.update(DASHBOARD_PERMISSIONS)
+    if role_name == "Admin":
+        candidates.add("users.change_user_account")
     live = set(Permission.objects.values_list("content_type__app_label", "codename"))
     live = {f"{app}.{codename}" for app, codename in live}
     return candidates.intersection(live)
@@ -106,14 +108,51 @@ def test_all_three_adapters_have_deleted_permission_generation_methods():
 def test_semantic_policy_matches_independent_expected_sets_and_golden_counts():
     from organization.services.role_permission_policy import permissions_for_sso_role
 
-    for role_name, expected_count in (("Admin", 235), ("Manager", 177), ("Member", 177)):
+    for role_name, expected_count in (("Admin", 236), ("Manager", 177), ("Member", 62)):
         expected = _independent_live_permissions(role_name)
         actual = set(permissions_for_sso_role(role_name))
         assert actual == expected
         assert len(expected) == expected_count
         assert actual.issuperset(DASHBOARD_PERMISSIONS)
 
-    assert set(permissions_for_sso_role("Manager")) == set(permissions_for_sso_role("Member"))
+    assert set(permissions_for_sso_role("Manager")) != set(permissions_for_sso_role("Member"))
+
+
+@pytest.mark.django_db
+def test_member_default_role_is_read_only_on_every_target():
+    """#1320: the SSO Member default must not convey write access on any target.
+
+    Member is the fallback role JIT provisioning assigns when no privileged
+    group claim matches, so it stays read-only everywhere — in particular on
+    the identity and authorization targets (users, roles, memberships, grants,
+    tokens, groups) where write access would allow self-escalation or account
+    takeover. The personal dashboard set is retained deliberately.
+    """
+    from organization.services.role_permission_policy import permissions_for_sso_role
+
+    member = set(permissions_for_sso_role("Member"))
+    write_crud = {
+        f"{app}.{action}_{model}"
+        for _key, app, model in EXPECTED_TARGETS
+        for action in ("add", "change", "delete")
+    }
+    assert member.isdisjoint(write_crud)
+    assert member.issuperset(DASHBOARD_PERMISSIONS)
+
+
+@pytest.mark.django_db
+def test_account_security_permission_is_an_admin_default_only():
+    """#1320: email/is_active changes require the elevated permission.
+
+    Only the Admin default carries ``users.change_user_account``; Manager keeps
+    ``change_user`` for ordinary profile fields, and tenants delegate the
+    elevated permission to custom roles deliberately via the role form.
+    """
+    from organization.services.role_permission_policy import permissions_for_sso_role
+
+    assert "users.change_user_account" in permissions_for_sso_role("Admin")
+    assert "users.change_user_account" not in permissions_for_sso_role("Manager")
+    assert "users.change_user_account" not in permissions_for_sso_role("Member")
 
 
 @pytest.mark.django_db
@@ -145,14 +184,19 @@ def test_new_policy_has_exact_absent_branch_counts_and_dashboard_set():
     action_map = {
         "Admin": ("view", "add", "change", "delete"),
         "Manager": ("view", "add", "change"),
-        "Member": ("view", "add", "change"),
+        "Member": ("view",),
     }
-    for role_name, expected_count in (("Admin", 235), ("Manager", 177), ("Member", 177)):
+    extra_map = {
+        "Admin": {"users.change_user_account"},
+        "Manager": set(),
+        "Member": set(),
+    }
+    for role_name, expected_count in (("Admin", 236), ("Manager", 177), ("Member", 62)):
         actual = set(permissions_for_sso_role(role_name))
         crud = {f"{app}.{action}_{model}" for _key, app, model in EXPECTED_TARGETS for action in action_map[role_name]}
         assert len(actual) == expected_count
-        assert actual.difference(crud) == set(DASHBOARD_SSO_PERMISSIONS)
-    assert set(permissions_for_sso_role("Manager")) == set(permissions_for_sso_role("Member"))
+        assert actual.difference(crud) == set(DASHBOARD_SSO_PERMISSIONS) | extra_map[role_name]
+    assert set(permissions_for_sso_role("Manager")) != set(permissions_for_sso_role("Member"))
 
 
 def test_semantic_and_presentation_declarations_have_exact_59_key_order():

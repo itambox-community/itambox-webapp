@@ -56,7 +56,7 @@ from .forms import (
     UserPreferencesForm,
     UserProfileForm,
 )
-from .models import GroupMembership, Token, UserGroup
+from .models import GroupMembership, Token, UserGroup, USER_ACCOUNT_SECURITY_PERMISSION
 from .services import clear_workspace_session
 from .tables import UserGroupTable, UserTable
 
@@ -608,6 +608,28 @@ class UserObjectScopeMixin:
             for tenant in Tenant.objects.filter(pk__in=shared_ids, deleted_at__isnull=True)
         )
 
+    def can_administer_account(self, target):
+        """Whether the requester may change account-security attributes of ``target``.
+
+        Anchored exactly like :meth:`has_permission`: the elevated
+        account-security permission must be held in a tenant shared between the
+        requester's workspace scope and the target's memberships, so authority
+        gained in one tenant never authorizes an edit anchored in another.
+        """
+        user = self.request.user
+        if user.is_superuser:
+            return True
+        if target is None or getattr(target, "pk", None) is None:
+            return False
+        shared_ids = _shared_membership_tenant_ids(target, self.get_scope_tenant_ids())
+        if not shared_ids:
+            return False
+        # unscoped-objects: checks per-tenant permission across shared_ids between actor and target user
+        return any(
+            user.has_perm(USER_ACCOUNT_SECURITY_PERMISSION, obj=tenant)
+            for tenant in Tenant.objects.filter(pk__in=shared_ids, deleted_at__isnull=True)
+        )
+
 
 class UserListView(ObjectListView):
     queryset = User.objects.all()
@@ -627,7 +649,23 @@ class UserBulkEditView(ObjectBulkEditView):
     template_name = "generic/object_bulk_edit.html"
 
     def _get_bulk_edit_form(self, data=None, model=None):
-        return self.form_class(data, model=model, request_user=self.request.user)
+        return self.form_class(
+            data,
+            model=model,
+            request_user=self.request.user,
+            can_administer_account=self._can_administer_accounts(),
+        )
+
+    def _can_administer_accounts(self):
+        """Ambient account-security authority for the bulk path.
+
+        The bulk user views anchor ``change_user`` ambiently (``User`` carries
+        no tenant), so the elevated permission is checked the same way; under
+        aggregate scopes the ambient gate fails closed for ``change_*``
+        codenames, exactly like the dispatch check itself.
+        """
+        user = self.request.user
+        return bool(user.is_superuser or user.has_perm(USER_ACCOUNT_SECURITY_PERMISSION))
 
     def _get_queryset(self, pks, *, with_tenant=False):
         qs = super()._get_queryset(pks, with_tenant=with_tenant)
@@ -733,6 +771,7 @@ class UserEditView(UserObjectScopeMixin, ObjectEditView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
+        kwargs["can_administer_account"] = self.can_administer_account(getattr(self, "object", None))
         return kwargs
 
 

@@ -174,6 +174,35 @@ class UserObjectScopeTests(TestCase):
         self.assertTrue(User.objects.filter(pk=self.target_b.pk).exists())
 
     def test_bulk_edit_leaves_cross_tenant_rows_untouched(self):
+        """A plain change_user holder cannot bulk-change is_active at all (#1320):
+        is_active is account-security and requires the elevated permission, so
+        neither the same-tenant nor the cross-tenant row may change."""
+        self._login(self.operator, tenant=self.tenant_a)
+        response = self.client.post(
+            self._url("user_bulk_edit"),
+            {
+                "pk": [self.target_a.pk, self.target_b.pk],
+                "_selected_fields": ["is_active"],
+                "is_active": "False",
+                "_apply": "true",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
+        self.target_a.refresh_from_db()
+        self.target_b.refresh_from_db()
+        self.assertTrue(self.target_a.is_active)
+        self.assertTrue(self.target_b.is_active)
+
+    def test_bulk_edit_with_elevated_permission_still_leaves_cross_tenant_rows_untouched(self):
+        """With the elevated account-security permission the same-tenant row
+        changes while the cross-tenant row stays untouched (queryset scope)."""
+        elevated_role = Role.objects.create(
+            tenant=self.tenant_a,
+            name="Elevated user admin A",
+            permissions=list(USER_OPERATOR_PERMISSIONS) + ["users.change_user_account"],
+        )
+        grant(self.operator, self.tenant_a, elevated_role)
         self._login(self.operator, tenant=self.tenant_a)
         response = self.client.post(
             self._url("user_bulk_edit"),
