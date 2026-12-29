@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 from assets.choices import RequestStatusChoices
 from assets.models import AssetRequest, AssetType, Manufacturer, StatusLabel, Supplier
@@ -79,10 +79,6 @@ class ProcurementStatusTransitionTests(TestCase):
         self.po.refresh_from_db()
         self.assertEqual(self.po.status, PurchaseOrder.STATUS_APPROVED)
 
-    @override_settings(
-        ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-        REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-    )
     def test_link_asset_request_to_purchase_order_creates_the_owned_fulfillment_graph(self):
         from procurement import services
 
@@ -297,11 +293,7 @@ class ProcurementStatusTransitionTests(TestCase):
             self.assertEqual(child.status, RequestStatusChoices.APPROVED)
             self.assertFalse(child.fulfillment_links.exists())
 
-    @override_settings(
-        ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-        REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-    )
-    def test_link_without_any_threshold_configuration_still_reserves_and_links(self):
+    def test_link_asset_request_still_reserves_and_links(self):
         from procurement.services import link_asset_request_to_purchase_order
 
         self.po.tenant = self.tenant

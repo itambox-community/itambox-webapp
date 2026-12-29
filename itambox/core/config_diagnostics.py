@@ -83,9 +83,6 @@ STATUS_FAILED = "failed"
 STATUS_WARNING = "warning"
 STATUS_SKIPPED = "skipped"
 
-#: Install-wide auto-approval keys and their value contract.
-AUTO_APPROVAL_KEYS = frozenset({"accessory", "consumable"})
-
 #: Login discovery methods; ``""`` means "any usable SSO provider".
 LOGIN_DISCOVERY_METHODS = frozenset({"", "oidc", "saml"})
 
@@ -249,10 +246,7 @@ def _merge_stored_secrets(config_type, tenant_slug, payload):
     secret_keys = config_store.SECRET_KEYS_BY_CONFIG_TYPE.get(config_type, frozenset())
     if not secret_keys or not tenant_slug:
         return merged
-    if config_type in config_store.GLOBAL_CONFIG_TYPES:
-        resolved = config_store.resolve_global(config_type)
-    else:
-        resolved = config_store.resolve(tenant_slug, config_type)
+    resolved = config_store.resolve(tenant_slug, config_type)
     if not resolved.configured or not isinstance(resolved.data, dict):
         return merged
     for key in secret_keys:
@@ -1066,54 +1060,6 @@ def _login_discovery_route_checks(domains, *, tenant_slug, probe_network):
     return checks
 
 
-# --- Requisition auto-approval ------------------------------------------------
-
-
-def _test_auto_approval(payload, *, context_factory, probe_network):
-    checks = []
-    if not isinstance(payload, dict):
-        return [DiagnosticCheck("auto_approval.payload", STATUS_FAILED, "Configuration payload must be an object.")]
-
-    unknown = sorted(set(payload) - AUTO_APPROVAL_KEYS)
-    if unknown:
-        checks.append(
-            DiagnosticCheck(
-                "auto_approval.keys",
-                STATUS_FAILED,
-                f"Unsupported threshold key(s): {', '.join(unknown)}.",
-            )
-        )
-    else:
-        checks.append(DiagnosticCheck("auto_approval.keys", STATUS_PASSED, "Only supported keys are used."))
-
-    present = [key for key in sorted(AUTO_APPROVAL_KEYS) if key in payload]
-    if not present:
-        checks.append(
-            DiagnosticCheck(
-                "auto_approval.thresholds", STATUS_WARNING, "No thresholds configured; auto-approval stays inert."
-            )
-        )
-        return checks
-    invalid = []
-    for key in present:
-        value = payload[key]
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            invalid.append(key)
-    if invalid:
-        checks.append(
-            DiagnosticCheck(
-                "auto_approval.thresholds",
-                STATUS_FAILED,
-                f"Threshold(s) {', '.join(invalid)} must be non-negative integers.",
-            )
-        )
-    else:
-        checks.append(
-            DiagnosticCheck("auto_approval.thresholds", STATUS_PASSED, "Thresholds are non-negative integers.")
-        )
-    return checks
-
-
 # --- Entry points ------------------------------------------------------------
 
 
@@ -1123,7 +1069,6 @@ _TESTERS = {
     config_store.CONFIG_LDAP: _test_ldap,
     config_store.CONFIG_INTUNE: _test_intune,
     config_store.CONFIG_LOGIN_DISCOVERY: _test_login_discovery,
-    config_store.CONFIG_REQUISITION_AUTO_APPROVAL: _test_auto_approval,
 }
 
 _PROVIDERS = {
@@ -1132,7 +1077,6 @@ _PROVIDERS = {
     config_store.CONFIG_LDAP: "ldap",
     config_store.CONFIG_INTUNE: "microsoft-graph",
     config_store.CONFIG_LOGIN_DISCOVERY: "login-discovery",
-    config_store.CONFIG_REQUISITION_AUTO_APPROVAL: "requisition-auto-approval",
 }
 
 

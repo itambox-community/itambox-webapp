@@ -176,8 +176,7 @@ form and in bulk edit.
 
 In addition to environment variables, administrators can create, edit, test,
 and rotate per-tenant OIDC, SAML, LDAP, login discovery, and Intune connectors
-in the in-app Admin Config UI. The install-wide requisition auto-approval
-thresholds are managed there as well. The LDAP and login-discovery connectors
+in the in-app Admin Config UI. The LDAP and login-discovery connectors
 are restricted to platform superusers (see
 [Permissions and audit logging](#permissions-and-audit-logging)); tenant
 administrators keep read access to them.
@@ -188,9 +187,6 @@ administrators keep read access to them.
   connection-test status.
 - A tenant's detail page includes an **Integrations & SSO** tab linking to that
   tenant's connectors and forms.
-- **Authentication & Integrations → Requisition Auto-Approval** configures the
-  auto-approval thresholds for the whole installation and is restricted to
-  superusers.
 
 The environment variables documented on this page remain fully supported. The
 Admin Config UI is an additional encrypted persistence path for deployments
@@ -229,11 +225,6 @@ Additional precedence rules:
   `default` entry and the deployment has a single live tenant without its own
   environment entry, that tenant uses the environment `default` entry and is
   read-only in the UI.
-- **Requisition auto-approval.** If
-  `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` (or the deprecated
-  `REQUISITION_AUTO_APPROVAL_THRESHOLDS`) is set, it overrides any UI-managed
-  thresholds. When neither variable is set, UI-managed thresholds apply; when
-  no thresholds are configured anywhere, no request is auto-approved.
 - **Login discovery.** `ITAMBOX_TENANT_LOGIN_DOMAINS` is checked first for
   every normalized domain. If no environment mapping matches, the UI-managed
   domains are consulted for live tenants whose login discovery configuration is
@@ -256,7 +247,6 @@ Fernet keyring with the `enc$` prefix. Non-secret settings are stored in
 | `ldap` | `BIND_PASSWORD` | Server URI, bind DN, search settings, group mapping, TLS and referral options |
 | `intune` | `client_secret` | Azure tenant ID, client ID, sync options, schedule settings |
 | `login_discovery` | *(none)* | Discovery method; domains are stored in a dedicated table |
-| `requisition_auto_approval` | *(none)* | `accessory` and `consumable` thresholds |
 
 Secret fields are write-only in the Admin UI. When editing an existing
 configuration, leaving a secret field blank preserves the stored ciphertext;
@@ -326,7 +316,6 @@ payload in memory without saving it:
 | **LDAP** | Superusers only (see the note above). Availability of `django-auth-ldap`, `SERVER_URI` validation (warning for plaintext `ldap://` without `START_TLS`), bind with `BIND_DN` and `BIND_PASSWORD`, and a `sizelimit=1` probe against `USER_SEARCH_BASE` that returns no user attributes or personal data. |
 | **Intune** | Required fields and the `default_status` status-label slug, an isolated OAuth2 token request that bypasses the token cache, and a `GET /deviceManagement/managedDevices?$top=1&$select=id` probe confirming `DeviceManagementManagedDevices.Read.All` consent. Saved configurations also offer **Run Dry-Run Sync**, which enqueues `sync_tenant_intune(..., dry_run=True)`. |
 | **Login discovery** | Domain normalization, rejection of public email domains, collision checks against environment entries and other tenants, verification of a usable OIDC/SAML provider matching the selected method, and a simulated login-route resolution for `probe@<domain>`. |
-| **Auto-approval** | Supported keys (`accessory`, `consumable`) and non-negative integer thresholds. |
 
 ### Login discovery in the Admin UI
 
@@ -355,7 +344,6 @@ same domain.
   `core.view_tenantintegrationconfig` for viewing). A tenant-group or role
   grant on a sibling tenant does not authorize modifying another tenant's
   authentication configuration.
-- Install-wide **Requisition Auto-Approval** requires a superuser.
 - `OIDC_GROUP_PROVIDER_ROLE_MAPPING` grants provider-staff roles and may only
   be edited by platform superusers, never by customer tenant administrators.
 - Claiming login-discovery domains through the UI is restricted to platform

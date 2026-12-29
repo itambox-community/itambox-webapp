@@ -17685,9 +17685,6 @@ msgstr "Bestanden"
 msgid "Public email provider domains cannot be claimed."
 msgstr "Domains öffentlicher E-Mail-Anbieter können nicht beansprucht werden."
 
-msgid "Requisition Auto-Approval"
-msgstr "Automatische Genehmigung von Anforderungen"
-
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -17708,9 +17705,6 @@ msgstr "Die Domain muss zum Mandanten der Konfiguration gehören."
 
 msgid "The referenced configuration does not exist."
 msgstr "Die referenzierte Konfiguration existiert nicht."
-
-msgid "This configuration type is install-wide and must not name a tenant."
-msgstr "Dieser Konfigurationstyp ist installationsweit und darf keinen Mandanten benennen."
 
 msgid "This domain is already claimed via the environment."
 msgstr "Diese Domain ist bereits über die Umgebung beansprucht."
@@ -17738,9 +17732,6 @@ msgid ""
 msgstr ""
 "Ein Datenbankeintrag für diese Konfiguration existiert, wird aber von der "
 "Umgebung überschattet und hat zur Laufzeit keine Wirkung."
-
-msgid "Accessory threshold"
-msgstr "Schwellenwert für Zubehör"
 
 msgid "Admin / Authentication & Integrations"
 msgstr "Admin / Authentifizierung & Integrationen"
@@ -17776,20 +17767,6 @@ msgstr "Authentifizierung & Integrationen"
 
 msgid "Authorization endpoint"
 msgstr "Autorisierungs-Endpunkt"
-
-msgid ""
-"Auto-approve accessory requests up to this unit count. Leave empty to "
-"disable."
-msgstr ""
-"Zubehör-Anfragen bis zu dieser Stückzahl automatisch genehmigen. Leer "
-"lassen, um zu deaktivieren."
-
-msgid ""
-"Auto-approve consumable requests up to this unit count. Leave empty to "
-"disable."
-msgstr ""
-"Verbrauchsmaterial-Anfragen bis zu dieser Stückzahl automatisch genehmigen. "
-"Leer lassen, um zu deaktivieren."
 
 msgid "Azure tenant ID"
 msgstr "Azure-Mandanten-ID"
@@ -17848,9 +17825,6 @@ msgstr "Connector-Konfiguration"
 
 msgid "Connector status per tenant"
 msgstr "Connector-Status pro Mandant"
-
-msgid "Consumable threshold"
-msgstr "Schwellenwert für Verbrauchsmaterial"
 
 msgid "Create ITAMbox assets for Intune devices that have no matching record."
 msgstr "ITAMbox-Assets für Intune-Geräte ohne passenden Datensatz anlegen."
@@ -17923,9 +17897,6 @@ msgstr "IdP-Metadaten"
 
 msgid "IdP sign key"
 msgstr "IdP-Signaturschlüssel"
-
-msgid "Install-wide configuration"
-msgstr "Installationsweite Konfiguration"
 
 msgid "Integration configuration deleted."
 msgstr "Integrationskonfiguration gelöscht."
@@ -18093,9 +18064,6 @@ msgstr "Bei erstem erfolgreichem SAML-Login einen lokalen Benutzer anlegen."
 msgid "Require group"
 msgstr "Gruppe erforderlich"
 
-msgid "Requisition auto-approval configuration saved."
-msgstr "Konfiguration zur Auto-Genehmigung von Anfragen gespeichert."
-
 msgid "Result saved to the configuration's test history."
 msgstr "Ergebnis in der Testhistorie der Konfiguration gespeichert."
 
@@ -18126,9 +18094,6 @@ msgstr ""
 
 msgid "Set an entity ID or a base URL to derive one from."
 msgstr "Setze eine Entity-ID oder eine Basis-URL, aus der eine abgeleitet wird."
-
-msgid "Set at least one threshold or disable the configuration."
-msgstr "Setze mindestens einen Schwellenwert oder deaktiviere die Konfiguration."
 
 msgid "Shadowed by the environment."
 msgstr "Von der Umgebung überschattet."
@@ -18189,12 +18154,6 @@ msgid ""
 msgstr ""
 "Diese Konfiguration wird durch die Umgebung verwaltet (%(setting)s) und ist "
 "schreibgeschützt. Entferne den Umgebungseintrag, um sie hier zu verwalten."
-
-
-msgid "This entry is read-only; remove the environment variable to manage it here."
-msgstr ""
-"Dieser Eintrag ist schreibgeschützt; entferne die Umgebungsvariable, um ihn "
-"hier zu verwalten."
 
 msgid ""
 "This soft-deletes the stored configuration and its claimed login domains. "

@@ -163,22 +163,6 @@ class TenantIntegrationConfigBoostedTests(BoostedLayoutAssertions, TenantTestMix
         )
 
 
-class IntegrationAutoApprovalBoostedTests(BoostedLayoutAssertions, TestCase):
-    """``core/integration_auto_approval.html`` (superuser-only admin page)."""
-
-    def setUp(self):
-        self.superuser = User.objects.create_superuser(
-            username="root-boosted", email="root-boosted@example.com", password="password"
-        )
-        self.client.force_login(self.superuser)
-
-    def test_auto_approval_renders_full_layout_directly_and_fragment_when_boosted(self):
-        self.check_direct_and_boosted_get(
-            reverse("integration_auto_approval"),
-            "Requisition Auto-Approval",
-        )
-
-
 class TenantAccessReportBoostedTests(BoostedLayoutAssertions, TenantTestMixin, TestCase):
     """``organization/tenants/who_has_access.html`` (per-tenant access audit)."""
 

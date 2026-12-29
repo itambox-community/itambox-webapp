@@ -1,8 +1,8 @@
 """Unified env-over-Db resolution for per-tenant integration configuration.
 
 Implements the #1258 resolution contract: the environment
-(``ITAMBOX_TENANT_*_CONFIGS``, ``ITAMBOX_TENANT_LOGIN_DOMAINS``,
-``ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS``) is authoritative and wins
+(``ITAMBOX_TENANT_*_CONFIGS`` and ``ITAMBOX_TENANT_LOGIN_DOMAINS``) is
+authoritative and wins
 **whole-entry**; database rows (``TenantIntegrationConfig`` /
 ``TenantLoginDomain``) are the fallback for entries the environment does not
 pin. Precedence is never field-level — a pinned entry completely shadows any
@@ -37,10 +37,8 @@ CONFIG_SAML = "saml"
 CONFIG_LDAP = "ldap"
 CONFIG_INTUNE = "intune"
 CONFIG_LOGIN_DISCOVERY = "login_discovery"
-CONFIG_REQUISITION_AUTO_APPROVAL = "requisition_auto_approval"
 
 PER_TENANT_CONFIG_TYPES = frozenset({CONFIG_OIDC, CONFIG_SAML, CONFIG_LDAP, CONFIG_INTUNE, CONFIG_LOGIN_DISCOVERY})
-GLOBAL_CONFIG_TYPES = frozenset({CONFIG_REQUISITION_AUTO_APPROVAL})
 
 #: Environment setting holding the per-tenant mapping for each config type.
 ENV_SETTING_BY_CONFIG_TYPE = {
@@ -63,7 +61,6 @@ SECRET_KEYS_BY_CONFIG_TYPE = {
     CONFIG_LDAP: frozenset({"BIND_PASSWORD"}),
     CONFIG_INTUNE: frozenset({"CLIENT_SECRET"}),
     CONFIG_LOGIN_DISCOVERY: frozenset(),
-    CONFIG_REQUISITION_AUTO_APPROVAL: frozenset(),
 }
 
 
@@ -194,11 +191,8 @@ def resolve(tenant_slug, config_type):
 
     Environment first — authoritative, whole-entry, and free of database
     queries when the tenant slug is pinned directly; then the database
-    fallback; then unconfigured. Install-wide types ignore ``tenant_slug``
-    and resolve through :func:`resolve_global`.
+    fallback; then unconfigured.
     """
-    if config_type in GLOBAL_CONFIG_TYPES:
-        return resolve_global(config_type)
     if config_type not in PER_TENANT_CONFIG_TYPES:
         raise ValueError(f"Unknown config type: {config_type!r}")
     mapping = env_mapping(config_type)
@@ -222,44 +216,9 @@ def resolve(tenant_slug, config_type):
     return _unconfigured(config_type, tenant_slug)
 
 
-def resolve_global(config_type):
-    """Resolve an install-wide config type (requisition auto-approval)."""
-    if config_type not in GLOBAL_CONFIG_TYPES:
-        raise ValueError(f"{config_type!r} is not an install-wide config type")
-    thresholds = getattr(settings, "ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS", None)
-    if thresholds is None:
-        # Legacy setting name kept for parity with the pre-resolver readers.
-        thresholds = getattr(settings, "REQUISITION_AUTO_APPROVAL_THRESHOLDS", None)
-    if thresholds is not None:
-        return ResolvedConfig(
-            SOURCE_ENV,
-            config_type,
-            None,
-            thresholds,
-            read_only=True,
-            env_setting="ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS",
-        )
-    row = (
-        _integration_config_model()
-        .objects.filter(config_type=config_type, enabled=True, deleted_at__isnull=True, tenant__isnull=True)
-        .first()
-    )
-    if row is not None:
-        return ResolvedConfig(SOURCE_DB, config_type, None, _row_data(row), read_only=False)
-    return _unconfigured(config_type, None)
-
-
 def is_configured(tenant_slug, config_type) -> bool:
     """Whether any effective configuration exists for (tenant slug, type)."""
     return resolve(tenant_slug, config_type).configured
-
-
-def auto_approval_thresholds():
-    """The effective auto-approval thresholds, or ``None`` when unconfigured."""
-    resolved = resolve_global(CONFIG_REQUISITION_AUTO_APPROVAL)
-    if not resolved.configured or not isinstance(resolved.data, dict):
-        return None
-    return resolved.data
 
 
 def configured_entries(config_type):

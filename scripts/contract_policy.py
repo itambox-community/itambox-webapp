@@ -338,7 +338,6 @@ REQUIRED_STATEMENTS = (
     _statement("P-N11-REHEARSAL", POLICY_DOC, "N11 reverse-or-export rehearsal"),
     _statement("P-DEFERRED-SUBSCRIPTION", POLICY_DOC, "`vendor_contract_auto_renews`"),
     _statement("P-DEFERRED-SUBSCRIPTION-2", POLICY_DOC, "removed no earlier than 2.0"),
-    _statement("P-DEFERRED-REQUISITION", POLICY_DOC, "`REQUISITION_AUTO_APPROVAL_THRESHOLDS`"),
     _statement("P-DEFERRED-SCIM", POLICY_DOC, "integer-keyed SCIM detail routes remain supported for the whole of 1.x"),
     _statement("P-RESOURCE-GRANT", POLICY_DOC, "no baseline escape"),
     _statement("P-RESOURCE-GRANT-REVIEW", POLICY_DOC, "adversarial review"),

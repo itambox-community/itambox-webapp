@@ -1012,7 +1012,6 @@ class NavigationTests(IntegrationConfigTestBase):
         group = next(g for g in ADMIN_MENU.groups if str(g.label) == "Authentication & Integrations")
         links = [item.link for item in group.items]
         self.assertIn("organization:integration_overview", links)
-        self.assertIn("integration_auto_approval", links)
 
     def test_admin_menu_item_permissions(self):
         from core.navigation.menu import ADMIN_MENU
@@ -1020,10 +1019,6 @@ class NavigationTests(IntegrationConfigTestBase):
         group = next(g for g in ADMIN_MENU.groups if str(g.label) == "Authentication & Integrations")
         overview = next(item for item in group.items if item.link == "organization:integration_overview")
         self.assertEqual(list(overview.permissions), [VIEW_PERM])
-        auto_approval = next(item for item in group.items if item.link == "integration_auto_approval")
-        self.assertIsNotNone(auto_approval.condition)
-        self.assertFalse(auto_approval.condition(self.outsider))
-        self.assertTrue(auto_approval.condition(self.superuser))
 
     def test_tenant_detail_renders_integrations_tab_for_permitted_user(self):
         self.login_alpha_admin()

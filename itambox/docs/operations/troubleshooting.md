@@ -24,8 +24,7 @@ docker compose logs --tail=200 app worker
 ```
 
 Startup-blocking conditions are loud: production refuses the insecure
-`ITAMBOX_SECRET_KEY` fallback, SQLite is rejected at settings load, and
-malformed `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` JSON aborts startup.
+`ITAMBOX_SECRET_KEY` fallback and SQLite is rejected at settings load.
 Fix those in `.env`, then restart.
 
 ## 2. Background workers and scheduled jobs

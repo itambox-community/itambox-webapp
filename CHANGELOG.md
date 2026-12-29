@@ -14,6 +14,7 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Removed
 
+- **Asset request auto-approval:** The opt-in automatic approval of low-risk accessory and consumable requests is removed ahead of the 1.4.0 release by explicit maintainer decision. The `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` setting, its deprecated unprefixed fallback `REQUISITION_AUTO_APPROVAL_THRESHOLDS`, and the **Requisition Auto-Approval** page that the Admin Config UI workpackage #1258 added are gone; asset requests now always stay pending for manual approval. Sending a request to procurement and linking it to a purchase order is unchanged, and every SSO and integration connector of the Admin Config UI keeps working. This is a recorded exception to the 1.x retention promise in the compatibility policy: deployments that set either variable must remove it from their environment, and previously stored UI-managed thresholds are discarded.
 - Removed the legacy capability-maturity registry, UI notices, and `manage.py capabilities` command.
 
 ### Fixed

@@ -66,7 +66,6 @@ class IntegrationConfigType(ChoiceSet):
     LDAP = "ldap"
     INTUNE = "intune"
     LOGIN_DISCOVERY = "login_discovery"
-    REQUISITION_AUTO_APPROVAL = "requisition_auto_approval"
 
     CHOICES = (
         (OIDC, _("OIDC"), "info"),
@@ -74,7 +73,6 @@ class IntegrationConfigType(ChoiceSet):
         (LDAP, _("LDAP"), "info"),
         (INTUNE, _("Intune"), "info"),
         (LOGIN_DISCOVERY, _("Login Discovery"), "secondary"),
-        (REQUISITION_AUTO_APPROVAL, _("Requisition Auto-Approval"), "secondary"),
     )
 
 

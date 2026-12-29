@@ -162,7 +162,6 @@ class TenantNavigationTests(TestCase):
                 "users:usergroup_list",
                 "organization:technician_quick_add",
                 "organization:integration_overview",
-                "integration_auto_approval",
                 "admin:index",
             ],
         )

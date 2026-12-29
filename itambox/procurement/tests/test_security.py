@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -708,7 +708,6 @@ class AssetRequestProcurementPermissionTests(TestCase):
             "notes": "must roll back",
         }
 
-    @override_settings(ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 3, "consumable": 5})
     def test_po_writer_without_asset_request_fulfillment_permission_cannot_link_request(self):
         self._login_to_tenant(self.user)
 
@@ -724,11 +723,7 @@ class AssetRequestProcurementPermissionTests(TestCase):
         self.asset_request.refresh_from_db()
         self.assertEqual(self.asset_request.status, RequestStatusChoices.APPROVED)
 
-    @override_settings(
-        ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-        REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-    )
-    def test_create_from_request_needs_no_threshold_configuration(self):
+    def test_create_from_request_needs_no_extra_configuration(self):
         self._login_to_tenant(self.admin)
 
         response = self.client.post(self.create_from_request_url, self._payload("PO-SEAM-NEEDS-NO-SETTING"))
@@ -740,7 +735,6 @@ class AssetRequestProcurementPermissionTests(TestCase):
         self.asset_request.refresh_from_db()
         self.assertEqual(self.asset_request.status, RequestStatusChoices.PROCUREMENT)
 
-    @override_settings(ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 3})
     def test_malformed_asset_request_id_fails_closed(self):
         self._login_to_tenant(self.admin)
         malformed_url = f"{reverse('procurement:purchaseorder_create')}?from_request=not-an-id"
@@ -749,7 +743,6 @@ class AssetRequestProcurementPermissionTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    @override_settings(ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 3})
     def test_authorized_create_from_request_commits_complete_fulfillment_graph_and_messages(self):
         self._login_to_tenant(self.admin)
 
@@ -768,11 +761,7 @@ class AssetRequestProcurementPermissionTests(TestCase):
         self.assertTrue(any("Created" in message for message in emitted_messages))
         self.assertTrue(any("Linked Purchase Order" in message for message in emitted_messages))
 
-    @override_settings(
-        ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-        REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
-    )
-    def test_purchase_order_action_shows_without_any_threshold_configuration(self):
+    def test_purchase_order_action_shows_for_approved_request(self):
         self._login_to_tenant(self.admin)
 
         response = self.client.get(reverse("assets:request_detail", kwargs={"pk": self.asset_request.pk}))

@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
                 ('deleted_at', models.DateTimeField(blank=True, db_index=True, editable=False, null=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('config_type', models.CharField(choices=[('oidc', 'OIDC'), ('saml', 'SAML'), ('ldap', 'LDAP'), ('intune', 'Intune'), ('login_discovery', 'Login Discovery'), ('requisition_auto_approval', 'Requisition Auto-Approval')], db_index=True, max_length=32, verbose_name='Config Type')),
+                ('config_type', models.CharField(choices=[('oidc', 'OIDC'), ('saml', 'SAML'), ('ldap', 'LDAP'), ('intune', 'Intune'), ('login_discovery', 'Login Discovery')], db_index=True, max_length=32, verbose_name='Config Type')),
                 ('enabled', models.BooleanField(default=True, verbose_name='Enabled')),
                 ('settings_data', models.JSONField(blank=True, default=dict, help_text='Non-secret configuration keys only; secrets belong in the encrypted secrets payload.', verbose_name='Settings')),
                 ('secrets_encrypted', models.TextField(blank=True, editable=False)),
