@@ -62,7 +62,7 @@ explicitly announced previous-line critical-fix window) are community-only.
 See [What is community-only](../policies/support.md#what-is-community-only) and
 [What response to expect](../policies/support.md#what-response-to-expect).
 
-## Login, access, and capabilities
+## Login and access
 
 ### Why does login return HTTP 429, or why does the SSO button do nothing?
 
@@ -129,8 +129,8 @@ and see [Discovery sync (Intune)](../integration/discovery-sync.md#13-running-a-
 
 ### Why can't I see or assign records across tenants?
 
-Tenant isolation and authorization are enforced, and no capability grade waives
-them. General cross-tenant access is granted through roles and
+Tenant isolation and authorization are enforced, and no feature or setting
+waives them. General cross-tenant access is granted through roles and
 `RoleGrant`/`RoleGrantScope` rows, which assign a role to a membership or user
 group with additive scope (`own`, a specific tenant, a tenant group, or all
 managed); see [RBAC basics](../usage/api-tokens-and-scim.md#rbac-basics).
@@ -143,20 +143,6 @@ platform superuser receives global scope while other superuser bindings are
 limited to their container; that special case is not a general guarantee for
 superuser access in other code paths. Policy wording and actual superuser
 scopes remain subject to maintainer reconciliation.
-
-### Why is a capability inactive, or why is its maturity badge missing?
-
-Capability state is declared per capability, not per module. Run
-`python manage.py capabilities --format json` for the authoritative capability
-key, maturity grade, activation mode, activation source, boolean `active` state,
-and `probe_error`; a probe that cannot run reports `active: false` with
-`probe_error` set to the exception type, which the table renderer displays as
-`error (<ExceptionType>)`. The compact maturity badge is supplementary evidence,
-not the source of truth: it is intentionally absent for Stable capabilities and
-for surfaces the capability registry does not own, so a missing badge does not
-mean the capability is inactive. See
-[Capability Maturity](../operations/capability-maturity.md) and
-[Capability troubleshooting](../operations/troubleshooting.md#3-a-capability-is-off-or-a-betaexperimental-badge-is-missing).
 
 ## Automation, reports, and notifications
 

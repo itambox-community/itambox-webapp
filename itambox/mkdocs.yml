@@ -60,7 +60,6 @@ nav:
   - Overview: 'index.md'
   - Installation: 'operations/installation.md'
   - Operations:
-      - Capability Maturity: 'operations/capability-maturity.md'
       - Upgrades: 'operations/upgrades.md'
       - Upgrade Qualification: 'operations/upgrade-qualification.md'
       - Release Image Policy: 'operations/release-image-policy.md'

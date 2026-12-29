@@ -3,11 +3,9 @@ from unittest.mock import patch
 from django.test import TransactionTestCase
 
 from assets.models import Manufacturer
-from core.features import STABLE
 from extras.models import AlertLog, AlertRule, NotificationChannel
 from extras.tasks.alerts import evaluate_alert_rules_task, run_alert_rule_now
 from inventory.models import Accessory, AccessoryStock
-from itambox.capabilities import ALWAYS_ON, SOURCE_ALWAYS, ActivationState, registry
 from organization.models import Location, Site, Tenant
 
 
@@ -25,19 +23,6 @@ class AlertStableInertnessTests(TransactionTestCase):
         )
         AccessoryStock.objects.create(accessory=accessory, location=location, qty=1)
         return accessory
-
-    def test_stable_alert_capability_is_active_without_configuration_rows(self):
-        self.assertEqual(AlertRule._base_manager.count(), 0)
-        self.assertEqual(NotificationChannel._base_manager.count(), 0)
-
-        capability = registry.get("alerting.rules")
-        self.assertEqual(
-            (capability.maturity, capability.activation, capability.activation_source),
-            (STABLE, ALWAYS_ON, SOURCE_ALWAYS),
-        )
-        self.assertIsNone(capability.activation_probe)
-        self.assertEqual(capability.limitations, ())
-        self.assertEqual(registry.state("alerting.rules"), ActivationState(active=True, value_present=True))
 
     @patch("extras.tasks.alerts.send_notification_to_channel")
     def test_evaluation_without_rules_creates_no_alerts_and_no_dispatch(self, sender):

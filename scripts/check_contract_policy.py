@@ -29,7 +29,6 @@ from scripts.contract_policy import (  # noqa: E402  (path bootstrap must preced
     ENUM_SOURCES,
     build_parser,
     check_all,
-    derived_capabilities,
     derived_custom_permissions,
     derived_enums,
     derived_scim_routes,
@@ -45,7 +44,6 @@ def _print_derived(root):
     for source in ENUM_SOURCES:
         print(f"{source.name} [{source.openness}/{source.contract_class}]: {list(enums[source.name])}")
     print(f"settings: {list(derived_settings(root))}")
-    print(f"capabilities: {[capability.key for capability in derived_capabilities(root)]}")
     print(f"permissions: {[f'{row.app_label}.{row.codename}' for row in derived_custom_permissions(root)]}")
     envelope = derived_webhook_envelope(root)
     print(f"webhook envelope: {list(envelope.fields)} signed with {envelope.signature_header}")

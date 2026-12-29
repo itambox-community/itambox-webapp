@@ -1,84 +1,4 @@
 {
-  "capabilities": {
-    "alerting.inbox": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Notification and alert-log records"
-    },
-    "alerting.rules": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Alert rules and notification channels"
-    },
-    "automation.webhooks": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Event rules and webhook endpoints"
-    },
-    "organization.resource_grants": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Tenant resource grants; security-critical cross-tenant stock boundary"
-    },
-    "organization.role_grants": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Role grants; security-critical authorization boundary"
-    },
-    "platform.plugins": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Plugin loading and Stable plugin API"
-    },
-    "procurement.core": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Purchase orders, order lines, contracts"
-    },
-    "procurement.requisition_seam": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Asset Request fulfillment links"
-    },
-    "reporting.curated": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Curated report catalogue"
-    },
-    "reporting.designer": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Saved report templates"
-    },
-    "reporting.scheduled": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Scheduled reports and generation archive"
-    },
-    "subscriptions.tracking": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Suppliers, subscriptions, assignments"
-    },
-    "users.scim_provisioning": {
-      "activation": "always-on",
-      "contract_class": "stable",
-      "exclusions": "none",
-      "scope": "Tenant- and provider-scoped SCIM mounts"
-    }
-  },
   "contract_policy_version": 1,
   "entry_routes": [
     "dashboard",
@@ -344,83 +264,13 @@
     },
     {
       "document": "policy",
-      "identifier": "P-BETA-ENABLED-LABELLING",
-      "text": "a release obligation on Beta enabled work, not a claim that every surface already carries it"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-BETA-ENABLED-DATA",
-      "text": "preserves the data an operator already recorded"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-BETA-ENABLED-MINOR",
-      "text": "only in a minor release, never in a patch"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-BETA-ENABLED-NOTICE",
-      "text": "one minor release of notice and an export"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-BETA-ENABLED-INACTIVE",
-      "text": "a real inactive state"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-BETA-OPT-IN-INERT",
-      "text": "inert on a fresh deployment"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-BETA-OPT-IN-ACTIVATION",
-      "text": "activation surface itself is held to the Stable standard"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-BETA-OPT-IN-WIRE",
-      "text": "must carry its own independent wire version"
-    },
-    {
-      "document": "policy",
       "identifier": "P-WIRE-V1",
       "text": "carries an explicit `schema_version`, `event_id`, `delivery_id`, `attempt`, `tenant`, `event`, `model`, `object_id`, `timestamp`, and `data` field"
     },
     {
       "document": "policy",
-      "identifier": "P-WIRE-NOT-CONTRACT-VERSION",
-      "text": "`contract_version` versions the registry declaration"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-EXPERIMENTAL-OPT-IN",
-      "text": "reached only through an explicit configuration opt-in"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-EXPERIMENTAL-CHANGE",
-      "text": "may change in any release, including a patch"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-EXPERIMENTAL-SUPPORT",
-      "text": "security fixes only"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-EXPERIMENTAL-PINNING",
-      "text": "pin the exact revision"
-    },
-    {
-      "document": "policy",
       "identifier": "P-SAFETY-FLOOR",
       "text": "N1-N11 and X1-X6 safety floors"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-SECURITY-CRITICAL",
-      "text": "security-critical marker"
     },
     {
       "document": "policy",
@@ -466,11 +316,6 @@
       "document": "policy",
       "identifier": "P-IDEMPOTENCY",
       "text": "idempotency, retry, and durable-outcome"
-    },
-    {
-      "document": "policy",
-      "identifier": "P-X2-X4-OBLIGATION",
-      "text": "X2-X4 are obligations on capability work, not claims about today"
     },
     {
       "document": "policy",
@@ -656,11 +501,6 @@
       "document": "inventory",
       "identifier": "P-INVENTORY-URL-BOUNDARY",
       "text": "namespaces are inventoried; individual route names are not"
-    },
-    {
-      "document": "inventory",
-      "identifier": "P-INVENTORY-EXCLUSIONS-PINNED",
-      "text": "records the exact declared limitation text each cell was written against"
     }
   ],
   "schema_version": 1,

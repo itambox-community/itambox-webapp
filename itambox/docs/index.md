@@ -1,6 +1,6 @@
 # ITAMbox
 
-ITAMbox records hardware assets, inventory, software licenses, SaaS subscriptions, procurement and related operational data. Access to records is scoped through the application's tenant and role controls. This documentation describes the interfaces and behaviour available in the application; the [Capability Maturity](operations/capability-maturity.md) guide lists feature status and prerequisites.
+ITAMbox records hardware assets, inventory, software licenses, SaaS subscriptions, procurement and related operational data. Access to records is scoped through the application's tenant and role controls. This documentation describes the interfaces and behaviour available in the application.
 
 ## Main areas
 
@@ -22,11 +22,11 @@ Maintain a software catalogue and license entitlements, including seats, encrypt
 
 ### SaaS subscriptions
 
-Record subscriptions, suppliers, renewal details and seat assignments. Subscription and procurement capabilities have prerequisites; see the [Capability Maturity](operations/capability-maturity.md) guide.
+Record subscriptions, suppliers, renewal details and seat assignments.
 
 ### Procurement
 
-Record purchase orders, contracts and fulfilment links. Approval, receiving and request workflows depend on the configured roles and capability status.
+Record purchase orders, contracts and fulfilment links. Approval, receiving and request workflows depend on the configured roles.
 
 ### Compliance
 
@@ -34,7 +34,7 @@ ITAMbox records custody acknowledgements and signature evidence, asset audits an
 
 ### Customisation and automation
 
-Configure custom fields, reports, alerts, webhooks and event rules. These features do not create rules, endpoints or schedules automatically. Administrators must configure and enable the relevant records; activation requirements are listed in the [Capability Maturity](operations/capability-maturity.md) guide.
+Configure custom fields, reports, alerts, webhooks and event rules. These features do not create rules, endpoints or schedules automatically; administrators configure and enable the relevant records explicitly.
 
 ### Users and authentication
 
@@ -77,6 +77,3 @@ the asset returns to `pending`.
 
 ### Context-Sensitive Help
 Views that resolve a documentation page show a help icon (`mdi-help-circle`) in the breadcrumb header. Following it opens the corresponding page of this documentation, for example the model reference for the current list or detail view. Where no page resolves, the icon links to this overview instead. The link is a convenience, not a guarantee that every view has its own page.
-
-### Capability Maturity
-Maturity is declared per capability rather than per module, so this overview grades individual capabilities rather than whole modules. The public grades — Stable, Beta, Experimental — and the activation modes of every capability are defined in the [Capability Maturity](operations/capability-maturity.md) guide.

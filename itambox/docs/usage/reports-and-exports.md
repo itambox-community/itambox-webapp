@@ -143,14 +143,11 @@ external resources, unsafe CSS, and model/dunder access are not supported.
 system reports. They are used both for on-demand report generation and as
 the basis for scheduled reports.
 
-### Stable availability
+### Availability
 
-The **Report Designer** is **Stable** and always available. Users with the
-applicable permissions can use the template list, detail, edit, preview, and
-download surfaces; no activation setting is needed. See
-[Capability Maturity](../operations/capability-maturity.md) for the declared
-grade and activation model. The curated report catalogue is a separate Stable
-capability.
+The **Report Designer** is always available to users with the applicable
+permissions across the template list, detail, edit, preview, and download
+surfaces; no activation setting is needed.
 
 ### Creating a Report Template
 
@@ -284,16 +281,13 @@ responses still carry the applicable disclosure headers. Requesting
 ## Scheduled Reports
 
 **Scheduled Reports** automatically compile a Report Template on a recurring
-schedule and deliver the result via email or notification channels. The
-capability is **Stable** and always available; the only setup it needs is a
-schedule. Deactivating a schedule pauses its delivery without deleting the
-row. Delivery depends on a running `qcluster` worker. Upgrading a deployment
-that ran with the designer flag disabled pauses schedules that were being
-skipped instead of resuming them silently; see
+schedule and deliver the result via email or notification channels. The only
+setup needed is a schedule; deactivating a schedule pauses its delivery without
+deleting the row. Delivery depends on a running `qcluster` worker. Upgrading a
+deployment that ran with the legacy designer flag disabled pauses schedules that
+were being skipped instead of resuming them silently; see
 [Updating a deployment](../operations/upgrades.md) for the transition and how
-to resume a schedule. See
-[Capability Maturity](../operations/capability-maturity.md) for the declared
-grade and activation model.
+to resume a schedule.
 
 ### Creating a Scheduled Report
 

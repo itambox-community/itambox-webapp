@@ -125,7 +125,6 @@ class ManagementCommandsTestCase(TransactionTestCase):
             "reconcile_procurement_legacy",
         }
         read_only_commands = {
-            "capabilities",
             "capture_recovery_evidence",
             "capture_schema_evidence",
             "compile_locales",

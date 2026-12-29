@@ -774,10 +774,6 @@ class PurchaseOrderActionSchemaContractTests(SimpleTestCase):
                 self.assertEqual(response.get("properties", {}).get("message", {}).get("type"), "string")
 
         for action_name in (*self.BODYLESS_ACTIONS, "receive"):
-            with self.subTest(action=action_name, contract="maturity"):
-                operation = self._operation(action_name)
-                self.assertEqual(operation.get("x-itambox-maturity"), "stable")
-
             with self.subTest(action=action_name, contract="description"):
                 description = self._operation(action_name).get("description", "").lower()
                 self.assertIn(action_name, description)

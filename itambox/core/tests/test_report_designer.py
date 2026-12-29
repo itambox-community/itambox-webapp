@@ -404,18 +404,6 @@ class ReportDesignerIssue181CoverageTests(SimpleTestCase):
         through_manager.filter.assert_called_once_with(reporttemplate_id=27)
         queryset.values_list.assert_called_once_with("tenant_id", flat=True)
 
-    def test_scheduled_reports_promotion_drops_the_row_probe_and_limitations(self):
-        """The scheduled slice is Stable/always-on; the row probe is gone."""
-        from extras import apps as extras_apps
-
-        assert not hasattr(extras_apps, "_scheduled_reports_probe")
-
-        from itambox.capabilities import registry
-
-        capability = registry.get("reporting.scheduled")
-        assert capability.activation_probe is None
-        assert capability.limitations == ()
-
     def test_report_views_cover_preview_permissions_and_rendering_seams(self):
         from core.reports.contracts import ReportPermissionDenied
 

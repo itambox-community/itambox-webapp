@@ -119,9 +119,9 @@ class InternalReferencePolicyTest(unittest.TestCase):
                         f"({pattern.pattern!r}: {match.group(0)!r})"
                     )
 
-    def test_the_readme_links_public_maturity_documentation(self):
+    def test_the_readme_has_no_capability_maturity_references(self):
         readme = REPO_README.read_text(encoding="utf-8")
-        self.assertIn("capability-maturity.md", readme)
+        self.assertNotIn("capability-maturity.md", readme)
         self.assertNotIn("capability-registry.md", readme)
 
 

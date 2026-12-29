@@ -2,7 +2,7 @@ import os
 from unittest.mock import patch
 
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from core.settings import base
 from core.settings.base import _load_tenant_json_config
@@ -48,6 +48,19 @@ class RequisitionAutoApprovalConfigTests(SimpleTestCase):
                 thresholds = loader()
         self.assertEqual(thresholds, {"accessory": 3, "consumable": 5})
         self.assertIn("deprecated", str(captured.warning).lower())
+
+    def test_legacy_django_setting_emits_the_startup_deprecation_warning(self):
+        from procurement import apps as procurement_apps
+
+        warning_hook = getattr(procurement_apps, "_warn_legacy_auto_approval_setting", None)
+        self.assertTrue(callable(warning_hook), "legacy Django-setting warning hook is missing")
+
+        with override_settings(
+            ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS=None,
+            REQUISITION_AUTO_APPROVAL_THRESHOLDS={"accessory": 2},
+        ):
+            with self.assertWarnsRegex(UserWarning, "ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS"):
+                warning_hook()
 
     def test_canonical_setting_wins_over_legacy_fallback(self):
         loader = base._load_requisition_auto_approval_thresholds
