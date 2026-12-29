@@ -65,10 +65,8 @@ class SupplierDetailView(ObjectDetailView):
         context = super().get_context_data(**kwargs)
         supplier = self.get_object()
 
-        supplier_assets = (
-            Asset.objects.for_scope(Scope.current())
-            .filter(supplier=supplier)
-            .select_related("asset_role", "asset_type", "location")
+        supplier_assets = tables.with_asset_table_relations(
+            Asset.objects.for_scope(Scope.current()).filter(supplier=supplier)
         )
         assets_table = tables.AssetTable(supplier_assets, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(assets_table)
@@ -84,6 +82,7 @@ class SupplierDetailView(ObjectDetailView):
             .filter(supplier=supplier)
             .select_related("manufacturer", "category", "tenant")
             .prefetch_related("tags")
+            .with_counts()
         )
         accessories_table = AccessoryTable(accessory_qs, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(
@@ -111,6 +110,7 @@ class SupplierDetailView(ObjectDetailView):
             .filter(supplier=supplier)
             .select_related("software", "tenant")
             .prefetch_related("tags")
+            .with_counts()
         )
         licenses_table = LicenseTable(license_qs, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(licenses_table)
