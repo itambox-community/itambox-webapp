@@ -56,7 +56,7 @@ from .forms import (
     UserPreferencesForm,
     UserProfileForm,
 )
-from .models import GroupMembership, Token, UserGroup, USER_ACCOUNT_SECURITY_PERMISSION
+from .models import USER_ACCOUNT_SECURITY_PERMISSION, GroupMembership, Token, UserGroup
 from .services import clear_workspace_session
 from .tables import UserGroupTable, UserTable
 

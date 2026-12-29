@@ -43,9 +43,7 @@ class AccountSecurityFixtures(TestCase):
         self.elevated_role_b = Role.objects.create(
             tenant=self.tenant_b, name="Elevated user admin B", permissions=list(ELEVATED_OPERATOR_PERMISSIONS)
         )
-        self.member_role = Role.objects.create(
-            tenant=self.tenant_a, name="Sec member", permissions=["users.view_user"]
-        )
+        self.member_role = Role.objects.create(tenant=self.tenant_a, name="Sec member", permissions=["users.view_user"])
 
         # change_user only, in tenant A.
         self.plain_operator = User.objects.create_user(username="plain_op", password="plain-op-pass-1")

@@ -132,9 +132,7 @@ def test_member_default_role_is_read_only_on_every_target():
 
     member = set(permissions_for_sso_role("Member"))
     write_crud = {
-        f"{app}.{action}_{model}"
-        for _key, app, model in EXPECTED_TARGETS
-        for action in ("add", "change", "delete")
+        f"{app}.{action}_{model}" for _key, app, model in EXPECTED_TARGETS for action in ("add", "change", "delete")
     }
     assert member.isdisjoint(write_crud)
     assert member.issuperset(DASHBOARD_PERMISSIONS)
