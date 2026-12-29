@@ -787,13 +787,10 @@ class LdapTestGateTests(IntegrationConfigTestBase):
         self.assertContains(response, "Constant message.")
         mock_run.assert_called_once()
 
-    def test_test_button_hidden_from_tenant_admin_on_ldap_pages(self):
+    def test_test_button_hidden_from_tenant_admin_on_ldap_detail(self):
         self.create_ldap_row(self.tenant)
         self.login_alpha_admin()
         response = self.client.get(self.detail_url(self.tenant, "ldap"))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "Test Connection")
-        response = self.client.get(self.edit_url(self.tenant, "ldap"))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Test Connection")
 
@@ -814,6 +811,84 @@ class LdapTestGateTests(IntegrationConfigTestBase):
         with patch("organization.views.integration_config_views.run_diagnostics", return_value=make_result()):
             response = self.client.post(self.conn_test_url(self.tenant, "oidc"))
         self.assertEqual(response.status_code, 200)
+
+
+class LdapConfigGateTests(IntegrationConfigTestBase):
+    """The whole LDAP connector is superuser-managed (#1319).
+
+    The saved ``SERVER_URI`` names the host and port that every outbound LDAP
+    connection targets, so editing the configuration is itself the port-scan
+    vector: a tenant admin holding the change permission could store an
+    arbitrary internal address and trigger the connection through the LDAP
+    sync job (classified errors surface in job logs and notifications) or
+    through login attempts against ``MultiTenantLDAPBackend``. Edit, delete
+    and test are therefore gated on the platform superuser; tenant admins
+    keep read access to the detail page.
+    """
+
+    def test_tenant_admin_gets_403_on_ldap_edit_get(self):
+        self.create_ldap_row(self.tenant)
+        self.login_alpha_admin()
+        response = self.client.get(self.edit_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_tenant_admin_gets_403_on_ldap_edit_post_and_nothing_is_saved(self):
+        """The port-scan vector: saving an arbitrary internal SERVER_URI."""
+        self.login_alpha_admin()
+        response = self.client.post(self.edit_url(self.tenant, "ldap"), data=LDAP_POST)
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(TenantIntegrationConfig.all_objects.filter(tenant=self.tenant, config_type="ldap").exists())
+
+    def test_tenant_admin_cannot_retarget_a_saved_ldap_row(self):
+        row = self.create_ldap_row(self.tenant)
+        self.login_alpha_admin()
+        response = self.client.post(self.edit_url(self.tenant, "ldap"), data=LDAP_POST)
+        self.assertEqual(response.status_code, 403)
+        row.refresh_from_db()
+        self.assertEqual(row.settings_data["SERVER_URI"], "ldaps://directory.alpha.example:636")
+
+    def test_tenant_admin_gets_403_on_ldap_delete(self):
+        row = self.create_ldap_row(self.tenant)
+        self.login_alpha_admin()
+        response = self.client.get(self.delete_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 403)
+        response = self.client.post(self.delete_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 403)
+        row.refresh_from_db()
+        self.assertIsNone(row.deleted_at)
+
+    def test_tenant_admin_keeps_read_access_to_ldap_detail(self):
+        self.create_ldap_row(self.tenant)
+        self.login_alpha_admin()
+        response = self.client.get(self.detail_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ldaps://directory.alpha.example:636")
+        # No mutation or probe controls are rendered for the tenant admin.
+        self.assertNotContains(response, "Test Connection")
+        self.assertNotContains(response, self.edit_url(self.tenant, "ldap"))
+        self.assertNotContains(response, self.delete_url(self.tenant, "ldap"))
+
+    def test_superuser_can_edit_ldap_config(self):
+        self.login_superuser()
+        response = self.client.post(self.edit_url(self.tenant, "ldap"), data=LDAP_POST)
+        self.assertEqual(response.status_code, 302)
+        row = TenantIntegrationConfig.objects.get(tenant=self.tenant, config_type="ldap")
+        self.assertEqual(row.settings_data["SERVER_URI"], "ldaps://10.0.0.5:636")
+
+    def test_superuser_can_delete_ldap_config(self):
+        row = self.create_ldap_row(self.tenant)
+        self.login_superuser()
+        response = self.client.post(self.delete_url(self.tenant, "ldap"))
+        self.assertEqual(response.status_code, 302)
+        row.refresh_from_db()
+        self.assertIsNotNone(row.deleted_at)
+
+    def test_other_connectors_keep_the_tenant_admin_edit(self):
+        """The gate is LDAP-specific; OIDC editing is unchanged for tenant admins."""
+        self.login_alpha_admin()
+        response = self.client.post(self.edit_url(self.tenant, "oidc"), data=OIDC_POST)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(TenantIntegrationConfig.objects.filter(tenant=self.tenant, config_type="oidc").exists())
 
 
 class LoginDiscoveryTests(IntegrationConfigTestBase):
