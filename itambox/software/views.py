@@ -58,7 +58,7 @@ class SoftwareDetailView(ObjectDetailView):
 
         # Software Licenses & Entitlements
 
-        license_qs = License.objects.for_scope(Scope.current()).filter(software=software)
+        license_qs = License.objects.for_scope(Scope.current()).filter(software=software).with_counts()
         licenses_table = LicenseTable(license_qs, request=self.request)
         licenses_table.configure(self.request)
         context["licenses_table"] = licenses_table

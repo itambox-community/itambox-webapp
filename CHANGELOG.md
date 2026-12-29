@@ -16,6 +16,10 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 - **Asset request auto-approval:** The opt-in automatic approval of low-risk accessory and consumable requests is removed ahead of the 1.4.0 release by explicit maintainer decision. The `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` setting, its deprecated unprefixed fallback `REQUISITION_AUTO_APPROVAL_THRESHOLDS`, and the **Requisition Auto-Approval** page that the Admin Config UI workpackage #1258 added are gone; asset requests now always stay pending for manual approval. Sending a request to procurement and linking it to a purchase order is unchanged, and every SSO and integration connector of the Admin Config UI keeps working. This is a recorded exception to the 1.x retention promise in the compatibility policy: deployments that set either variable must remove it from their environment, and previously stored UI-managed thresholds are discarded.
 
+### Fixed
+
+- Eliminated confirmed N+1 query hotspots on the license seat-assignment API list, the software, supplier and manufacturer detail tabs, and the bulk-receive render (per-row relation lookups replaced with bulk prefetches, `select_related` and count annotations), and pinned each surface with query-count regression tests so the query count no longer grows with the row count (#1322).
+
 ## [1.3.0] - 2026-12-23
 
 Minor release adding a one-command evaluation Compose stack and first-run setup checklist, an actionable offboarding workflow with PDF/CSV compliance exports, opt-in JSON structured logging and Prometheus `/metrics`, mandatory Valkey authentication and explicit proxy-header trust in production, and a real keyboard-driven `Cmd/Ctrl+K` command palette. Supported upgrade origin: `1.2.1`. No database migrations.

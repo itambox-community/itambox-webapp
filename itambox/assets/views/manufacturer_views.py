@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from django_tables2 import RequestConfig
@@ -20,7 +20,7 @@ from software.models import Software
 from software.tables import SoftwareTable
 
 from .. import filters, forms, tables
-from ..models import Asset, Manufacturer
+from ..models import Asset, AssetType, Manufacturer
 
 
 class ManufacturerListView(ObjectListView):
@@ -44,7 +44,16 @@ class ManufacturerListView(ObjectListView):
 
 
 class ManufacturerDetailView(ObjectDetailView):
-    queryset = Manufacturer.objects.prefetch_related("asset_types", "asset_types__assets")
+    # The asset-type tab renders manufacturer, category and tags per row; load them
+    # with the prefetched types instead of per row. The previous additional
+    # ``asset_types__assets`` prefetch loaded every asset of every type without a
+    # consumer in this view (#1322).
+    queryset = Manufacturer.objects.prefetch_related(
+        Prefetch(
+            "asset_types",
+            queryset=AssetType.objects.select_related("manufacturer", "category").prefetch_related("tags"),
+        )
+    )
 
     layout = (((Panel("info", _("Manufacturer Details")),),),)
 
@@ -57,10 +66,8 @@ class ManufacturerDetailView(ObjectDetailView):
             asset_types_table
         )
 
-        manufacturer_assets = (
-            Asset.objects.for_scope(Scope.current())
-            .filter(asset_type__manufacturer=manufacturer)
-            .select_related("asset_role", "asset_type", "location")
+        manufacturer_assets = tables.with_asset_table_relations(
+            Asset.objects.for_scope(Scope.current()).filter(asset_type__manufacturer=manufacturer)
         )
         assets_table = tables.AssetTable(manufacturer_assets, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(assets_table)
@@ -97,7 +104,9 @@ class ManufacturerDetailView(ObjectDetailView):
         comp_qs = (
             Component.objects.for_scope(Scope.current())
             .filter(manufacturer=manufacturer)
-            .select_related("category", "tenant")
+            .select_related("tenant", "manufacturer", "category")
+            .prefetch_related("tags")
+            .with_counts()
         )
         components_table = ComponentTable(comp_qs, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(components_table)
@@ -108,7 +117,9 @@ class ManufacturerDetailView(ObjectDetailView):
         acc_qs = (
             Accessory.objects.for_scope(Scope.current())
             .filter(manufacturer=manufacturer)
-            .select_related("category", "tenant")
+            .select_related("tenant", "manufacturer", "category")
+            .prefetch_related("tags")
+            .with_counts()
         )
         accessories_table = AccessoryTable(acc_qs, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(
@@ -121,7 +132,9 @@ class ManufacturerDetailView(ObjectDetailView):
         con_qs = (
             Consumable.objects.for_scope(Scope.current())
             .filter(manufacturer=manufacturer)
-            .select_related("category", "tenant")
+            .select_related("tenant", "manufacturer", "category")
+            .prefetch_related("tags")
+            .with_counts()
         )
         consumables_table = ConsumableTable(con_qs, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(
@@ -136,6 +149,10 @@ class ManufacturerDetailView(ObjectDetailView):
             .filter(manufacturer=manufacturer)
             .select_related("manufacturer")
             .prefetch_related("tags")
+            .annotate(
+                _installed_count=Count("installed_instances", distinct=True),
+                _license_count=Count("licenses", filter=Q(licenses__deleted_at__isnull=True), distinct=True),
+            )
         )
         software_table = SoftwareTable(sw_qs, request=self.request)
         RequestConfig(self.request, paginate={"per_page": get_paginate_count(self.request)}).configure(software_table)
