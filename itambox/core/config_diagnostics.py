@@ -28,6 +28,12 @@ tenant-admin-controlled payload cannot turn a dry-run into an SSRF probe.
 ``ValidationError`` from that guard is classified as an
 ``IntegrationConfigurationError`` with a constant cause type — blocked
 addresses and DNS answers never reach the UI, persisted messages or logs.
+
+The LDAP bind probe is the one non-HTTP probe whose target (host and port
+from ``SERVER_URI``) is operator-supplied; python-ldap offers no pinnable
+transport comparable to ``request_pinned``, so the UI gates that test action
+to platform superusers instead of validating the target address — blocking
+private ranges outright would break internal directory servers (#1319).
 """
 
 from __future__ import annotations

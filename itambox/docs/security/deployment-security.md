@@ -199,7 +199,9 @@ deprecated.
   the same pair is ignored. Mutations against environment-managed entries are
   rejected server-side with HTTP `409 Conflict`. Secrets of environment-managed
   entries are masked and never rendered in HTML inputs, data attributes, or
-  JavaScript. **Test Connection** stays available as a read-only diagnostic.
+  JavaScript. **Test Connection** stays available as a read-only diagnostic
+  (for LDAP the entire connector, test included, is restricted to platform
+  superusers — see **Authorization** below).
 - **Secret storage.** Secrets are separated from non-secret settings and stored
   encrypted in `TenantIntegrationConfig.secrets_encrypted` using the
   `ITAMBOX_FIELD_ENCRYPTION_KEYS` Fernet keyring (`enc$` prefix). Secret
@@ -224,7 +226,12 @@ deprecated.
   connection is pinned to the validated address, so a tenant-admin-controlled
   payload cannot turn a dry-run into an SSRF probe of internal services.
   Blocked targets surface as a generic configuration error without naming
-  internal addresses or DNS answers. Saved
+  internal addresses or DNS answers. The LDAP bind probe is the one non-HTTP
+  probe: it opens a raw TCP connection to the configured `SERVER_URI`, and
+  python-ldap offers no pinnable transport comparable to `request_pinned`, so
+  the entire LDAP connector — edit, delete, and test — is gated to platform
+  superusers instead of being address-validated (blocking private ranges
+  would break internal directory servers). Saved
   configurations that were explicitly tested have their `last_test_status`
   updated; draft payloads never do. See
   [Test Connection (dry-run)](../usage/sso-and-mfa.md#test-connection-dry-run).
@@ -248,7 +255,12 @@ deprecated.
   so permissions on a sibling tenant do not authorize changes. Install-wide
   auto-approval requires a superuser. `OIDC_GROUP_PROVIDER_ROLE_MAPPING` may
   only be edited by platform superusers. Claiming login-discovery domains
-  through the UI is restricted to platform superusers.
+  through the UI is restricted to platform superusers. The LDAP connector is
+  managed by platform superusers only (edit, delete, test): the saved
+  `SERVER_URI` targets every outbound LDAP connection — the sync job and
+  login attempts alike — so a tenant-admin edit would be a blind port-scan
+  oracle; tenant admins keep read access and can still trigger LDAP sync
+  against the operator-configured directory.
 - **Audit logging.** Every UI configuration mutation writes an `ObjectChange`
   entry with actor, timestamp, target tenant, changed non-secret settings, and
   `secrets_version` / `secrets_updated_at` deltas. `updated_at`,

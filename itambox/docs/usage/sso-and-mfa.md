@@ -148,7 +148,10 @@ successful authentication:
 In addition to environment variables, administrators can create, edit, test,
 and rotate per-tenant OIDC, SAML, LDAP, login discovery, and Intune connectors
 in the in-app Admin Config UI. The install-wide requisition auto-approval
-thresholds are managed there as well.
+thresholds are managed there as well. The LDAP and login-discovery connectors
+are restricted to platform superusers (see
+[Permissions and audit logging](#permissions-and-audit-logging)); tenant
+administrators keep read access to them.
 
 - **Authentication & Integrations → Tenant Integrations & SSO** lists the
   connectors for the tenants in the current scope. Each entry shows whether it
@@ -273,12 +276,25 @@ payload in memory without saving it:
   and the connection is pinned to the validated address, so a dry-run cannot
   be turned into a probe of internal services. Blocked targets are reported
   as a generic configuration error without naming internal addresses.
+- The **LDAP** connector is restricted to platform superusers — editing,
+  deleting, and testing. Its bind probe opens a raw TCP connection to
+  whatever host and port `SERVER_URI` names and reports classified
+  reachability, and the saved `SERVER_URI` itself targets every outbound LDAP
+  connection (the sync job and login attempts alike), so both the probe and
+  the configuration edit would otherwise turn the connector into a blind
+  port-scan oracle for any tenant admin holding the change permission.
+  Blocking private address ranges is not an option — internal directory
+  servers live exactly there — and python-ldap offers no pinnable transport,
+  so the whole connector is gated on the operator role instead of the target
+  address. Tenant admins keep read access to the configuration and can still
+  trigger LDAP sync against the operator-configured directory; the mutation
+  and test controls are hidden for everyone else.
 
 | Connector | Dry-run checks |
 |---|---|
 | **OIDC** | Required fields, signing algorithm against the JWKS or static key, optional HTTPS fetch of the discovery document with issuer match, and validation of the JWKS response as a JWK set. |
 | **SAML** | `entityid` and `base_url`, compiling the `pysaml2` service-provider config, parsing inline IdP metadata (remote metadata of environment-managed entries is fetched through the pinned transport; local files are never read during the dry-run), verifying the SSO endpoint and signing certificate, and warning when `want_assertions_signed` or `want_response_signed` is disabled. |
-| **LDAP** | Availability of `django-auth-ldap`, `SERVER_URI` validation (warning for plaintext `ldap://` without `START_TLS`), bind with `BIND_DN` and `BIND_PASSWORD`, and a `sizelimit=1` probe against `USER_SEARCH_BASE` that returns no user attributes or personal data. |
+| **LDAP** | Superusers only (see the note above). Availability of `django-auth-ldap`, `SERVER_URI` validation (warning for plaintext `ldap://` without `START_TLS`), bind with `BIND_DN` and `BIND_PASSWORD`, and a `sizelimit=1` probe against `USER_SEARCH_BASE` that returns no user attributes or personal data. |
 | **Intune** | Required fields and the `default_status` status-label slug, an isolated OAuth2 token request that bypasses the token cache, and a `GET /deviceManagement/managedDevices?$top=1&$select=id` probe confirming `DeviceManagementManagedDevices.Read.All` consent. Saved configurations also offer **Run Dry-Run Sync**, which enqueues `sync_tenant_intune(..., dry_run=True)`. |
 | **Login discovery** | Domain normalization, rejection of public email domains, collision checks against environment entries and other tenants, verification of a usable OIDC/SAML provider matching the selected method, and a simulated login-route resolution for `probe@<domain>`. |
 | **Auto-approval** | Supported keys (`accessory`, `consumable`) and non-negative integer thresholds. |
@@ -315,6 +331,11 @@ same domain.
   be edited by platform superusers, never by customer tenant administrators.
 - Claiming login-discovery domains through the UI is restricted to platform
   superusers.
+- The **LDAP** connector (`SERVER_URI`, bind credentials, search and group
+  settings) may only be edited, deleted, and tested by platform superusers,
+  never by customer tenant administrators: the saved `SERVER_URI` targets
+  every outbound LDAP connection, which would make the edit path a port-scan
+  oracle. Tenant administrators keep read access.
 - All UI configuration mutations are written to the `ObjectChange` audit log:
   actor, timestamp, target tenant and configuration type, non-secret setting
   changes, and `secrets_version` / `secrets_updated_at` deltas. The excluded
