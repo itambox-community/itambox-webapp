@@ -62,7 +62,7 @@ explicitly announced previous-line critical-fix window) are community-only.
 See [What is community-only](../policies/support.md#what-is-community-only) and
 [What response to expect](../policies/support.md#what-response-to-expect).
 
-## Login, access, and capabilities
+## Login and access
 
 ### Why does login return HTTP 429, or why does the SSO button do nothing?
 

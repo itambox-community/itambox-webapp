@@ -16,10 +16,9 @@ formats. See [Event Rule Conditions](event-rule-conditions.md) and
 > the time it takes the next worker cycle to pick up the task. For instant
 > delivery keep your worker pool responsive and monitor the task queue.
 
-> **Stability:** Webhooks and Event Rules are a **Stable** capability; the
-> envelope contract below is graded Stable. Delivery itself stays opt-in at the
-> object level — nothing is ever sent until you deliberately create and enable a
-> Webhook Endpoint and an Event Rule.
+> **Stability:** The envelope contract below is Stable. Delivery itself stays
+> opt-in at the object level — nothing is ever sent until you deliberately
+> create and enable a Webhook Endpoint and an Event Rule.
 
 ---
 

@@ -19,7 +19,7 @@ A **Label Template** defines the printable layout and dimensions of labels for t
 * **Print Preview**: Generates print sheets scaled to label dimensions.
 * **Dynamic Content**: Injects the object's label fields (for assets: tag, name, serial number, location, status) into the layout.
 
-Custom label code is a Beta print-layout feature. Only superusers can create or
+Custom label code is a print-layout feature. Only superusers can create or
 edit the global templates; rendering exposes a scalar field DTO rather than the
 Django model, uses an immutable autoescaping Jinja sandbox, and sanitizes the
 resulting HTML/CSS/resources before PDF generation.
