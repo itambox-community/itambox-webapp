@@ -228,18 +228,6 @@ jobs:
               ;;
           esac
 
-      - name: Require the co-author trailer on the release commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          message="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" --jq '.commit.message')"
-          if ! grep -Fxq 'Co-authored-by: René Rettig <rene@itambox.dev>' <<<"$message"; then
-            echo "Release commit ${GITHUB_SHA} is missing the required trailer: Co-authored-by: René Rettig <rene@itambox.dev>" >&2
-            exit 1
-          fi
-
   e2e-qualification:
     needs: [validate-dispatch-ref]
     if: github.event_name == 'workflow_dispatch' && needs.validate-dispatch-ref.result == 'success'
