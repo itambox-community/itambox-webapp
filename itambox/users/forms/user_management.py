@@ -51,16 +51,7 @@ class UserForm(TenantScopedFormMixin, forms.ModelForm):
     def __init__(self, *args, user=None, can_administer_account=None, **kwargs):
         self.request_user = user
         super().__init__(*args, **kwargs)
-        # Account-security attributes (email, is_active) are global to the
-        # account: the email is the password-reset identity and is_active blocks
-        # sign-in in every tenant, so a plain users.change_user must never
-        # authorize changing them on an existing account. The calling view
-        # computes can_administer_account with the same shared-tenant anchoring
-        # it uses for change_user; when the kwarg is absent the gate fails closed
-        # (superuser only). Provisioning a NEW account keeps both fields editable.
-        if can_administer_account is None:
-            can_administer_account = bool(user and user.is_superuser)
-        self.can_administer_account = can_administer_account
+        self.can_administer_account = self._account_security_authority(user, can_administer_account)
         # A password set on an EXISTING account replaces that account's credential,
         # and a Django password is global: it authenticates the person everywhere
         # they are a member, not only in the tenant whose role granted the
@@ -89,14 +80,7 @@ class UserForm(TenantScopedFormMixin, forms.ModelForm):
             if "can_login" in self.fields:
                 self.fields["can_login"].disabled = True
 
-        # Security check: email and is_active on an EXISTING account require the
-        # elevated account-security permission (see __init__ above). A disabled
-        # model-form field takes its initial value, so a crafted POST cannot
-        # change them either.
-        if self.instance and self.instance.pk and not self.can_administer_account:
-            for field_name in ("email", "is_active"):
-                if field_name in self.fields:
-                    self.fields[field_name].disabled = True
+        self._lock_account_security_fields()
 
         self.helper = FormHelper(self)
         self.helper.form_method = "post"
@@ -134,6 +118,35 @@ class UserForm(TenantScopedFormMixin, forms.ModelForm):
         )
         self.helper.layout = Layout(*layout_rows)
         add_standard_buttons(self.helper, self.instance, "users:user_list")
+
+    @staticmethod
+    def _account_security_authority(user, can_administer_account):
+        """Resolve whether this form may change account-security attributes.
+
+        Account-security attributes (``email`` and ``is_active``) are global to
+        the account: the email is the password-reset identity and ``is_active``
+        blocks sign-in in every tenant, so a plain ``users.change_user`` must
+        never authorize changing them on an existing account. The calling view
+        computes ``can_administer_account`` with the same shared-tenant
+        anchoring it uses for ``change_user``; when the kwarg is absent the
+        gate fails closed (superuser only). Provisioning a NEW account keeps
+        both fields editable.
+        """
+        if can_administer_account is None:
+            return bool(user and user.is_superuser)
+        return can_administer_account
+
+    def _lock_account_security_fields(self):
+        """Disable ``email``/``is_active`` on an existing account without authority.
+
+        A disabled model-form field takes its initial value, so a crafted POST
+        cannot change them either.
+        """
+        if self.can_administer_account or not (self.instance and self.instance.pk):
+            return
+        for field_name in ("email", "is_active"):
+            if field_name in self.fields:
+                self.fields[field_name].disabled = True
 
     def clean_is_superuser(self):
         is_superuser = self.cleaned_data.get("is_superuser")
