@@ -391,11 +391,20 @@ class RequestBulkReceiveView(LoginRequiredMixin, View):
     def _render_initial_formset(self, request, requests_qs):
         initial_data = []
         type_tag_seqs = {}
+        # Sequence resolution walks a multi-tier fallback chain per call; memoize it
+        # per (tenant, category) — the only inputs the chain looks at — so a batch
+        # costs one resolution per distinct key instead of per row (#1322).
+        sequence_cache = {}
+        # One deployable status lookup for the whole batch instead of one per row.
+        deployable_status = StatusLabel.objects.filter(type="deployable").first()
         for req in requests_qs:
             if not req.asset_type:
                 continue
-            dummy_asset = Asset(tenant=req.tenant, asset_type=req.asset_type)
-            seq = AssetTagSequence.resolve_sequence_for_asset(dummy_asset)
+            cache_key = (req.tenant_id, req.asset_type.category_id)
+            if cache_key not in sequence_cache:
+                dummy_asset = Asset(tenant=req.tenant, asset_type=req.asset_type)
+                sequence_cache[cache_key] = AssetTagSequence.resolve_sequence_for_asset(dummy_asset)
+            seq = sequence_cache[cache_key]
             next_tag = ""
             if seq:
                 if seq.pk not in type_tag_seqs:
@@ -404,7 +413,6 @@ class RequestBulkReceiveView(LoginRequiredMixin, View):
                 next_tag = f"{seq_obj.prefix}{current_val:0{seq_obj.zero_padding}d}"
                 type_tag_seqs[seq.pk] = (seq_obj, current_val + 1)
 
-            deployable_status = StatusLabel.objects.filter(type="deployable").first()
             initial_data.append(
                 {
                     "request_id": req.pk,
