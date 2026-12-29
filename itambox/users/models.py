@@ -99,6 +99,31 @@ class User(AbstractUser):
     # closed on an ambiguous email, and never silently merges accounts.
 
 
+#: Elevated permission guarding account-security attributes (``email`` and
+#: ``is_active``) of an existing user. Both attributes are global to the account —
+#: the email is the password-reset identity and ``is_active`` blocks sign-in in
+#: every tenant — so a plain ``users.change_user`` must never authorize changing
+#: them. Granted per tenant through roles like any other permission; superusers
+#: pass every check implicitly.
+USER_ACCOUNT_SECURITY_PERMISSION = "users.change_user_account"
+
+
+class UserAccountSecurityPermission(User):
+    """Permission anchor for :data:`USER_ACCOUNT_SECURITY_PERMISSION`.
+
+    Mirrors the :class:`core.models.PluginDiagnosticsPermission` pattern: a proxy
+    carries no table and no default CRUD permissions, it only publishes the
+    custom codename so the role form offers it as a grantable checkbox.
+    """
+
+    class Meta:
+        proxy = True
+        default_permissions = ()
+        permissions = [
+            ("change_user_account", _("Can change a user's account email and active status")),
+        ]
+
+
 class OIDCIdentity(ChangeLoggingMixin, models.Model):
     """The exact verified OIDC principal binding owned by the users domain."""
 

@@ -74,7 +74,7 @@
     "procurement.0002_cross_app_relations",
     "software.0001_baseline",
     "subscriptions.0002_cross_app_relations",
-    "users.0002_unique_constraint_names"
+    "users.0003_useraccountsecuritypermission"
   ],
   "first_party_apps": [
     "assets",
@@ -470,6 +470,7 @@
     "subscriptions.0105_subscription_renewal_reminder_cycle_date_and_more",
     "users.0001_baseline",
     "users.0002_unique_constraint_names",
+    "users.0003_useraccountsecuritypermission",
     "users.0101_user_scim_id_usergroup_external_id_usergroup_scim_id_and_more",
     "users.0102_token_updated_at",
     "users.0103_oidcidentity",
@@ -486,7 +487,7 @@
     "procurement.0002_cross_app_relations",
     "software.0001_baseline",
     "subscriptions.0002_cross_app_relations",
-    "users.0002_unique_constraint_names"
+    "users.0003_useraccountsecuritypermission"
   ],
   "recognized_states": [
     {

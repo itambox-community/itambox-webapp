@@ -24,10 +24,14 @@ class UserBulkEditTests(TestCase):
         self.admin_a = User.objects.create_user(
             username="admin_a", email="admin_a@test.com", password="password123", is_staff=True
         )
+        # Tenant A Admin. The role carries the elevated account-security
+        # permission because bulk-changing is_active requires it since #1320;
+        # these tests pin the tenant boundary and the self-lockout guards, not
+        # the permission boundary (covered by test_user_account_security.py).
         self.role_a = Role.objects.create(
             tenant=self.tenant_a,
             name="Admin",
-            permissions=["users.view_user", "users.change_user"],
+            permissions=["users.view_user", "users.change_user", "users.change_user_account"],
         )
         grant(self.admin_a, self.tenant_a, self.role_a)
 

@@ -141,6 +141,35 @@ successful authentication:
 > Set `ITAMBOX_SSO_AUTOCREATE_PRIVILEGED_ROLES=False` to disable auto-creation
 > of privileged roles entirely — group claims will fall back to Member.
 
+**Default role permission matrix** — auto-provisioned default roles carry a
+fixed permission set on every target: `Admin` receives
+`view`/`add`/`change`/`delete` plus the account-security permission
+`users.change_user_account`; `Manager` receives `view`/`add`/`change`;
+`Member` receives `view` only. All three roles additionally receive the
+personal dashboard permissions (`extras.view/add/change/delete_dashboard`).
+Write access beyond these defaults is granted deliberately through custom
+roles in the role matrix. Changing an existing user's `email` or `is_active`
+requires the elevated `users.change_user_account` permission;
+`is_superuser`, `is_staff`, `can_login`, and password changes on existing
+accounts remain superuser-only. Platform superuser and staff accounts cannot
+be administered by non-superusers at all — their `email` and `is_active`
+stay locked even for holders of the elevated permission, in the single-edit
+form and in bulk edit.
+
+> [!IMPORTANT]
+> **Upgrading from an earlier version** — default roles provisioned by earlier
+> versions keep their existing grants; no data migration rewrites them. Two
+> consequences follow deliberately:
+>
+> - **Legacy `Member` roles keep their old write grants** until a tenant
+>   tightens them manually in the role matrix (remove the write checkboxes and
+>   move operational write access to custom roles). Newly provisioned `Member`
+>   roles are read-only.
+> - **Legacy `Admin` roles do not receive `users.change_user_account`
+>   automatically.** The gate fails closed: until the permission is granted in
+>   the role matrix, only superusers can change the `email` or `is_active` of
+>   an existing account — including for holders of a legacy `Admin` role.
+
 ---
 
 ## Admin Config UI

@@ -207,6 +207,16 @@ class ObjectBulkEditView(
         )
         return HttpResponseRedirect(return_url), form
 
+    def _filter_permitted_rows(self, user, rows, model, action, selected_fields=()):
+        """Split ``rows`` into ``(permitted, skipped_count)`` for the bulk edit.
+
+        The default delegates to :func:`filter_permitted_rows`. Views whose
+        model carries no tenant anchor of its own (``User``) override this hook
+        to anchor every row at the tenants shared with the actor;
+        ``selected_fields`` tells the override which fields are being changed.
+        """
+        return filter_permitted_rows(user, rows, model, action)
+
     def post(self, request, *args, **kwargs):
         pks = request.POST.getlist("pk")
         model = self._get_model()
@@ -224,8 +234,8 @@ class ObjectBulkEditView(
 
         # Per-row change-perm enforcement (see filter_permitted_rows): the
         # dispatch gate alone is too coarse inside a multi-tenant group scope.
-        queryset, skipped = filter_permitted_rows(
-            request.user, self._get_queryset(pks, with_tenant=True), model, "change"
+        queryset, skipped = self._filter_permitted_rows(
+            request.user, self._get_queryset(pks, with_tenant=True), model, "change", selected_fields
         )
         if skipped:
             messages.warning(
