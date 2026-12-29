@@ -188,8 +188,7 @@ To confirm the symptom, see
 ## Admin Config UI and integration secrets
 
 The in-app Admin Config UI manages per-tenant OIDC, SAML, LDAP, login
-discovery, and Intune connectors, plus the install-wide requisition
-auto-approval thresholds. `.env` configuration remains supported and is never
+discovery, and Intune connectors. `.env` configuration remains supported and is never
 deprecated.
 
 - **Environment-over-UI precedence is whole-entry.** An environment entry for a
@@ -252,8 +251,7 @@ deprecated.
 - **Authorization.** Tenant-scoped write operations require the standard
   Django model permission `core.change_tenantintegrationconfig` anchored to
   the exact target tenant (viewing uses `core.view_tenantintegrationconfig`),
-  so permissions on a sibling tenant do not authorize changes. Install-wide
-  auto-approval requires a superuser. `OIDC_GROUP_PROVIDER_ROLE_MAPPING` may
+  so permissions on a sibling tenant do not authorize changes. `OIDC_GROUP_PROVIDER_ROLE_MAPPING` may
   only be edited by platform superusers. Claiming login-discovery domains
   through the UI is restricted to platform superusers. The LDAP connector is
   managed by platform superusers only (edit, delete, test): the saved

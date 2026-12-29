@@ -39,7 +39,7 @@ provider calls the mounts.
 | Mode | How it is switched on | Example in this release |
 |---|---|---|
 | Enabled by default | Part of every deployment; no action needed. | Curated Reports, Report Designer, Alerts and Notifications, Alert Rules and Channels, Webhooks and Event Rules, Purchase Orders and Contracts, Asset Request Procurement Seam, SaaS Subscriptions, SCIM Provisioning, Role Grants, Tenant Resource Grants, Plugin System |
-| Opt-in through configuration | An operator sets an environment variable / setting; takes effect on restart. | Asset Request auto-approval (`ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS`) |
+| Opt-in through configuration | An operator sets an environment variable / setting; takes effect on restart. | — (no capability in this release relies on it) |
 | Opt-in through an application object | An administrator creates or enables a record in the application. | — (no capability in this release relies on it) |
 
 A capability that is not switched on is reported as **inactive** — it keeps its

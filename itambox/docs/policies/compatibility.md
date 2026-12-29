@@ -140,10 +140,16 @@ Retained for the whole of 1.x and removed no earlier than 2.0:
 
 - the `auto_renewal` alias of `vendor_contract_auto_renews` on subscriptions, in
   the UI model, REST API, and GraphQL API;
-- the unprefixed `REQUISITION_AUTO_APPROVAL_THRESHOLDS` setting, a deprecated
-  fallback for `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS`;
 - integer-keyed SCIM detail routes (`Users/<id>`, `Groups/<id>`), which resolve
   legacy integer IDs alongside the opaque SCIM resource IDs.
+
+One recorded exception: the asset request auto-approval setting
+`ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` and its unprefixed fallback
+`REQUISITION_AUTO_APPROVAL_THRESHOLDS` are removed with 1.4.0 by explicit
+maintainer decision, ahead of the retention promised above. The 1.4.0 changelog
+entry is the announcement; deployments that set either variable must remove it,
+stored UI-managed thresholds are discarded, and asset requests stay pending for
+manual approval.
 
 ## Deprecation
 

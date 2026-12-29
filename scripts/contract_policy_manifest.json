@@ -488,11 +488,6 @@
     },
     {
       "document": "policy",
-      "identifier": "P-DEFERRED-REQUISITION",
-      "text": "`REQUISITION_AUTO_APPROVAL_THRESHOLDS`"
-    },
-    {
-      "document": "policy",
       "identifier": "P-DEFERRED-SCIM",
       "text": "integer-keyed SCIM detail routes remain supported for the whole of 1.x"
     },
@@ -689,7 +684,6 @@
     "ITAMBOX_FIELD_ENCRYPTION_KEYS",
     "ITAMBOX_API_TOKEN_PEPPERS",
     "ITAMBOX_REQUIRE_MFA",
-    "ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS",
     "ITAMBOX_REQUIRE_CUSTODY_SIGNIN",
     "ITAMBOX_ALLOW_GLOBAL_CUSTODY_TEMPLATES",
     "ITAMBOX_PLUGINS",

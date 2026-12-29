@@ -100,11 +100,10 @@ masked; **Test Connection** remains available as a read-only diagnostic
 delete, and test). See
 [Admin Config UI](../usage/sso-and-mfa.md#admin-config-ui).
 
-### Where do I configure SSO, login discovery, Intune, or auto-approval without `.env`?
+### Where do I configure SSO, login discovery, or Intune without `.env`?
 
 Use **Authentication & Integrations** in the Admin menu: **Tenant Integrations
-& SSO** lists the tenant connectors and **Requisition Auto-Approval** configures
-the install-wide thresholds (superusers only). Each tenant's detail page also
+& SSO** lists the tenant connectors. Each tenant's detail page also
 has an **Integrations & SSO** tab. The LDAP and login-discovery connectors are
 edited, deleted, and tested by platform superusers only; tenant administrators
 keep read access to them. UI-managed secrets are stored encrypted with

@@ -24,8 +24,7 @@ docker compose logs --tail=200 app worker
 ```
 
 Startup-blocking conditions are loud: production refuses the insecure
-`ITAMBOX_SECRET_KEY` fallback, SQLite is rejected at settings load, and
-malformed `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` JSON aborts startup.
+`ITAMBOX_SECRET_KEY` fallback and SQLite is rejected at settings load.
 Fix those in `.env`, then restart.
 
 ## 2. Background workers and scheduled jobs
@@ -72,8 +71,7 @@ python manage.py capabilities
 ```
 
 - **Inactive, opt-in capability** — check the activation source: the
-  configuration setting (`ITAMBOX_PLUGINS`,
-  `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS`) or the application object
+  configuration setting (`ITAMBOX_PLUGINS`) or the application object
   (active Scheduled Report row, enabled `EventRule`, active `AlertRule`). The Report Designer is always on and needs no setting. See
   [Capability Maturity](capability-maturity.md).
 - **`error` state** — the capability's probe could not run (for example the

@@ -129,38 +129,6 @@ A group summary does not imply that every originally requested unit was delivere
 These meanings do not change between single-tenant, tenant-group and
 All-accessible views.
 
-#### Auto-Approval for Low-Risk Items
-
-Automatic approval is disabled by default. When explicitly configured,
-accessory and consumable requests at or below their quantity thresholds are
-**automatically approved** on creation if sufficient stock exists:
-
-| Item Type | Example Threshold | Behaviour |
-|---|---|---|
-| Accessory | ≤ 3 units | Auto-approved if `available >= qty` |
-| Consumable | ≤ 5 units | Auto-approved if `available >= qty` |
-
-Set `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` to a JSON object such as
-`{"accessory": 3, "consumable": 5}`. Omit a category or set its threshold to
-`0` to prevent positive-quantity requests in that category from being approved
-automatically. When the setting itself is unset (the default), **no request is
-auto-approved and all requests remain pending** for manual approval. The legacy
-`REQUISITION_AUTO_APPROVAL_THRESHOLDS` name is accepted through 1.x with a
-startup deprecation warning.
-
-Thresholds can alternatively be managed in the Admin Config UI under
-**Authentication & Integrations → Requisition Auto-Approval** (superusers only;
-see [Admin Config UI](sso-and-mfa.md#admin-config-ui)). An environment value
-always takes precedence over UI-managed thresholds; when neither is configured,
-no request is auto-approved.
-
-> [!IMPORTANT]
-> Configuration errors do not fail soft. Invalid JSON, unsupported keys, or
-> boolean/negative thresholds abort startup — validate the JSON syntax before
-> deploying a change. Auto-approval is **advisory only** — it reserves no
-> stock. Capacity is enforced at fulfilment time, so a generous threshold can
-> only over-approve, never over-allocate.
-
 ### Bulk Requests (Group Requests)
 
 To request several units of one asset type as a single tracked batch, use a
@@ -389,16 +357,6 @@ but it no longer participates in overlap checks. This means:
 : The status change you attempted is not allowed by the state machine. For
   example, a denied request cannot be re-approved — create a new request
   instead. A fulfilled request cannot be cancelled — unassign the item first.
-
-**Auto-approval is not triggering**
-
-: Check that `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` (or the UI-managed
-  thresholds under **Authentication & Integrations → Requisition Auto-Approval**)
-  is configured with positive thresholds. Auto-approval only applies to
-  accessories and consumables, and only when sufficient stock is available.
-  Asset and component requests always require manual approval. The setting
-  governs automatic approval only: requests can always be sent to procurement
-  regardless of it.
 
 ### Reservations
 
