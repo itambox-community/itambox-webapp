@@ -140,9 +140,18 @@ class UserForm(TenantScopedFormMixin, forms.ModelForm):
         """Disable ``email``/``is_active`` on an existing account without authority.
 
         A disabled model-form field takes its initial value, so a crafted POST
-        cannot change them either.
+        cannot change them either. Defense in depth: platform superuser and
+        staff accounts stay locked for every non-superuser requester, even when
+        the calling view passed ``can_administer_account=True``.
         """
-        if self.can_administer_account or not (self.instance and self.instance.pk):
+        if not (self.instance and self.instance.pk):
+            return
+        if self.request_user and self.request_user.is_superuser:
+            return
+        privileged_target = bool(
+            getattr(self.instance, "is_superuser", False) or getattr(self.instance, "is_staff", False)
+        )
+        if self.can_administer_account and not privileged_target:
             return
         for field_name in ("email", "is_active"):
             if field_name in self.fields:

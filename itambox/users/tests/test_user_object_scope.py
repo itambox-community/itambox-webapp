@@ -187,7 +187,10 @@ class UserObjectScopeTests(TestCase):
                 "_apply": "true",
             },
         )
-        self.assertEqual(response.status_code, 200)
+        # The refusal happens at the per-row anchoring: every row is skipped
+        # and the view redirects with a warning instead of re-rendering the
+        # form with errors.
+        self.assertEqual(response.status_code, 302)
 
         self.target_a.refresh_from_db()
         self.target_b.refresh_from_db()
