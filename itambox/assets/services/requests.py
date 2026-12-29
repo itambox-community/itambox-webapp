@@ -362,10 +362,13 @@ def get_authorized_requests_for_bulk_receive(request_ids, user, *, lock=False):
         requests = list(
             queryset.select_related(
                 "asset_type",
+                "asset_type__category",
+                "asset_type__manufacturer",
                 "requester",
                 "asset",
                 "assigned_location",
                 "source_location",
+                "tenant",
             )
         )
     if len(requests) != len(ids):
@@ -386,10 +389,13 @@ def resolve_requests_for_bulk_receipt(request_ids, user):
         .filter(parent_id__in=group_ids, deleted_at__isnull=True)
         .select_related(
             "asset_type",
+            "asset_type__category",
+            "asset_type__manufacturer",
             "requester",
             "asset",
             "assigned_location",
             "source_location",
+            "tenant",
         )
     )
     _require_bulk_receive_permission(user, child_requests)
