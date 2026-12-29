@@ -389,7 +389,7 @@ class AssetRequest(JournalingMixin, TaggableMixin, ChangeLoggingMixin, BaseModel
 
         constraints = [
             models.CheckConstraint(
-                check=(
+                condition=(
                     (
                         models.Q(assigned_user__isnull=True)
                         & models.Q(assigned_location__isnull=True)
@@ -414,7 +414,7 @@ class AssetRequest(JournalingMixin, TaggableMixin, ChangeLoggingMixin, BaseModel
                 name="at_most_one_request_target",
             ),
             models.CheckConstraint(
-                check=(
+                condition=(
                     (
                         models.Q(component__isnull=True)
                         & models.Q(accessory__isnull=True)

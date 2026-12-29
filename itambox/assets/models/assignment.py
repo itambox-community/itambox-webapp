@@ -139,7 +139,7 @@ class AssetAssignment(SoftDeleteMixin, JournalingMixin, TaggableMixin, ChangeLog
                 name="unique_open_loan_per_maintenance",
             ),
             models.CheckConstraint(
-                check=(
+                condition=(
                     models.Q(assigned_user__isnull=False, assigned_location__isnull=True, assigned_asset__isnull=True)
                     | models.Q(assigned_user__isnull=True, assigned_location__isnull=False, assigned_asset__isnull=True)
                     | models.Q(assigned_user__isnull=True, assigned_location__isnull=True, assigned_asset__isnull=False)

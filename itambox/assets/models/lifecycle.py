@@ -177,7 +177,7 @@ class AssetDisposal(FileAttachmentMixin, JournalingMixin, SoftDeleteMixin, Chang
             # Cancellation state is coherent: a cancelled row names actor and
             # reason, an active row has neither.
             models.CheckConstraint(
-                check=(
+                condition=(
                     (
                         models.Q(cancelled_at__isnull=False, cancelled_by__isnull=False)
                         & ~models.Q(cancellation_reason="")
@@ -324,7 +324,7 @@ class Warranty(JournalingMixin, SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
         verbose_name_plural = _("Warranties")
         constraints = [
             models.CheckConstraint(
-                check=models.Q(end_date__gte=models.F("start_date")),
+                condition=models.Q(end_date__gte=models.F("start_date")),
                 name="warranty_end_date_gte_start_date",
             ),
         ]
