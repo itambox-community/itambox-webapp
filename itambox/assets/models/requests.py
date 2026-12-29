@@ -4,11 +4,9 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from assets.choices import RequestStatusChoices
-from core import config_store
 from core.managers import ExplicitScopeAllObjectsManager, ExplicitScopeSoftDeleteManager, Scope, get_current_tenant
 from core.mixins import JournalingMixin, SoftDeleteMixin, TaggableMixin
 from core.models import BaseModel, ChangeLoggingMixin
@@ -371,43 +369,6 @@ class AssetRequest(JournalingMixin, TaggableMixin, ChangeLoggingMixin, BaseModel
 
         if not self.tenant:
             self.tenant = get_current_tenant()
-
-        # Auto-approval check for Accessories and Consumables.
-
-        # NOTE: auto-approval is advisory — it reserves no stock. Capacity is
-
-        # enforced at fulfilment, so a generous (or malformed) threshold here can
-
-        # only over-approve, never over-allocate.
-
-        if not self.pk and self.status == RequestStatusChoices.PENDING:
-            thresholds = config_store.auto_approval_thresholds()
-
-            if thresholds and self.accessory:
-                max_qty = thresholds.get("accessory", 0)
-
-                if self.qty <= max_qty and self.accessory.available >= self.qty:
-                    self.status = RequestStatusChoices.APPROVED
-
-                    self.response_date = timezone.now()
-
-                    self.response_notes = (
-                        "Automatically approved because the quantity is within the configured threshold "
-                        "and sufficient stock is available."
-                    )
-
-            elif thresholds and self.consumable:
-                max_qty = thresholds.get("consumable", 0)
-
-                if self.qty <= max_qty and self.consumable.available >= self.qty:
-                    self.status = RequestStatusChoices.APPROVED
-
-                    self.response_date = timezone.now()
-
-                    self.response_notes = (
-                        "Automatically approved because the quantity is within the configured threshold "
-                        "and sufficient stock is available."
-                    )
 
         self.full_clean()
 

@@ -946,7 +946,7 @@ class EmailSettings(ChangeLoggingMixin, BaseModel):
 
 
 class TenantIntegrationConfig(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
-    """Encrypted per-tenant (or install-wide) integration configuration (#1258).
+    """Encrypted per-tenant integration configuration (#1258).
 
     Runtime consumers resolve these rows through ``core.config_store`` together
     with the authoritative environment mappings (``ITAMBOX_TENANT_*_CONFIGS``
@@ -980,7 +980,6 @@ class TenantIntegrationConfig(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
             IntegrationConfigType.LOGIN_DISCOVERY,
         }
     )
-    GLOBAL_CONFIG_TYPES = frozenset({IntegrationConfigType.REQUISITION_AUTO_APPROVAL})
 
     tenant = models.ForeignKey(
         to="organization.Tenant",
@@ -1038,8 +1037,6 @@ class TenantIntegrationConfig(ChangeLoggingMixin, SoftDeleteMixin, BaseModel):
         super().clean()
         if self.config_type in self.PER_TENANT_CONFIG_TYPES and self.tenant_id is None:
             raise ValidationError({"tenant": _("A tenant is required for this configuration type.")})
-        if self.config_type in self.GLOBAL_CONFIG_TYPES and self.tenant_id is not None:
-            raise ValidationError({"tenant": _("This configuration type is install-wide and must not name a tenant.")})
         if self.config_type == IntegrationConfigType.SAML:
             # Defense in depth behind the Admin Config UI form: a database row is
             # handed to pysaml2 at login time, so its metadata must be an

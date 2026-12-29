@@ -1,7 +1,4 @@
-import warnings as py_warnings
-
 from django.apps import AppConfig
-from django.conf import settings
 
 from itambox.capabilities import (
     ALWAYS_ON,
@@ -14,25 +11,11 @@ from itambox.capabilities import (
 )
 
 
-def _warn_legacy_auto_approval_setting():
-    canonical = getattr(settings, "ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS", None)
-    legacy = getattr(settings, "REQUISITION_AUTO_APPROVAL_THRESHOLDS", None)
-    if canonical is None and legacy is not None:
-        py_warnings.warn(
-            "REQUISITION_AUTO_APPROVAL_THRESHOLDS is deprecated; configure "
-            "ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS instead. "
-            "The legacy fallback will be removed in ITAMbox 2.0.",
-            UserWarning,
-            stacklevel=2,
-        )
-
-
 class ProcurementConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "procurement"
 
     def ready(self):
-        _warn_legacy_auto_approval_setting()
         self._register_capabilities()
         self._register_archive_handlers()
 

@@ -1,7 +1,7 @@
 """Admin Config UI form machinery for integration configuration (#1258 WP3).
 
 The base form implements the write-only secret contract shared by every
-per-tenant connector form and the install-wide auto-approval form:
+per-tenant connector form:
 
 - secret inputs are never re-rendered (``render_value=False``); a blank secret
   input preserves the stored ciphertext, a typed value rotates it, and an
@@ -169,33 +169,3 @@ class IntegrationConfigFormBase(forms.Form):
         for key in list(merged):
             if key.upper() == name.upper():
                 del merged[key]
-
-
-class RequisitionAutoApprovalForm(IntegrationConfigFormBase):
-    """Install-wide requisition auto-approval thresholds (superuser-only).
-
-    Thresholds are non-negative integers; an absent key means no auto-approval
-    for that object type, mirroring the environment contract
-    (``ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS``).
-    """
-
-    config_type = config_store.CONFIG_REQUISITION_AUTO_APPROVAL
-
-    accessory = forms.IntegerField(
-        required=False,
-        min_value=0,
-        label=_("Accessory threshold"),
-        help_text=_("Auto-approve accessory requests up to this unit count. Leave empty to disable."),
-    )
-    consumable = forms.IntegerField(
-        required=False,
-        min_value=0,
-        label=_("Consumable threshold"),
-        help_text=_("Auto-approve consumable requests up to this unit count. Leave empty to disable."),
-    )
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("enabled") and _is_empty(cleaned.get("accessory")) and _is_empty(cleaned.get("consumable")):
-            self.add_error("accessory", _("Set at least one threshold or disable the configuration."))
-        return cleaned

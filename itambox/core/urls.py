@@ -32,7 +32,6 @@ from core.auth.oidc import TenantOIDCAuthorizeView, TenantOIDCCallbackView
 from core.schema import schema
 from core.views.auth import ITAMboxLoginView, LoginDiscoveryView, TenantSamlAcsView, TenantSamlLoginView
 from core.views.graphql import PrivateGraphQLView
-from core.views.integration_config import IntegrationAutoApprovalTestView, IntegrationAutoApprovalView
 from core.views.mfa import MFASetupView
 from extras.attachment_views import (
     FileAttachmentDeleteView,
@@ -89,13 +88,6 @@ urlpatterns = [
     path("accounts/", include("django.contrib.auth.urls")),
     # MFA gate (TOTP) for local-password logins; the OTP middleware redirects here.
     path("accounts/mfa/", MFASetupView.as_view(), name="mfa_setup"),
-    # Install-wide integration configuration (superuser-only Admin Config UI)
-    path("integrations/auto-approval/", IntegrationAutoApprovalView.as_view(), name="integration_auto_approval"),
-    path(
-        "integrations/auto-approval/test/",
-        IntegrationAutoApprovalTestView.as_view(),
-        name="integration_auto_approval_test",
-    ),
     path("", dashboard_views.DashboardView.as_view(), name="dashboard"),  # Root dashboard (extras owns dashboards)
     # Search Path
     path("search/", SearchView.as_view(), name="search"),
