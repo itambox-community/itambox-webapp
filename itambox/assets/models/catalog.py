@@ -438,7 +438,7 @@ class Supplier(CustomFieldDataMixin, AutoSlugMixin, StandardModel, SoftDeleteMix
         verbose_name_plural = _("Suppliers")
         constraints = [
             models.CheckConstraint(
-                check=models.Q(tenant__isnull=True) | models.Q(tenant_group__isnull=True),
+                condition=models.Q(tenant__isnull=True) | models.Q(tenant_group__isnull=True),
                 name="supplier_tenant_or_group",
             ),
             models.UniqueConstraint(

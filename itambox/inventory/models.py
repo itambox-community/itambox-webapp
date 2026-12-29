@@ -677,7 +677,7 @@ class ComponentAllocation(AbstractAssignment):
         verbose_name_plural = _("Component Allocations")
         constraints = [
             CheckConstraint(
-                check=(
+                condition=(
                     Q(assigned_holder__isnull=False, assigned_location__isnull=True, assigned_asset__isnull=True)
                     | Q(assigned_holder__isnull=True, assigned_location__isnull=False, assigned_asset__isnull=True)
                     | Q(assigned_holder__isnull=True, assigned_location__isnull=True, assigned_asset__isnull=False)
@@ -732,7 +732,7 @@ class AccessoryAssignment(AbstractAssignment):
         verbose_name_plural = _("Accessory Assignments")
         constraints = [
             CheckConstraint(
-                check=(
+                condition=(
                     Q(assigned_holder__isnull=False, assigned_location__isnull=True, assigned_asset__isnull=True)
                     | Q(assigned_holder__isnull=True, assigned_location__isnull=False, assigned_asset__isnull=True)
                     | Q(assigned_holder__isnull=True, assigned_location__isnull=True, assigned_asset__isnull=False)
@@ -782,7 +782,7 @@ class ConsumableAssignment(AbstractAssignment):
         verbose_name_plural = _("Consumable Consumptions")
         constraints = [
             CheckConstraint(
-                check=(
+                condition=(
                     Q(assigned_holder__isnull=False, assigned_location__isnull=True, assigned_asset__isnull=True)
                     | Q(assigned_holder__isnull=True, assigned_location__isnull=False, assigned_asset__isnull=True)
                     | Q(assigned_holder__isnull=True, assigned_location__isnull=True, assigned_asset__isnull=False)
@@ -923,7 +923,7 @@ class KitItem(SoftDeleteMixin, ChangeLoggingMixin, BaseModel):
         verbose_name_plural = _("Kit Items")
         constraints = [
             CheckConstraint(
-                check=(
+                condition=(
                     Q(
                         asset_type__isnull=False,
                         accessory__isnull=True,
