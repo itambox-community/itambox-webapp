@@ -11,7 +11,7 @@
       "procurement.0002_cross_app_relations",
       "software.0001_baseline",
       "subscriptions.0002_cross_app_relations",
-      "users.0002_unique_constraint_names"
+      "users.0003_useraccountsecuritypermission"
     ],
     "edges": [
       [
@@ -389,6 +389,10 @@
       [
         "users.0001_baseline",
         "users.0002_unique_constraint_names"
+      ],
+      [
+        "users.0002_unique_constraint_names",
+        "users.0003_useraccountsecuritypermission"
       ]
     ],
     "leaves": [
@@ -399,7 +403,7 @@
       "inventory.0003_normalize_component_specs",
       "procurement.0002_cross_app_relations",
       "subscriptions.0002_cross_app_relations",
-      "users.0002_unique_constraint_names"
+      "users.0003_useraccountsecuritypermission"
     ],
     "nodes": [
       "assets.0001_baseline",
@@ -447,7 +451,8 @@
       "subscriptions.0001_baseline",
       "subscriptions.0002_cross_app_relations",
       "users.0001_baseline",
-      "users.0002_unique_constraint_names"
+      "users.0002_unique_constraint_names",
+      "users.0003_useraccountsecuritypermission"
     ],
     "roots": [
       "assets.0001_baseline",
@@ -1929,6 +1934,37 @@
       "replaces_count": 0,
       "reviewed_semantics": "Renames hash-suffixed scim_id unique constraints created by earlier prereleases to the canonical name a fresh install gets; idempotent.",
       "run_before": []
+    },
+    {
+      "dependencies": [
+        "users.0002_unique_constraint_names"
+      ],
+      "id": "users.0003_useraccountsecuritypermission",
+      "operations": {
+        "BtreeGistExtension": {
+          "count": 0
+        },
+        "RunPython": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "RunSQL": {
+          "with_noop_reverse": 0,
+          "with_reverse": 0,
+          "without_reverse": 0
+        },
+        "SeparateDatabaseAndState": {
+          "count": 0
+        },
+        "TrigramExtension": {
+          "count": 0
+        }
+      },
+      "path": "itambox/users/migrations/0003_useraccountsecuritypermission.py",
+      "replaces_count": 0,
+      "reviewed_semantics": null,
+      "run_before": []
     }
   ],
   "replaced_ids": [
@@ -2333,7 +2369,7 @@
   "schema_version": 5,
   "summary": {
     "apps": 11,
-    "migrations": 46,
+    "migrations": 47,
     "replaced_identities": 397,
     "replacing_migrations": 28,
     "reviewed_custom_migrations": 14

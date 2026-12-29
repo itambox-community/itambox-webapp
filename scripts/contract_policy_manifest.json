@@ -293,7 +293,8 @@
     "core.change_recyclebin",
     "core.delete_recyclebin",
     "procurement.receive_purchaseorder",
-    "procurement.approve_purchaseorder"
+    "procurement.approve_purchaseorder",
+    "users.change_user_account"
   ],
   "required_statements": [
     {

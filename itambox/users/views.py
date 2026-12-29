@@ -56,7 +56,7 @@ from .forms import (
     UserPreferencesForm,
     UserProfileForm,
 )
-from .models import GroupMembership, Token, UserGroup
+from .models import USER_ACCOUNT_SECURITY_PERMISSION, GroupMembership, Token, UserGroup
 from .services import clear_workspace_session
 from .tables import UserGroupTable, UserTable
 
@@ -608,6 +608,33 @@ class UserObjectScopeMixin:
             for tenant in Tenant.objects.filter(pk__in=shared_ids, deleted_at__isnull=True)
         )
 
+    def can_administer_account(self, target):
+        """Whether the requester may change account-security attributes of ``target``.
+
+        Anchored exactly like :meth:`has_permission`: the elevated
+        account-security permission must be held in a tenant shared between the
+        requester's workspace scope and the target's memberships, so authority
+        gained in one tenant never authorizes an edit anchored in another.
+        Platform superuser and staff accounts are never administrable by a
+        non-superuser: their email is a platform credential (the password-reset
+        identity) and deactivating them would lock out operational access.
+        """
+        user = self.request.user
+        if user.is_superuser:
+            return True
+        if target is None or getattr(target, "pk", None) is None:
+            return False
+        if getattr(target, "is_superuser", False) or getattr(target, "is_staff", False):
+            return False
+        shared_ids = _shared_membership_tenant_ids(target, self.get_scope_tenant_ids())
+        if not shared_ids:
+            return False
+        # unscoped-objects: checks per-tenant permission across shared_ids between actor and target user
+        return any(
+            user.has_perm(USER_ACCOUNT_SECURITY_PERMISSION, obj=tenant)
+            for tenant in Tenant.objects.filter(pk__in=shared_ids, deleted_at__isnull=True)
+        )
+
 
 class UserListView(ObjectListView):
     queryset = User.objects.all()
@@ -627,7 +654,66 @@ class UserBulkEditView(ObjectBulkEditView):
     template_name = "generic/object_bulk_edit.html"
 
     def _get_bulk_edit_form(self, data=None, model=None):
-        return self.form_class(data, model=model, request_user=self.request.user)
+        return self.form_class(
+            data,
+            model=model,
+            request_user=self.request.user,
+            can_administer_account=self._can_administer_accounts(),
+        )
+
+    def _can_administer_accounts(self):
+        """Form-level account-security flag for the bulk path (coarse by design).
+
+        This ambient flag only decides whether the bulk form offers the
+        ``is_active`` field at all — it never authorizes a row. The per-row
+        enforcement lives in :meth:`_filter_permitted_rows`, which anchors every
+        row at the live tenants shared between the actor's workspace scope and
+        the row's memberships; the ambient group-union gate used here would
+        otherwise let a permission held in one tenant of a group scope mutate
+        rows anchored in a sibling tenant.
+        """
+        user = self.request.user
+        return bool(user.is_superuser or user.has_perm(USER_ACCOUNT_SECURITY_PERMISSION))
+
+    def _filter_permitted_rows(self, user, rows, model, action, selected_fields=()):
+        """Anchor every row at the live tenants shared with the actor.
+
+        ``User`` carries no ``tenant`` field, so the generic per-row check
+        falls back to the ambient gate: under a tenant-group scope it passes
+        when the permission is held in ANY accessible tenant of the subtree,
+        while the scoped queryset spans EVERY accessible tenant there. Anchor
+        each row like ``UserObjectScopeMixin`` instead: the actor must hold
+        ``change_user`` in a live tenant shared between their workspace scope
+        and the row's memberships — plus the elevated account-security
+        permission in a shared tenant when ``is_active`` is being changed.
+        Platform superuser and staff rows are never mutable by a non-superuser.
+        """
+        if user.is_superuser:
+            return list(rows), 0
+        scope_ids = _user_scope_tenant_ids(user)
+        change_perm = f"{model._meta.app_label}.{action}_{model._meta.model_name}"
+        needs_account_security = "is_active" in selected_fields
+        permitted, skipped = [], 0
+        for row in rows:
+            if getattr(row, "is_superuser", False) or getattr(row, "is_staff", False):
+                skipped += 1
+                continue
+            shared_ids = _shared_membership_tenant_ids(row, scope_ids)
+            if not shared_ids:
+                skipped += 1
+                continue
+            # unscoped-objects: per-row check anchored at the live shared tenants between actor and target user
+            shared_tenants = Tenant.objects.filter(pk__in=shared_ids, deleted_at__isnull=True)
+            if not any(user.has_perm(change_perm, obj=tenant) for tenant in shared_tenants):
+                skipped += 1
+                continue
+            if needs_account_security and not any(
+                user.has_perm(USER_ACCOUNT_SECURITY_PERMISSION, obj=tenant) for tenant in shared_tenants
+            ):
+                skipped += 1
+                continue
+            permitted.append(row)
+        return permitted, skipped
 
     def _get_queryset(self, pks, *, with_tenant=False):
         qs = super()._get_queryset(pks, with_tenant=with_tenant)
@@ -733,6 +819,7 @@ class UserEditView(UserObjectScopeMixin, ObjectEditView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
+        kwargs["can_administer_account"] = self.can_administer_account(getattr(self, "object", None))
         return kwargs
 
 

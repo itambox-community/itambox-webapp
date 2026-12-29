@@ -2571,6 +2571,9 @@ msgstr "Kann Papierkorb anzeigen"
 msgid "Can view plugin diagnostics"
 msgstr "Kann Plugin-Diagnosen ansehen"
 
+msgid "Can change a user's account email and active status"
+msgstr "Kann E-Mail-Adresse und Aktivierungsstatus eines Benutzers ändern"
+
 msgid "Can restore from Recycle Bin"
 msgstr "Kann aus dem Papierkorb wiederherstellen"
 
@@ -9794,6 +9797,9 @@ msgstr "Nur Superuser können den Superuser-Status vergeben."
 
 msgid "Only superusers can grant staff status."
 msgstr "Nur Superuser können den Mitarbeiter-Status vergeben."
+
+msgid "Only users holding the account security permission can change the active status."
+msgstr "Nur Benutzer mit der Konto-Sicherheitsberechtigung können den Aktivierungsstatus ändern."
 
 msgid "Items Per Page"
 msgstr "Einträge pro Seite"

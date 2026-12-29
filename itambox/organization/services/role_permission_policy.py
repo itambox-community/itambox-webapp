@@ -9,6 +9,7 @@ from django.apps import apps
 from django.contrib.auth.models import Permission
 
 from itambox.registry import registry
+from users.models import USER_ACCOUNT_SECURITY_PERMISSION
 
 CustomerRoleName: TypeAlias = Literal["Admin", "Manager", "Member"]
 
@@ -96,6 +97,30 @@ DASHBOARD_SSO_PERMISSIONS = frozenset(
 )
 DASHBOARD_CODENAMES = DASHBOARD_SSO_PERMISSIONS
 
+#: CRUD actions each SSO-provisioned default role receives on every active
+#: permission target. Member is deliberately read-only: JIT provisioning assigns
+#: it as the fallback role when no privileged group claim matches, so the default
+#: must not convey write access. This also closes the escalation chains that
+#: ``add`` alone would leave open (add_role + add_membership + add_rolegrant
+#: grants oneself any permission set). Tenants grant operational write access
+#: deliberately through custom roles in the role matrix.
+SSO_ROLE_ACTIONS: dict[CustomerRoleName, tuple[str, ...]] = {
+    "Admin": ("view", "add", "change", "delete"),
+    "Manager": ("view", "add", "change"),
+    "Member": ("view",),
+}
+
+#: Non-CRUD permissions each default role receives beyond the target matrix and
+#: the personal dashboard set. Account-security attributes (a user's email and
+#: active status) are owner-level capabilities: only the Admin default carries
+#: them. Manager keeps ``change_user`` for ordinary profile fields, and tenants
+#: can delegate the elevated permission to any custom role via the role form.
+SSO_ROLE_EXTRA_PERMISSIONS: dict[CustomerRoleName, frozenset[str]] = {
+    "Admin": frozenset({USER_ACCOUNT_SECURITY_PERMISSION}),
+    "Manager": frozenset(),
+    "Member": frozenset(),
+}
+
 
 def active_role_permission_targets() -> tuple[RolePermissionTarget, ...]:
     """Return core targets and the targets declared by active plugins."""
@@ -122,15 +147,12 @@ def active_role_permission_targets() -> tuple[RolePermissionTarget, ...]:
 def permissions_for_sso_role(role_name: CustomerRoleName) -> list[str]:
     """Return live CRUD and Dashboard permissions for one SSO role."""
 
-    actions = {
-        "Admin": ("view", "add", "change", "delete"),
-        "Manager": ("view", "add", "change"),
-        "Member": ("view", "add", "change"),
-    }.get(role_name, ())
+    actions = SSO_ROLE_ACTIONS.get(role_name, ())
     candidates = {
         f"{target.app}.{action}_{target.model}" for target in active_role_permission_targets() for action in actions
     }
     candidates.update(DASHBOARD_SSO_PERMISSIONS)
+    candidates.update(SSO_ROLE_EXTRA_PERMISSIONS.get(role_name, frozenset()))
     live = {
         f"{app_label}.{codename}"
         for app_label, codename in Permission.objects.values_list("content_type__app_label", "codename")
