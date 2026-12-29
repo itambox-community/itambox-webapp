@@ -4,7 +4,6 @@ from django.utils.translation import gettext_lazy as _
 
 from core.managers import Scope
 from core.tenant_scope import accessible_tenant_ids, tenant_model
-from itambox.capabilities import registry
 from itambox.registry import registry as model_registry
 
 from . import Menu, MenuGroup, MenuItem, MenuItemButton, get_model_buttons, get_model_item
@@ -119,16 +118,6 @@ def can_manage_user_groups(user):
         user.has_perm("users.add_usergroup", obj=tenant) or user.has_perm("users.change_usergroup", obj=tenant)
         for tenant in Tenant._base_manager.filter(pk__in=ids, deleted_at__isnull=True)
     )
-
-
-def _report_designer_active(_user):
-    """Keep designer navigation in lock-step with its route capability gate."""
-    return registry.is_active("reporting.designer")
-
-
-def _reporting_scheduled_active(_user):
-    """Keep scheduled-report navigation in lock-step with its route capability gate."""
-    return registry.is_active("reporting.scheduled")
 
 
 ORG_MENU = Menu(
@@ -439,7 +428,6 @@ MONITORING_MENU = Menu(
                     link="extras:scheduledreport_list",
                     link_text=_("Scheduled Reports"),
                     permissions=["extras.view_scheduledreport"],
-                    condition=_reporting_scheduled_active,
                     buttons=(
                         MenuItemButton(
                             link="extras:scheduledreport_create",
@@ -453,7 +441,6 @@ MONITORING_MENU = Menu(
                     link="extras:reporttemplate_list",
                     link_text=_("Report Templates"),
                     permissions=["extras.view_reporttemplate"],
-                    condition=_report_designer_active,
                     buttons=(
                         MenuItemButton(
                             link="extras:reporttemplate_create",

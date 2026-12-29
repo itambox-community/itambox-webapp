@@ -8,9 +8,9 @@ visible in a review of the document alone:
   becomes a tenth, an ``ITAMBOX_*`` setting is renamed, a SCIM route changes
   shape -- and the published promise silently describes a product that no longer
   exists.
-* **A new surface arrives unpublished.** A custom permission codename or a
-  capability registered from an ``AppConfig`` that nobody added to the inventory
-  is an external contract with no declared class.
+* **A new surface arrives unpublished.** A custom permission codename or setting
+  that nobody added to the inventory is an external contract with no reviewed
+  record.
 * **The wording quietly weakens a safety floor.** A sentence that reads as
   though Beta, a superuser, or a hidden view may cross the tenant boundary is a
   security regression published as documentation.
@@ -56,29 +56,6 @@ FOUR_SUBSCRIPTION_STATUSES = (
     "cancelled",
     "expired",
 )
-
-
-def declared(key, maturity, activation, security_critical=False, limitations=("a declared limitation",)):
-    """A registry declaration, built in one place so its shape can evolve."""
-    return policy.DeclaredCapability(
-        key=key,
-        maturity=maturity,
-        activation=activation,
-        security_critical=security_critical,
-        limitations=tuple(limitations),
-    )
-
-
-def compare_capabilities(derived, documented, reviewed=None):
-    """``compare_capabilities`` against the reviewed limitation text a test declares.
-
-    Passing the reviewed text explicitly keeps a fixture from failing ``C-CAP5``
-    for the unrelated reason that a made-up capability key is not in the real
-    module constant.
-    """
-    if reviewed is None:
-        reviewed = {capability.key: capability.limitations for capability in derived}
-    return policy.compare_capabilities(derived, documented, reviewed_limitations=reviewed)
 
 
 class DerivationEnumTests(unittest.TestCase):
@@ -200,23 +177,6 @@ class DerivationSurfaceTests(unittest.TestCase):
             },
         )
 
-    def test_every_registered_capability_is_derived_from_its_app_config(self):
-        capabilities = policy.derived_capabilities(REPO_ROOT)
-        self.assertEqual(len(capabilities), 13)
-        by_key = {capability.key: capability for capability in capabilities}
-        self.assertEqual(by_key["organization.role_grants"].security_critical, True)
-        self.assertEqual(by_key["organization.resource_grants"].security_critical, True)
-        self.assertEqual(by_key["platform.plugins"].maturity, "stable")
-        self.assertEqual(by_key["platform.plugins"].activation, "always-on")
-        self.assertEqual(by_key["users.scim_provisioning"].activation, "always-on")
-
-    def test_the_capability_vocabulary_is_read_from_the_registry_module(self):
-        """The constant names in an ``apps.py`` mean whatever the registry says."""
-        vocabulary = policy.registry_vocabulary(REPO_ROOT)
-        self.assertEqual(vocabulary["STABLE"], "stable")
-        self.assertEqual(vocabulary["ALWAYS_ON"], "always-on")
-        self.assertEqual(vocabulary["SOURCE_OPERATOR_FLAG"], "operator-flag")
-
     def test_the_ui_url_namespaces_are_derived_from_the_urlconfs(self):
         namespaces = policy.derived_ui_namespaces(REPO_ROOT)
         self.assertIn("assets", namespaces)
@@ -254,13 +214,8 @@ class PolicyShapeTests(unittest.TestCase):
     def test_the_contract_class_vocabulary_is_closed(self):
         self.assertEqual(
             policy.CONTRACT_CLASSES,
-            ("stable", "beta-enabled", "beta-opt-in", "experimental"),
+            ("stable",),
         )
-
-    def test_every_registry_contract_maps_to_exactly_one_contract_class(self):
-        for contract, klass in policy.CLASS_BY_REGISTRY_CONTRACT.items():
-            with self.subTest(contract=contract):
-                self.assertIn(klass, policy.CONTRACT_CLASSES)
 
     def test_the_settings_partition_is_disjoint(self):
         overlap = set(policy.EXCLUDED_SETTINGS) & set(policy.documented_settings(REPO_ROOT))
@@ -323,17 +278,6 @@ class PublishedContractTests(unittest.TestCase):
     def test_the_command_line_gate_exits_zero(self):
         self.assertEqual(main(["--root", str(REPO_ROOT)]), 0)
 
-    def test_every_capability_is_published_with_a_class_and_an_exclusion_note(self):
-        rows = policy.documented_capabilities(REPO_ROOT)
-        derived = {capability.key for capability in policy.derived_capabilities(REPO_ROOT)}
-        self.assertEqual(set(rows), derived)
-        for key, row in rows.items():
-            with self.subTest(capability=key):
-                self.assertIn(row.contract_class, policy.CONTRACT_CLASSES)
-                self.assertTrue(row.activation)
-                self.assertTrue(row.scope)
-                self.assertTrue(row.exclusions)
-
 
 class DriftDetectionTests(unittest.TestCase):
     """Behavioural: the gate has to fail, or the green above means nothing."""
@@ -372,23 +316,6 @@ class DriftDetectionTests(unittest.TestCase):
         name = next(iter(policy.EXCLUDED_SETTINGS))
         findings = policy.compare_settings((name,), (name,))
         self.assertEqual([finding.rule for finding in findings], ["C-SET3"])
-
-    def test_an_unpublished_capability_is_a_finding(self):
-        derived = (declared("demo.thing", "beta", "opt-in"),)
-        findings = compare_capabilities(derived, {})
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP1"])
-
-    def test_a_capability_published_under_the_wrong_class_is_a_finding(self):
-        derived = (declared("demo.thing", "beta", "opt-in"),)
-        documented = {"demo.thing": policy.CapabilityRow("stable", "opt-in", "scope", "none")}
-        findings = compare_capabilities(derived, documented)
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP2"])
-
-    def test_a_non_stable_capability_published_without_exclusions_is_a_finding(self):
-        derived = (declared("demo.thing", "beta", "opt-in"),)
-        documented = {"demo.thing": policy.CapabilityRow("beta-opt-in", "opt-in", "scope", "")}
-        findings = compare_capabilities(derived, documented)
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP3"])
 
     def test_an_unpublished_permission_codename_is_a_finding(self):
         derived = (policy.CustomPermission("assets", "Asset", "teleport_asset"),)
@@ -620,109 +547,8 @@ class SettingsDerivationTests(unittest.TestCase):
         self.assertEqual(sorted(self.names), list(self.names))
 
 
-class RegistryContractMappingTests(unittest.TestCase):
-    """The derivation map may admit exactly the shapes the class table sells."""
-
-    def test_exactly_the_four_published_registry_contracts_map_to_a_class(self):
-        self.assertEqual(
-            policy.CLASS_BY_REGISTRY_CONTRACT,
-            {
-                ("stable", "always-on"): "stable",
-                ("beta", "enabled"): "beta-enabled",
-                ("beta", "opt-in"): "beta-opt-in",
-                ("experimental", "opt-in"): "experimental",
-            },
-        )
-
-    def test_a_default_on_experimental_capability_fails_closed(self):
-        """The policy promises there is no default-on Experimental surface."""
-        derived = (declared("demo.thing", "experimental", "enabled"),)
-        documented = {"demo.thing": policy.CapabilityRow("experimental", "enabled", "scope", "pin the revision")}
-        findings = compare_capabilities(derived, documented)
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP2"])
-        self.assertIn("maps to no contract class", findings[0].detail)
-
-
-class CapabilityExclusionTests(unittest.TestCase):
-    """The ``Exclusions`` column is a summary, pinned to the text it summarises.
-
-    The inventory cannot restate a registry limitation verbatim and stay
-    readable, and a summary nothing binds is a claim that quietly stops being
-    true. So the exact declared text each summary was written against is
-    recorded in the reviewed module, and a change to that text fails the gate
-    until the summary is re-read against it.
-    """
-
-    def test_every_registered_capability_has_reviewed_limitation_text(self):
-        derived = policy.derived_capabilities(REPO_ROOT)
-        self.assertEqual(set(policy.CAPABILITY_LIMITATIONS), {capability.key for capability in derived})
-        for capability in derived:
-            with self.subTest(capability=capability.key):
-                self.assertEqual(capability.limitations, policy.CAPABILITY_LIMITATIONS[capability.key])
-
-    def test_the_repository_publishes_a_summary_for_every_declared_limitation(self):
-        """Every non-Stable capability's summary is non-empty and its text is pinned."""
-        rows = policy.documented_capabilities(REPO_ROOT)
-        for capability in policy.derived_capabilities(REPO_ROOT):
-            with self.subTest(capability=capability.key):
-                row = rows[capability.key]
-                if capability.limitations:
-                    self.assertTrue(row.exclusions.strip())
-                    self.assertNotEqual(row.exclusions.strip().lower(), "none")
-                else:
-                    self.assertEqual(row.exclusions.strip().lower(), "none")
-
-    def test_a_reworded_limitation_leaves_the_summary_stale_and_is_a_finding(self):
-        """The exact failure this rule exists to make impossible."""
-        derived = (
-            declared(
-                "automation.webhooks",
-                "beta",
-                "opt-in",
-                limitations=("Deliveries are now recorded in a durable delivery log and replayable.",),
-            ),
-        )
-        documented = {
-            "automation.webhooks": policy.CapabilityRow(
-                "beta-opt-in",
-                "opt-in",
-                "Event rules and webhook endpoints",
-                "Payload schema is not frozen; deliveries are fire-and-forget with no delivery log or replay",
-            )
-        }
-        findings = compare_capabilities(derived, documented, reviewed=policy.CAPABILITY_LIMITATIONS)
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP5"])
-        self.assertIn("automation.webhooks", findings[0].detail)
-
-    def test_a_limitation_added_to_a_stable_capability_is_a_finding(self):
-        derived = (
-            declared(
-                "procurement.core",
-                "stable",
-                "always-on",
-                limitations=("Partial receipts are not reconciled against the order line.",),
-            ),
-        )
-        documented = {"procurement.core": policy.CapabilityRow("stable", "always-on", "Purchase orders", "none")}
-        findings = compare_capabilities(derived, documented, reviewed=policy.CAPABILITY_LIMITATIONS)
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP5"])
-
-    def test_a_capability_with_no_reviewed_limitation_text_is_a_finding(self):
-        derived = (declared("demo.thing", "beta", "opt-in"),)
-        documented = {"demo.thing": policy.CapabilityRow("beta-opt-in", "opt-in", "scope", "an exclusion")}
-        findings = compare_capabilities(derived, documented, reviewed={})
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP5"])
-        self.assertIn("no reviewed limitation text", findings[0].detail)
-
-
 class UnpublishedSurfaceDriftTests(unittest.TestCase):
-    """Behavioural: the three rules that fire on a published surface source lost."""
-
-    def test_a_published_capability_no_app_config_registers_is_a_finding(self):
-        documented = {"ghost.capability": policy.CapabilityRow("stable", "always-on", "scope", "none")}
-        findings = compare_capabilities((), documented)
-        self.assertEqual([finding.rule for finding in findings], ["C-CAP4"])
-        self.assertIn("ghost.capability", findings[0].detail)
+    """Behavioural: the rules that fire on a published surface source lost."""
 
     def test_a_published_permission_codename_no_model_declares_is_a_finding(self):
         findings = policy.compare_permissions((), ("assets.ghost_permission",))
@@ -897,37 +723,8 @@ class WordingScopeTests(unittest.TestCase):
             with self.subTest(document=relative):
                 self.assertIn(relative, self.sources)
 
-    def test_every_declared_capability_limitation_is_checked(self):
-        limitation_sources = {label: text for label, text in self.sources.items() if label.endswith("limitations")}
-        declared_with_limitations = [
-            capability for capability in policy.derived_capabilities(REPO_ROOT) if capability.limitations
-        ]
-        self.assertEqual(len(limitation_sources), len(declared_with_limitations))
-        # Webhooks graduated to Stable in the #566 promotion: a Stable capability
-        # declares no limitations, so its former exclusions text left the checked
-        # wording scope entirely.
-        self.assertNotIn("itambox/extras/apps.py: automation.webhooks limitations", limitation_sources)
-        # The Asset Request Procurement Seam graduated to Stable in the #569
-        # promotion: a Stable capability declares no limitations, so its former
-        # exclusions text left the checked wording scope entirely.
-        self.assertNotIn("itambox/procurement/apps.py: procurement.requisition_seam limitations", limitation_sources)
-
-        # Alert Rules and Channels graduated to Stable in the #567 promotion:
-        # a Stable capability declares no limitations, so its former exclusions
-        # text left the checked wording scope entirely.
-        self.assertNotIn("itambox/extras/apps.py: alerting.rules limitations", limitation_sources)
-        for capability in declared_with_limitations:
-            with self.subTest(capability=capability.key):
-                joined = " ".join(
-                    text
-                    for label, text in limitation_sources.items()
-                    if label.endswith(f"{capability.key} limitations")
-                )
-                for limitation in capability.limitations:
-                    self.assertIn(limitation, joined)
-
-    def test_a_bypass_claim_written_into_a_capability_limitation_is_a_finding(self):
-        """The drift hole C-DOC2 exists to close, in the one place it was open."""
+    def test_a_bypass_claim_is_a_finding(self):
+        """C-DOC2 rejects bypass wording in any checked document."""
         text = "Experimental plugins skip the tenant scope check while loading."
         self.assertEqual(
             [finding.rule for finding in policy.forbidden_wording_in(text, "itambox/x/apps.py")], ["C-DOC2"]

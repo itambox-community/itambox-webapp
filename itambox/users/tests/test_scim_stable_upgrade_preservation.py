@@ -17,7 +17,6 @@ from django.utils import timezone
 from rest_framework import status
 
 from core.tests.mixins import grant
-from itambox.capabilities import registry
 from organization.models import Membership, Role, Tenant
 from users.models import GroupMembership, Token, UserGroup
 
@@ -153,11 +152,8 @@ class SCIMStableUpgradePreservationTests(TestCase):
         self.assertEqual(provider_response.json()["externalId"], "beta-provider-group-ext")
 
     def test_promotion_does_not_auto_provision_and_keeps_least_privilege(self):
-        """Being Stable must not provision anything by itself, and an existing
+        """SCIM does not provision anything by itself, and an existing
         read-only token stays read-only (no least-privilege change)."""
-        state = registry.state("users.scim_provisioning")
-        self.assertTrue(state.active)
-
         # Nothing appears implicitly: the Beta rows are the only rows
         # (tenant actor + provider actor + the provisioned user).
         self.assertEqual(Membership.objects.count(), 3)

@@ -11,10 +11,10 @@ than none -- so this module derives the surfaces from source and the gate in
 Three design choices make the result trustworthy rather than decorative:
 
 * **Derivation, not transcription.** Enum values, ``ITAMBOX_*`` names, SCIM
-  routes, custom permission codenames, and capability declarations are read out
-  of the source tree with :mod:`ast` and a small number of anchored regular
-  expressions. Nothing here imports Django, so the gate runs on a bare
-  interpreter with no database and no settings module.
+  routes, and custom permission codenames are read out of the source tree with
+  :mod:`ast` and a small number of anchored regular expressions. Nothing here
+  imports Django, so the gate runs on a bare interpreter with no database and no
+  settings module.
 * **Closed enums carry their frozen values here.** A Stable enum the policy
   declares ``CLOSED`` records its values in this reviewed module *as well as* in
   the published document. Changing such an enum then takes three coordinated
@@ -26,13 +26,6 @@ Three design choices make the result trustworthy rather than decorative:
   the first-party tree -- is either published as contract-bearing or listed in
   :data:`EXCLUDED_SETTINGS` with a reason. A name that is in neither is a
   finding, so a new setting cannot arrive unclassified.
-
-This module deliberately does **not** re-check what the capability registry
-already proves. ``itambox/tests/test_capability_slices.py`` compares the live
-registry against the capability rows in the machine-readable manifest; that
-runs under Django and owns grade/activation/limitation drift. What is added
-here is the one thing the registry does not publish: the *contract class* each
-capability is sold under, and the exclusions attached to it.
 
 The gate never writes the manifest. Updating it is a reviewed edit alongside the human-readable private policy documents.
 """
@@ -55,27 +48,9 @@ INVENTORY_DOC = "inventory"
 RESOURCE_GRANT_THREAT_DOC = "resource-grant"
 CHANGELOG_DOC = "CHANGELOG.md"
 
-#: The four classes every external surface is sold under. Closed vocabulary.
+#: The contract class published for 1.x external surfaces.
 CLASS_STABLE = "stable"
-CLASS_BETA_ENABLED = "beta-enabled"
-CLASS_BETA_OPT_IN = "beta-opt-in"
-CLASS_EXPERIMENTAL = "experimental"
-CONTRACT_CLASSES = (CLASS_STABLE, CLASS_BETA_ENABLED, CLASS_BETA_OPT_IN, CLASS_EXPERIMENTAL)
-
-#: How a registry declaration (maturity, activation mode) becomes a class.
-#: Exactly the four shapes the published class table sells, and no others:
-#: ``(stable, always-on)`` is the only Stable shape the registry can construct,
-#: and the policy promises there is no default-on Experimental surface. The
-#: registry *can* construct ``(experimental, enabled)`` -- it bars only always-on
-#: and probe-less non-Stable slices -- so leaving that shape unmapped is what
-#: makes a default-on Experimental capability fail closed as ``C-CAP2`` instead
-#: of publishing under a class whose promise it contradicts.
-CLASS_BY_REGISTRY_CONTRACT = {
-    ("stable", "always-on"): CLASS_STABLE,
-    ("beta", "enabled"): CLASS_BETA_ENABLED,
-    ("beta", "opt-in"): CLASS_BETA_OPT_IN,
-    ("experimental", "opt-in"): CLASS_EXPERIMENTAL,
-}
+CONTRACT_CLASSES = (CLASS_STABLE,)
 
 OPEN = "open"
 CLOSED = "closed"
@@ -89,10 +64,6 @@ EnumSource = collections.namedtuple(
     "EnumSource", "name path class_name attribute kind openness contract_class frozen_values"
 )
 Statement = collections.namedtuple("Statement", "identifier document text")
-DeclaredCapability = collections.namedtuple(
-    "DeclaredCapability", "key maturity activation security_critical limitations"
-)
-CapabilityRow = collections.namedtuple("CapabilityRow", "contract_class activation scope exclusions")
 CustomPermission = collections.namedtuple("CustomPermission", "app_label model codename")
 WebhookEnvelope = collections.namedtuple("WebhookEnvelope", "fields signature_header")
 ScimRoute = collections.namedtuple("ScimRoute", "mount path name")
@@ -132,7 +103,7 @@ ENUM_SOURCES = (
         "REPORT_TYPE_CHOICES",
         KIND_PAIRS,
         OPEN,
-        CLASS_BETA_OPT_IN,
+        CLASS_STABLE,
     ),
     _enum(
         "extras.ReportTemplateForm.COLUMN_CHOICES",
@@ -141,7 +112,7 @@ ENUM_SOURCES = (
         "COLUMN_CHOICES",
         KIND_PAIRS,
         OPEN,
-        CLASS_BETA_OPT_IN,
+        CLASS_STABLE,
     ),
     _enum(
         "extras.WebhookEndpoint.PAYLOAD_PROFILE_CHOICES",
@@ -306,32 +277,6 @@ EXCLUDED_SETTINGS = {
     "ITAMBOX_STATIC_ROOT": "deployment-local filesystem path",
 }
 
-#: The exact limitation text each published ``Exclusions`` summary was written
-#: against. The inventory summarises rather than transcribes -- a verbatim table
-#: of these sentences would not get read -- and a summary that nothing binds is
-#: a claim that quietly stops being true. Recording the source text here in the
-#: reviewed module is the same device the closed enums use: rewording, adding,
-#: or removing a limitation fails ``C-CAP5`` until somebody re-reads the summary
-#: against it. A capability with no declared limitation records ``()``, so a
-#: Stable slice that gains one cannot keep publishing "none".
-CAPABILITY_LIMITATIONS = {
-    "alerting.inbox": (),
-    "alerting.rules": (),
-    "automation.webhooks": (),
-    "organization.role_grants": (),
-    "organization.resource_grants": (),
-    "platform.plugins": (),
-    "procurement.core": (),
-    "procurement.requisition_seam": (),
-    "reporting.curated": (),
-    "reporting.designer": (),
-    "reporting.scheduled": (),
-    "subscriptions.tracking": (),
-    "users.scim_provisioning": (),
-}
-
-CAPABILITY_APP_CONFIG_GLOB = "itambox/*/apps.py"
-CAPABILITY_REGISTRY_MODULE = "itambox/itambox/capabilities.py"
 MODEL_GLOBS = ("itambox/*/models.py", "itambox/*/models/*.py")
 WEBHOOK_TASK_MODULE = "itambox/extras/tasks/webhooks.py"
 WEBHOOK_SIGNATURE_HEADER = "X-Hub-Signature-256"
@@ -349,7 +294,6 @@ ROOT_URLCONF = "itambox/core/urls.py"
 ANCHOR_PREFIX = "<!-- contract-inventory:"
 #: Any HTML comment that is not a contract anchor, including a multi-line one.
 HTML_COMMENT_RE = re.compile(r"<!--(?!\s*contract-inventory:).*?-->", re.DOTALL)
-ANCHOR_CAPABILITIES = "capabilities"
 ANCHOR_PERMISSIONS = "permissions"
 ANCHOR_SETTINGS = "settings"
 ANCHOR_WEBHOOK = "webhook-envelope"
@@ -376,30 +320,12 @@ REQUIRED_STATEMENTS = (
     _statement("P-STABLE-NO-WEAKENING", POLICY_DOC, "cannot be weakened within 1.x"),
     _statement("P-STABLE-ROLLBACK", POLICY_DOC, "S5 realistic rollback"),
     _statement(
-        "P-BETA-ENABLED-LABELLING",
-        POLICY_DOC,
-        "a release obligation on Beta enabled work, not a claim that every surface already carries it",
-    ),
-    _statement("P-BETA-ENABLED-DATA", POLICY_DOC, "preserves the data an operator already recorded"),
-    _statement("P-BETA-ENABLED-MINOR", POLICY_DOC, "only in a minor release, never in a patch"),
-    _statement("P-BETA-ENABLED-NOTICE", POLICY_DOC, "one minor release of notice and an export"),
-    _statement("P-BETA-ENABLED-INACTIVE", POLICY_DOC, "a real inactive state"),
-    _statement("P-BETA-OPT-IN-INERT", POLICY_DOC, "inert on a fresh deployment"),
-    _statement("P-BETA-OPT-IN-ACTIVATION", POLICY_DOC, "activation surface itself is held to the Stable standard"),
-    _statement("P-BETA-OPT-IN-WIRE", POLICY_DOC, "must carry its own independent wire version"),
-    _statement(
         "P-WIRE-V1",
         POLICY_DOC,
         "carries an explicit `schema_version`, `event_id`, `delivery_id`, `attempt`, `tenant`, "
         "`event`, `model`, `object_id`, `timestamp`, and `data` field",
     ),
-    _statement("P-WIRE-NOT-CONTRACT-VERSION", POLICY_DOC, "`contract_version` versions the registry declaration"),
-    _statement("P-EXPERIMENTAL-OPT-IN", POLICY_DOC, "reached only through an explicit configuration opt-in"),
-    _statement("P-EXPERIMENTAL-CHANGE", POLICY_DOC, "may change in any release, including a patch"),
-    _statement("P-EXPERIMENTAL-SUPPORT", POLICY_DOC, "security fixes only"),
-    _statement("P-EXPERIMENTAL-PINNING", POLICY_DOC, "pin the exact revision"),
     _statement("P-SAFETY-FLOOR", POLICY_DOC, "N1-N11 and X1-X6 safety floors"),
-    _statement("P-SECURITY-CRITICAL", POLICY_DOC, "security-critical marker"),
     _statement("P-TENANT-ISOLATION", POLICY_DOC, "tenant B cannot read, write, list, filter, export, or reference"),
     _statement("P-SERVICE-LAYER-PARITY", POLICY_DOC, "service and data layers enforce the same authorization"),
     _statement("P-SCHEDULED-NINE", POLICY_DOC, "nine `ScheduledReport` frequency values"),
@@ -409,7 +335,6 @@ REQUIRED_STATEMENTS = (
     _statement("P-N9-SYNTHETIC", POLICY_DOC, "synthetic request identifier and a `None` user"),
     _statement("P-N9-NEVER-HUMAN", POLICY_DOC, "never presented as a human action"),
     _statement("P-IDEMPOTENCY", POLICY_DOC, "idempotency, retry, and durable-outcome"),
-    _statement("P-X2-X4-OBLIGATION", POLICY_DOC, "X2-X4 are obligations on capability work, not claims about today"),
     _statement("P-N11-REHEARSAL", POLICY_DOC, "N11 reverse-or-export rehearsal"),
     _statement("P-DEFERRED-SUBSCRIPTION", POLICY_DOC, "`vendor_contract_auto_renews`"),
     _statement("P-DEFERRED-SUBSCRIPTION-2", POLICY_DOC, "removed no earlier than 2.0"),
@@ -516,11 +441,6 @@ REQUIRED_STATEMENTS = (
     _statement("P-INVENTORY-ROLE-CONCEPT", INVENTORY_DOC, "Tenant Role is the user-facing name"),
     _statement("P-INVENTORY-API-VERSION", INVENTORY_DOC, "unversioned `/api/` prefix is the version 1 convention"),
     _statement("P-INVENTORY-URL-BOUNDARY", INVENTORY_DOC, "namespaces are inventoried; individual route names are not"),
-    _statement(
-        "P-INVENTORY-EXCLUSIONS-PINNED",
-        INVENTORY_DOC,
-        "records the exact declared limitation text each cell was written against",
-    ),
 )
 
 #: Wording that would publish an isolation or authorization escape. A sentence
@@ -803,83 +723,8 @@ def derived_settings(root):
     return tuple(sorted(names))
 
 
-def registry_vocabulary(root):
-    """``STABLE`` -> ``"stable"`` and friends, read from the registry module.
-
-    The constant names in an ``apps.py`` mean whatever ``itambox.capabilities``
-    says they mean; hard-coding the mapping here would let the two drift apart
-    silently.
-    """
-    module = _parse(root, CAPABILITY_REGISTRY_MODULE)
-    vocabulary = {}
-    for node in module.body:
-        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
-            continue
-        target = node.targets[0]
-        if not isinstance(target, ast.Name) or not target.id.isupper():
-            continue
-        if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-            vocabulary[target.id] = node.value.value
-    return vocabulary
-
-
 def _keyword_map(call):
     return {keyword.arg: keyword.value for keyword in call.keywords if keyword.arg}
-
-
-def _resolved_word(node, vocabulary):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    if isinstance(node, ast.Name):
-        return vocabulary.get(node.id, node.id)
-    return ""
-
-
-def _joined_strings(container):
-    """Each element of a ``limitations=(...)`` tuple, implicit concatenation folded."""
-    if not isinstance(container, (ast.Tuple, ast.List)):
-        return ()
-    strings = []
-    for element in container.elts:
-        if isinstance(element, ast.Constant) and isinstance(element.value, str):
-            strings.append(element.value)
-    return tuple(strings)
-
-
-def _capability_from_call(call, vocabulary):
-    keywords = _keyword_map(call)
-    key = keywords.get("key")
-    if not isinstance(key, ast.Constant) or not isinstance(key.value, str):
-        return None
-    critical = keywords.get("security_critical")
-    return DeclaredCapability(
-        key=key.value,
-        maturity=_resolved_word(keywords.get("maturity"), vocabulary),
-        activation=_resolved_word(keywords.get("activation"), vocabulary),
-        security_critical=bool(isinstance(critical, ast.Constant) and critical.value is True),
-        limitations=_joined_strings(keywords.get("limitations")),
-    )
-
-
-def _capability_declarations(root):
-    """Every ``Capability(...)`` an ``AppConfig`` declares, with its module."""
-    root = Path(root)
-    vocabulary = registry_vocabulary(root)
-    declared = []
-    for path in sorted(root.glob(CAPABILITY_APP_CONFIG_GLOB)):
-        module = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        relative = path.relative_to(root).as_posix()
-        for node in ast.walk(module):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Capability":
-                capability = _capability_from_call(node, vocabulary)
-                if capability is not None:
-                    declared.append((relative, capability))
-    return tuple(sorted(declared, key=lambda entry: entry[1].key))
-
-
-def derived_capabilities(root):
-    """Every registered capability, sorted by key."""
-    return tuple(capability for _, capability in _capability_declarations(root))
 
 
 def _meta_permissions(model_node):
@@ -1124,19 +969,6 @@ def documented_entry_routes(root):
     return tuple(_manifest(root).get("entry_routes", ()))
 
 
-def documented_capabilities(root):
-    """Capability rows: key -> (class, activation, scope, exclusions)."""
-    return {
-        key: CapabilityRow(
-            row["contract_class"],
-            row["activation"],
-            row["scope"],
-            row["exclusions"],
-        )
-        for key, row in _manifest(root).get("capabilities", {}).items()
-    }
-
-
 # --------------------------------------------------------------------------
 # Comparison
 # --------------------------------------------------------------------------
@@ -1222,63 +1054,6 @@ def compare_settings(derived, documented):
     for name in documented:
         if name in EXCLUDED_SETTINGS:
             findings.append(Finding("C-SET3", f"{name} is both published and listed as out of scope"))
-    return tuple(findings)
-
-
-def _capability_problems(capability, row):
-    problems = []
-    expected = CLASS_BY_REGISTRY_CONTRACT.get((capability.maturity, capability.activation))
-    if expected is None:
-        problems.append(f"({capability.maturity}, {capability.activation}) maps to no contract class")
-    elif row.contract_class != expected:
-        problems.append(f"published as {row.contract_class!r}, the registry declaration means {expected!r}")
-    if row.activation.strip().strip("`") != capability.activation:
-        problems.append(f"published activation {row.activation.strip()!r} is not {capability.activation!r}")
-    return problems
-
-
-def compare_capabilities(derived, documented, reviewed_limitations=None):
-    """Every registered capability is published with a class and exclusions.
-
-    ``reviewed_limitations`` is the declared limitation text each published
-    ``Exclusions`` summary was written against; it defaults to the reviewed
-    :data:`CAPABILITY_LIMITATIONS` and is a parameter so a test can state its
-    own rather than depend on the repository's.
-    """
-    reviewed = CAPABILITY_LIMITATIONS if reviewed_limitations is None else reviewed_limitations
-    findings = []
-    for capability in derived:
-        row = documented.get(capability.key)
-        if row is None:
-            findings.append(Finding("C-CAP1", f"{capability.key} is registered but absent from the inventory"))
-            continue
-        problems = _capability_problems(capability, row)
-        if problems:
-            findings.append(Finding("C-CAP2", f"{capability.key}: " + "; ".join(problems)))
-        if row.contract_class != CLASS_STABLE and not row.exclusions.strip():
-            findings.append(Finding("C-CAP3", f"{capability.key} is non-Stable and publishes no exclusions"))
-        expected = reviewed.get(capability.key)
-        if expected is None:
-            findings.append(
-                Finding(
-                    "C-CAP5",
-                    f"{capability.key} is published but scripts/contract_policy.py records no reviewed "
-                    "limitation text its Exclusions summary was written against",
-                )
-            )
-        elif tuple(expected) != tuple(capability.limitations):
-            findings.append(
-                Finding(
-                    "C-CAP5",
-                    f"{capability.key}: the declaration now carries {list(capability.limitations)}, "
-                    f"the reviewed text behind the published Exclusions summary is {list(expected)} -- "
-                    "re-read the summary against the change",
-                )
-            )
-    keys = {capability.key for capability in derived}
-    for key in documented:
-        if key not in keys:
-            findings.append(Finding("C-CAP4", f"{key} is published but no AppConfig registers it"))
     return tuple(findings)
 
 
@@ -1449,8 +1224,8 @@ def forbidden_wording_sources(root):
 
     The prose documents moved to the private repository, so the public gate
     scans the same reviewed assertions from the code-owned manifest instead.
-    Release notes and capability limitations remain local source-controlled
-    surfaces and continue to be checked independently.
+    Release notes remain a local source-controlled surface and continue to be
+    checked independently.
     """
     root = Path(root)
     manifest = _manifest(root)
@@ -1464,7 +1239,6 @@ def forbidden_wording_sources(root):
                 for key in (
                     "enums",
                     "settings",
-                    "capabilities",
                     "permissions",
                     "webhook_fields",
                     "scim_routes",
@@ -1482,9 +1256,6 @@ def forbidden_wording_sources(root):
     changelog = root / CHANGELOG_DOC
     if changelog.is_file():
         sources[CHANGELOG_DOC] = changelog.read_text(encoding="utf-8")
-    for relative, capability in _capability_declarations(root):
-        if capability.limitations:
-            sources[f"{relative}: {capability.key} limitations"] = " ".join(capability.limitations)
     return sources
 
 
@@ -1528,7 +1299,6 @@ def check_all(root):
     findings = []
     findings.extend(compare_enums(derived_enums(root), {k: v for k, v in documented_enums.items() if v is not None}))
     findings.extend(compare_settings(derived_settings(root), documented_settings(root)))
-    findings.extend(compare_capabilities(derived_capabilities(root), documented_capabilities(root)))
     findings.extend(compare_permissions(derived_custom_permissions(root), documented_permissions(root)))
     findings.extend(compare_webhook_envelope(derived_webhook_envelope(root), documented_webhook_fields(root)))
     findings.extend(compare_scim_routes(derived_scim_routes(root), documented_scim_routes(root)))

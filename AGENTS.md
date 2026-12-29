@@ -313,18 +313,16 @@ The 1.x compatibility promise
 the bounded enumeration it applies to
 ([external-contract-inventory.md](https://github.com/itambox-community/design-docs/blob/main/development/external-contract-inventory.md))
 are checked against source rather than kept in step by hand. The gate derives
-persisted choice values, `ITAMBOX_*` settings reads, capability declarations and
-their limitation text, custom permission codenames, the webhook envelope and its
-signature header, SCIM routes, UI URL namespaces, and root entry routes with
-`ast`, then compares them against the anchored tables in the inventory. It
-imports no Django and touches no database. There is deliberately **no write
-mode**: publication is a reviewed edit, so when the gate fails the fix is to
-restore the surface or to edit the document. A closed-for-1.x enum records its
-frozen values in `scripts/contract_policy.py` as well as in the document, and
-each capability's published exclusions summary is pinned to the exact declared
-limitation text it was written against, so changing either takes coordinated
-reviewed edits. Rule identifiers (`C-ENUM1` ... `C-DOC3`) and what each blocks
-are tabulated in the policy document.
+persisted choice values, `ITAMBOX_*` settings reads, custom permission codenames,
+the webhook envelope and its signature header, SCIM routes, UI URL namespaces,
+and root entry routes with `ast`, then compares them against the reviewed
+manifest. It imports no Django and touches no database. There is deliberately
+**no write mode**: publication is a reviewed edit, so when the gate fails the
+fix is to restore the surface or to edit the manifest. A closed-for-1.x enum
+records its frozen values in `scripts/contract_policy.py` as well as in the
+manifest, so changing one takes coordinated reviewed edits. Rule identifiers
+(`C-ENUM1` ... `C-DOC3`) and what each blocks are tabulated in the policy
+document.
 
 ### Docs (MkDocs)
 ```bash

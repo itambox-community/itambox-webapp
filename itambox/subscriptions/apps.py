@@ -2,17 +2,6 @@ from django.apps import AppConfig
 from django.db.models.signals import post_migrate
 
 from core.schedules import register_schedule
-from itambox.capabilities import (
-    ALWAYS_ON,
-    CAPABILITY_REGISTRY_DOC_URL,
-    CONTRACT_VERSION,
-    SOURCE_ALWAYS,
-    STABLE,
-    Capability,
-)
-from itambox.capabilities import (
-    registry as capability_registry,
-)
 from itambox.registry import registry as generic_presentation_registry
 
 
@@ -29,7 +18,6 @@ class SubscriptionsConfig(AppConfig):
         import subscriptions.signals  # noqa
         from subscriptions.feature_views import SUBSCRIPTIONS_GENERIC_PRESENTATION_PROVIDER
 
-        self._register_capabilities()
         self._register_generic_presentation(SUBSCRIPTIONS_GENERIC_PRESENTATION_PROVIDER)
         post_migrate.connect(self._register_subscription_tasks, sender=self)
 
@@ -59,9 +47,6 @@ class SubscriptionsConfig(AppConfig):
             ),
         )
 
-    def _register_capabilities(self):
-        capability_registry.register_all(self._capabilities())
-
     def _register_generic_presentation(self, provider):
         generic_presentation_registry.register_generic_presentation(
             "subscriptions",
@@ -71,27 +56,6 @@ class SubscriptionsConfig(AppConfig):
             list_filter=False,
             list_context=False,
             priority=200,
-        )
-
-    def _capabilities(self):
-        return (
-            Capability(
-                key="subscriptions.tracking",
-                title="SaaS Subscriptions",
-                owning_area="area:subscriptions",
-                maturity=STABLE,
-                security_critical=False,
-                activation=ALWAYS_ON,
-                activation_probe=None,
-                activation_source=SOURCE_ALWAYS,
-                owns=(
-                    "subscriptions.Subscription",
-                    "subscriptions.SubscriptionAssignment",
-                ),
-                docs_url=CAPABILITY_REGISTRY_DOC_URL,
-                limitations=(),
-                contract_version=CONTRACT_VERSION,
-            ),
         )
 
     def _register_subscription_tasks(self, sender, **kwargs):

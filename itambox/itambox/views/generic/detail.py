@@ -18,7 +18,6 @@ from itambox.labels import user_label_print_url
 from itambox.registry import registry
 from itambox.utils import get_help_url, get_model_viewname
 from itambox.views.generic.authorization import PermissionResolver
-from itambox.views.generic.capability_notices import capability_notice
 from itambox.views.generic.extensions import build_detail_provider_context
 from itambox.views.generic.mixins import (
     CachedObjectMixin,
@@ -195,7 +194,6 @@ class ObjectDetailView(
 
         context["model"] = obj.__class__
         context["layout"] = self.layout
-        context.setdefault("capability_notice", capability_notice(obj.__class__))
 
         context.update(self._build_mutation_context(obj, app_label, model_name))
 

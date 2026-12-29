@@ -58,19 +58,14 @@ from itambox.views.generic import (
     ObjectEditView,
     ObjectListView,
 )
-from itambox.views.generic.mixins import CapabilityRequiredMixin
 from itambox.views.generic.utils import safe_return_url
 from organization.models import Tenant
 
 logger = logging.getLogger(__name__)
 
-REPORT_DESIGNER_CAPABILITY = "reporting.designer"
-REPORTING_SCHEDULED_CAPABILITY = "reporting.scheduled"
-
 
 @method_decorator(login_required, name="dispatch")
-class ReportTemplateListView(CapabilityRequiredMixin, ObjectListView):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplateListView(ObjectListView):
     queryset = ReportTemplate.objects.all()
     filterset = ReportTemplateFilterSet
     filterset_form = ReportTemplateFilterForm
@@ -88,8 +83,7 @@ class ReportTemplateListView(CapabilityRequiredMixin, ObjectListView):
 
 
 @method_decorator(login_required, name="dispatch")
-class ReportTemplateDetailView(CapabilityRequiredMixin, ObjectDetailView):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplateDetailView(ObjectDetailView):
     queryset = ReportTemplate.objects.all()
     template_name = "core/reports/report_template_detail.html"
 
@@ -110,8 +104,7 @@ class ReportTemplateDetailView(CapabilityRequiredMixin, ObjectDetailView):
 
 
 @method_decorator(login_required, name="dispatch")
-class ReportTemplateCreateView(CapabilityRequiredMixin, ObjectEditView):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplateCreateView(ObjectEditView):
     queryset = ReportTemplate.objects.all()
     model_form = ReportTemplateForm
     template_name = "core/reports/report_template_form.html"
@@ -123,8 +116,7 @@ class ReportTemplateCreateView(CapabilityRequiredMixin, ObjectEditView):
 
 
 @method_decorator(login_required, name="dispatch")
-class ReportTemplateUpdateView(CapabilityRequiredMixin, ObjectEditView):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplateUpdateView(ObjectEditView):
     queryset = ReportTemplate.objects.all()
     model_form = ReportTemplateForm
     template_name = "core/reports/report_template_form.html"
@@ -136,20 +128,17 @@ class ReportTemplateUpdateView(CapabilityRequiredMixin, ObjectEditView):
 
 
 @method_decorator(login_required, name="dispatch")
-class ReportTemplateDeleteView(CapabilityRequiredMixin, ObjectDeleteView):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplateDeleteView(ObjectDeleteView):
     queryset = ReportTemplate.objects.all()
     template_name = "core/reports/report_template_confirm_delete.html"
 
 
-class ReportTemplateBulkDeleteView(CapabilityRequiredMixin, ObjectBulkDeleteView):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplateBulkDeleteView(ObjectBulkDeleteView):
     queryset = ReportTemplate.objects.all()
 
 
 @method_decorator(login_required, name="dispatch")
-class ScheduledReportListView(CapabilityRequiredMixin, ObjectListView):
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
+class ScheduledReportListView(ObjectListView):
     queryset = ScheduledReport.objects.select_related("report", "schedule").prefetch_related("scope_authorization")
     filterset = ScheduledReportFilterSet
     filterset_form = ScheduledReportFilterForm
@@ -259,8 +248,7 @@ def handle_report_scheduling(sched_report, *, reanchor=True):
 
 
 @method_decorator(login_required, name="dispatch")
-class ScheduledReportCreateView(CapabilityRequiredMixin, ObjectEditView):
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
+class ScheduledReportCreateView(ObjectEditView):
     queryset = ScheduledReport.objects.all()
     model_form = ScheduledReportForm
     template_name = "core/reports/report_schedule_form.html"
@@ -277,8 +265,7 @@ class ScheduledReportCreateView(CapabilityRequiredMixin, ObjectEditView):
 
 
 @method_decorator(login_required, name="dispatch")
-class ScheduledReportUpdateView(CapabilityRequiredMixin, ObjectEditView):
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
+class ScheduledReportUpdateView(ObjectEditView):
     queryset = ScheduledReport.objects.all()
     model_form = ScheduledReportForm
     template_name = "core/reports/report_schedule_form.html"
@@ -311,19 +298,17 @@ class ScheduledReportUpdateView(CapabilityRequiredMixin, ObjectEditView):
 
 
 @method_decorator(login_required, name="dispatch")
-class ScheduledReportDeleteView(CapabilityRequiredMixin, ObjectDeleteView):
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
+class ScheduledReportDeleteView(ObjectDeleteView):
     queryset = ScheduledReport.objects.all()
     template_name = "core/reports/report_schedule_confirm_delete.html"
 
 
-class ScheduledReportBulkDeleteView(CapabilityRequiredMixin, ObjectBulkDeleteView):
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
+class ScheduledReportBulkDeleteView(ObjectBulkDeleteView):
     queryset = ScheduledReport.objects.all()
 
 
 @method_decorator(login_required, name="dispatch")
-class ScheduledReportScopeApprovalView(CapabilityRequiredMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
+class ScheduledReportScopeApprovalView(PermissionRequiredMixin, LoginRequiredMixin, View):
     """Approve or revoke the durable cross-tenant scope approval of a schedule.
 
     Approval requires the same cross-tenant report permission the model gate
@@ -332,7 +317,6 @@ class ScheduledReportScopeApprovalView(CapabilityRequiredMixin, PermissionRequir
     fail-closed ``report.scope_unauthorized`` terminal state to delivery time.
     """
 
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
     permission_required = ("reports.view_cross_tenant_reports",)
     template_name = "core/reports/report_schedule_scope_approval.html"
 
@@ -498,8 +482,7 @@ class ScheduledReportScopeApprovalView(CapabilityRequiredMixin, PermissionRequir
 
 
 @method_decorator(login_required, name="dispatch")
-class ReportTriggerImmediateView(CapabilityRequiredMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
+class ReportTriggerImmediateView(PermissionRequiredMixin, LoginRequiredMixin, View):
     permission_required = ("extras.view_scheduledreport",)
 
     def get_queryset(self):
@@ -576,7 +559,7 @@ def _last_run_failure_detail(sched):
 
 
 @method_decorator(login_required, name="dispatch")
-class ScheduledReportRetryDeliveryView(CapabilityRequiredMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
+class ScheduledReportRetryDeliveryView(PermissionRequiredMixin, LoginRequiredMixin, View):
     """Recover a partially failed delivery without repeating successful sends.
 
     Redelivers only the failed targets of the newest archived run, after
@@ -585,7 +568,6 @@ class ScheduledReportRetryDeliveryView(CapabilityRequiredMixin, PermissionRequir
     permission.
     """
 
-    capability_key = REPORTING_SCHEDULED_CAPABILITY
     permission_required = ("extras.change_scheduledreport",)
 
     def get_queryset(self):
@@ -699,8 +681,7 @@ def _specification_inputs(request, *, source):
 
 
 @method_decorator(login_required, name="dispatch")
-class ReportTemplatePreviewView(CapabilityRequiredMixin, PermissionRequiredMixin, View):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplatePreviewView(PermissionRequiredMixin, View):
     permission_required = ()
 
     def has_permission(self):
@@ -807,8 +788,7 @@ def _apply_report_disclosure_headers(response, context_data):
 
 
 @method_decorator(login_required, name="dispatch")
-class ReportTemplateDownloadView(CapabilityRequiredMixin, PermissionRequiredMixin, LoginRequiredMixin, View):
-    capability_key = REPORT_DESIGNER_CAPABILITY
+class ReportTemplateDownloadView(PermissionRequiredMixin, LoginRequiredMixin, View):
     permission_required = ("extras.view_reporttemplate",)
 
     def has_permission(self):

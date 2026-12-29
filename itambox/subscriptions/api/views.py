@@ -6,10 +6,8 @@ from rest_framework import serializers as drf_serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from itambox.api.openapi import MATURITY_EXTENSION
 from itambox.api.permissions import StrictTenantPermission, TokenPermissions
 from itambox.api.viewsets import ITAMBoxModelViewSet
-from itambox.capabilities import STABLE
 from subscriptions import services as lifecycle
 from subscriptions.filters import SubscriptionAssignmentFilterSet, SubscriptionFilterSet
 from subscriptions.models import Subscription, SubscriptionAssignment, SubscriptionStatusChoices
@@ -63,7 +61,6 @@ class SubscriptionViewSet(ITAMBoxModelViewSet):
     @extend_schema(
         request=SubscriptionStatusCompatibilitySerializer,
         responses=SubscriptionSerializer,
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["patch"], url_path="status")
     def update_status(self, request, pk=None):
@@ -107,12 +104,12 @@ class SubscriptionViewSet(ITAMBoxModelViewSet):
             response["ETag"] = etag
         return response
 
-    @extend_schema(request=None, responses=SubscriptionSerializer, extensions={MATURITY_EXTENSION: STABLE})
+    @extend_schema(request=None, responses=SubscriptionSerializer)
     @action(detail=True, methods=["post"])
     def suspend(self, request, pk=None):
         return self._execute_lifecycle_action(request, lifecycle.suspend)
 
-    @extend_schema(request=None, responses=SubscriptionSerializer, extensions={MATURITY_EXTENSION: STABLE})
+    @extend_schema(request=None, responses=SubscriptionSerializer)
     @action(detail=True, methods=["post"])
     def resume(self, request, pk=None):
         return self._execute_lifecycle_action(request, lifecycle.resume)
@@ -120,7 +117,6 @@ class SubscriptionViewSet(ITAMBoxModelViewSet):
     @extend_schema(
         request=SubscriptionRenewSerializer,
         responses=SubscriptionSerializer,
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["post"])
     def renew(self, request, pk=None):
@@ -136,7 +132,6 @@ class SubscriptionViewSet(ITAMBoxModelViewSet):
     @extend_schema(
         request=SubscriptionCancelSerializer,
         responses=SubscriptionSerializer,
-        extensions={MATURITY_EXTENSION: STABLE},
     )
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):

@@ -16,7 +16,6 @@
       <div class="card">
         {% block list_card_header %}
         {% endblock list_card_header %}
-        {% include "generic/includes/beta_banner.html" %}
         {% include "generic/includes/worker_status_banner.html" %}
         <div id="object-list-dynamic-content"
              hx-get="{{ request.get_full_path }}"
@@ -94,7 +93,7 @@
 {% block page_header %}
   {% if base_template != "base_htmx.html" %}<div id="page-header-block">{% endif %}
   <div class="page-pretitle">{% if pretitle %}{{ pretitle }}{% else %}{% translate "Manage" %}{% endif %}</div>
-  <h2 class="page-title">{% if title %}{{ title }}{% else %}{% translate "Objects" %}{% endif %}{% include "generic/includes/capability_badge.html" %}</h2>
+  <h2 class="page-title">{% if title %}{{ title }}{% else %}{% translate "Objects" %}{% endif %}</h2>
   {% if base_template != "base_htmx.html" %}</div>{% endif %}
 {% endblock %}
 {% block page_actions %}

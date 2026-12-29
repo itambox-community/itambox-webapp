@@ -105,9 +105,9 @@ Images include build-provenance and SPDX SBOM attestations. You can also run ITA
 - **APIs:** Django REST Framework + drf-spectacular (OpenAPI) and Strawberry GraphQL (read-only)
 - **Async & caching:** django-q2 (PostgreSQL ORM broker) and Valkey/Redis
 
-## Releases & maturity
+## Releases
 
-The current release is `1.3.0` (stable `1.3.x` line). Upgrade paths and version compatibility are defined in the [upgrade policy](itambox/docs/policies/upgrade.md) and [compatibility policy](itambox/docs/policies/compatibility.md). Feature status and known limitations are tracked per capability in the [capability maturity guide](itambox/docs/operations/capability-maturity.md).
+The current release is `1.3.0` (stable `1.3.x` line). Upgrade paths and version compatibility are defined in the [upgrade policy](itambox/docs/policies/upgrade.md) and [compatibility policy](itambox/docs/policies/compatibility.md).
 
 ## Community & security
 

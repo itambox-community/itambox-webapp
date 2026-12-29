@@ -1734,10 +1734,9 @@ class SubstrateHygieneTests(SimpleTestCase):
 
         with (
             override_settings(PLUGINS_ACTIVE=()),
-            patch.object(ITAMBoxConfig, "_register_capabilities"),
             patch.object(model_registry, "_freeze_plugins") as freeze,
         ):
-            ITAMBoxConfig.ready(types.SimpleNamespace(_register_capabilities=lambda: None))
+            ITAMBoxConfig.ready(types.SimpleNamespace())
             freeze.assert_called_once_with()
 
     def test_token_permissions_resolves_model_without_calling_get_queryset(self):

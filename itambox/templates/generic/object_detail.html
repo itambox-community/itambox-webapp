@@ -6,7 +6,7 @@
 {% block title %}{{ object_display|default:object }} - {% if title %}{{ title }}{% else %}{% translate "Detail View" %}{% endif %} {% translate "- ITAMbox" %}{% endblock %}
 {% block page_header %}
   <div class="page-pretitle">{% if object_type %}{{ object_type }}{% else %}{% translate "Object" %}{% endif %} {% translate "Details" %}</div>
-  <h2 class="page-title">{{ object_display|default:object }}{% include "generic/includes/capability_badge.html" %}</h2>
+  <h2 class="page-title">{{ object_display|default:object }}</h2>
 {% endblock %}
 {% block page_actions %}
   <div class="btn-list">
@@ -201,7 +201,6 @@
   </ul>
 {% endblock tabs %}
 {% block content %}
-  {% include "generic/includes/beta_banner.html" %}
   {% if object %}
     {% plugin_template_content object 'alerts' object %}
   {% endif %}

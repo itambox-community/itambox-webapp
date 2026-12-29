@@ -12324,7 +12324,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/alert-logs/{id}/:
     get:
       operationId: extras_alert_logs_retrieve
@@ -12372,7 +12371,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/alert-rules/:
     get:
       operationId: extras_alert_rules_list
@@ -12476,7 +12474,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: extras_alert_rules_create
       tags:
@@ -12540,7 +12537,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_alert_rules_update_bulk
       tags:
@@ -12604,7 +12600,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_alert_rules_partial_update_bulk
       tags:
@@ -12667,7 +12662,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_alert_rules_destroy_bulk
       tags:
@@ -12709,7 +12703,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/alert-rules/{id}/:
     get:
       operationId: extras_alert_rules_retrieve
@@ -12757,7 +12750,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_alert_rules_update
       parameters:
@@ -12834,7 +12826,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_alert_rules_partial_update
       parameters:
@@ -12910,7 +12901,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_alert_rules_destroy
       parameters:
@@ -12965,7 +12955,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/custom-field-choice-sets/:
     get:
       operationId: extras_custom_field_choice_sets_list
@@ -15374,7 +15363,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: extras_event_rules_create
       tags:
@@ -15438,7 +15426,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_event_rules_update_bulk
       tags:
@@ -15502,7 +15489,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_event_rules_partial_update_bulk
       tags:
@@ -15565,7 +15551,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_event_rules_destroy_bulk
       tags:
@@ -15607,7 +15592,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/event-rules/{id}/:
     get:
       operationId: extras_event_rules_retrieve
@@ -15655,7 +15639,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_event_rules_update
       parameters:
@@ -15732,7 +15715,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_event_rules_partial_update
       parameters:
@@ -15808,7 +15790,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_event_rules_destroy
       parameters:
@@ -15863,7 +15844,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/journal-entries/:
     get:
       operationId: extras_journal_entries_list
@@ -16519,7 +16499,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: extras_notification_channels_create
       tags:
@@ -16583,7 +16562,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_notification_channels_update_bulk
       tags:
@@ -16647,7 +16625,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_notification_channels_partial_update_bulk
       tags:
@@ -16710,7 +16687,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_notification_channels_destroy_bulk
       tags:
@@ -16752,7 +16728,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/notification-channels/{id}/:
     get:
       operationId: extras_notification_channels_retrieve
@@ -16800,7 +16775,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_notification_channels_update
       parameters:
@@ -16877,7 +16851,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_notification_channels_partial_update
       parameters:
@@ -16953,7 +16926,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_notification_channels_destroy
       parameters:
@@ -17008,7 +16980,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/tags/:
     get:
       operationId: extras_tags_list
@@ -17821,7 +17792,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: extras_webhook_endpoints_create
       tags:
@@ -17885,7 +17855,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_webhook_endpoints_update_bulk
       tags:
@@ -17949,7 +17918,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_webhook_endpoints_partial_update_bulk
       tags:
@@ -18012,7 +17980,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_webhook_endpoints_destroy_bulk
       tags:
@@ -18054,7 +18021,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/webhook-endpoints/{id}/:
     get:
       operationId: extras_webhook_endpoints_retrieve
@@ -18102,7 +18068,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: extras_webhook_endpoints_update
       parameters:
@@ -18179,7 +18144,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: extras_webhook_endpoints_partial_update
       parameters:
@@ -18255,7 +18219,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: extras_webhook_endpoints_destroy
       parameters:
@@ -18310,7 +18273,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/extras/webhook-endpoints/{id}/test/:
     post:
       operationId: extras_webhook_endpoints_test_create
@@ -29938,7 +29900,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/organization/resource-grant-audit/{id}/:
     get:
       operationId: organization_resource_grant_audit_retrieve
@@ -29986,7 +29947,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/organization/site-groups/:
     get:
       operationId: organization_site_groups_list
@@ -32299,7 +32259,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/contracts/:
     get:
       operationId: procurement_contracts_list
@@ -32405,7 +32364,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: procurement_contracts_create
       description: |-
@@ -32477,7 +32435,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: procurement_contracts_update_bulk
       description: |-
@@ -32549,7 +32506,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: procurement_contracts_partial_update_bulk
       description: |-
@@ -32620,7 +32576,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: procurement_contracts_destroy_bulk
       description: |-
@@ -32670,7 +32625,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/contracts/{id}/:
     get:
       operationId: procurement_contracts_retrieve
@@ -32726,7 +32680,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: procurement_contracts_update
       description: |-
@@ -32811,7 +32764,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: procurement_contracts_partial_update
       description: |-
@@ -32895,7 +32847,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: procurement_contracts_destroy
       description: |-
@@ -32958,7 +32909,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-order-lines/:
     get:
       operationId: procurement_purchase_order_lines_list
@@ -33023,7 +32973,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: procurement_purchase_order_lines_create
       description: |-
@@ -33095,7 +33044,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: procurement_purchase_order_lines_update_bulk
       description: |-
@@ -33167,7 +33115,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: procurement_purchase_order_lines_partial_update_bulk
       description: |-
@@ -33238,7 +33185,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: procurement_purchase_order_lines_destroy_bulk
       description: |-
@@ -33288,7 +33234,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-order-lines/{id}/:
     get:
       operationId: procurement_purchase_order_lines_retrieve
@@ -33344,7 +33289,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: procurement_purchase_order_lines_update
       description: |-
@@ -33429,7 +33373,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: procurement_purchase_order_lines_partial_update
       description: |-
@@ -33513,7 +33456,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: procurement_purchase_order_lines_destroy
       description: |-
@@ -33576,7 +33518,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-orders/:
     get:
       operationId: procurement_purchase_orders_list
@@ -33672,7 +33613,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: procurement_purchase_orders_create
       description: |-
@@ -33744,7 +33684,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: procurement_purchase_orders_update_bulk
       description: |-
@@ -33816,7 +33755,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: procurement_purchase_orders_partial_update_bulk
       description: |-
@@ -33887,7 +33825,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: procurement_purchase_orders_destroy_bulk
       description: |-
@@ -33937,7 +33874,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-orders/{id}/:
     get:
       operationId: procurement_purchase_orders_retrieve
@@ -33993,7 +33929,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: procurement_purchase_orders_update
       description: |-
@@ -34078,7 +34013,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: procurement_purchase_orders_partial_update
       description: |-
@@ -34162,7 +34096,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: procurement_purchase_orders_destroy
       description: |-
@@ -34225,7 +34158,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-orders/{id}/approve/:
     post:
       operationId: procurement_purchase_orders_approve_create
@@ -34280,7 +34212,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-orders/{id}/cancel/:
     post:
       operationId: procurement_purchase_orders_cancel_create
@@ -34335,7 +34266,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-orders/{id}/order/:
     post:
       operationId: procurement_purchase_orders_order_create
@@ -34391,7 +34321,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-orders/{id}/receive/:
     post:
       operationId: procurement_purchase_orders_receive_create
@@ -34459,7 +34388,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/procurement/purchase-orders/{id}/reopen/:
     post:
       operationId: procurement_purchase_orders_reopen_create
@@ -34515,7 +34443,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/providers/{provider_slug}/scim/v2/Groups:
     get:
       operationId: scim_provider_groups_list
@@ -34581,7 +34508,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMGroupListResponse'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     post:
       operationId: scim_provider_groups_create
       parameters:
@@ -34650,7 +34576,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMGroup'
           description: An existing SCIM group was correlated.
-      x-itambox-maturity: stable
   /api/providers/{provider_slug}/scim/v2/Groups/{id}:
     get:
       operationId: scim_provider_group_retrieve
@@ -34709,7 +34634,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMGroup'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     put:
       operationId: scim_provider_group_replace
       parameters:
@@ -34779,7 +34703,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMGroup'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     patch:
       operationId: scim_provider_group_update
       parameters:
@@ -34848,7 +34771,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMGroup'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     delete:
       operationId: scim_provider_group_delete
       parameters:
@@ -34902,7 +34824,6 @@ paths:
           description: The request conflicts with an existing SCIM resource.
         '204':
           description: SCIM resource deleted.
-      x-itambox-maturity: stable
   /api/providers/{provider_slug}/scim/v2/ServiceProviderConfig:
     get:
       operationId: scim_provider_service_provider_config_retrieve
@@ -34954,7 +34875,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMServiceProviderConfig'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
   /api/providers/{provider_slug}/scim/v2/Users:
     get:
       operationId: scim_provider_users_list
@@ -35020,7 +34940,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUserListResponse'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     post:
       operationId: scim_provider_users_create
       parameters:
@@ -35089,7 +35008,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: An existing SCIM user was correlated.
-      x-itambox-maturity: stable
   /api/providers/{provider_slug}/scim/v2/Users/{id}:
     get:
       operationId: scim_provider_user_retrieve
@@ -35148,7 +35066,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     put:
       operationId: scim_provider_user_replace
       parameters:
@@ -35218,7 +35135,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     patch:
       operationId: scim_provider_user_update
       parameters:
@@ -35287,7 +35203,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     delete:
       operationId: scim_provider_user_delete
       parameters:
@@ -35341,7 +35256,6 @@ paths:
           description: The request conflicts with an existing SCIM resource.
         '204':
           description: SCIM resource deleted.
-      x-itambox-maturity: stable
   /api/schema/:
     get:
       operationId: schema_retrieve
@@ -36247,7 +36161,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: subscriptions_assignments_create
       description: API ViewSet for managing Subscription assignments to assets, locations,
@@ -36313,7 +36226,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: subscriptions_assignments_update_bulk
       description: API ViewSet for managing Subscription assignments to assets, locations,
@@ -36379,7 +36291,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: subscriptions_assignments_partial_update_bulk
       description: API ViewSet for managing Subscription assignments to assets, locations,
@@ -36444,7 +36355,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: subscriptions_assignments_destroy_bulk
       description: API ViewSet for managing Subscription assignments to assets, locations,
@@ -36488,7 +36398,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/assignments/{id}/:
     get:
       operationId: subscriptions_assignments_retrieve
@@ -36538,7 +36447,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: subscriptions_assignments_update
       description: API ViewSet for managing Subscription assignments to assets, locations,
@@ -36617,7 +36525,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: subscriptions_assignments_partial_update
       description: API ViewSet for managing Subscription assignments to assets, locations,
@@ -36695,7 +36602,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: subscriptions_assignments_destroy
       description: API ViewSet for managing Subscription assignments to assets, locations,
@@ -36752,7 +36658,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/subscriptions/:
     get:
       operationId: subscriptions_subscriptions_list
@@ -36880,7 +36785,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     post:
       operationId: subscriptions_subscriptions_create
       description: API ViewSet for managing recurring Subscriptions.
@@ -36945,7 +36849,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: subscriptions_subscriptions_update_bulk
       description: API ViewSet for managing recurring Subscriptions.
@@ -37010,7 +36913,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: subscriptions_subscriptions_partial_update_bulk
       description: API ViewSet for managing recurring Subscriptions.
@@ -37074,7 +36976,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: subscriptions_subscriptions_destroy_bulk
       description: API ViewSet for managing recurring Subscriptions.
@@ -37117,7 +37018,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/subscriptions/{id}/:
     get:
       operationId: subscriptions_subscriptions_retrieve
@@ -37166,7 +37066,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     put:
       operationId: subscriptions_subscriptions_update
       description: API ViewSet for managing recurring Subscriptions.
@@ -37244,7 +37143,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     patch:
       operationId: subscriptions_subscriptions_partial_update
       description: API ViewSet for managing recurring Subscriptions.
@@ -37321,7 +37219,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
     delete:
       operationId: subscriptions_subscriptions_destroy
       description: API ViewSet for managing recurring Subscriptions.
@@ -37377,7 +37274,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/subscriptions/{id}/cancel/:
     post:
       operationId: subscriptions_subscriptions_cancel_create
@@ -37443,7 +37339,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/subscriptions/{id}/renew/:
     post:
       operationId: subscriptions_subscriptions_renew_create
@@ -37510,7 +37405,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/subscriptions/{id}/resume/:
     post:
       operationId: subscriptions_subscriptions_resume_create
@@ -37565,7 +37459,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/subscriptions/{id}/status/:
     patch:
       operationId: subscriptions_subscriptions_status_partial_update
@@ -37631,7 +37524,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/subscriptions/subscriptions/{id}/suspend/:
     post:
       operationId: subscriptions_subscriptions_suspend_create
@@ -37686,7 +37578,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
-      x-itambox-maturity: stable
   /api/tenants/{tenant_slug}/scim/v2/Groups:
     get:
       operationId: scim_tenant_groups_list
@@ -37752,7 +37643,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMGroupListResponse'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     post:
       operationId: scim_tenant_groups_create
       parameters:
@@ -37797,7 +37687,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMError'
           description: The request conflicts with an existing SCIM resource.
-      x-itambox-maturity: stable
   /api/tenants/{tenant_slug}/scim/v2/Groups/{id}:
     get:
       operationId: scim_tenant_group_retrieve
@@ -37856,7 +37745,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMGroup'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     put:
       operationId: scim_tenant_group_replace
       parameters:
@@ -37908,7 +37796,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMError'
           description: The request conflicts with an existing SCIM resource.
-      x-itambox-maturity: stable
     patch:
       operationId: scim_tenant_group_update
       parameters:
@@ -37971,7 +37858,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMError'
           description: The request conflicts with an existing SCIM resource.
-      x-itambox-maturity: stable
     delete:
       operationId: scim_tenant_group_delete
       parameters:
@@ -38023,7 +37909,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMError'
           description: The request conflicts with an existing SCIM resource.
-      x-itambox-maturity: stable
   /api/tenants/{tenant_slug}/scim/v2/ServiceProviderConfig:
     get:
       operationId: scim_tenant_service_provider_config_retrieve
@@ -38075,7 +37960,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMServiceProviderConfig'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
   /api/tenants/{tenant_slug}/scim/v2/Users:
     get:
       operationId: scim_tenant_users_list
@@ -38141,7 +38025,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUserListResponse'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     post:
       operationId: scim_tenant_users_create
       parameters:
@@ -38210,7 +38093,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: An existing SCIM user was correlated.
-      x-itambox-maturity: stable
   /api/tenants/{tenant_slug}/scim/v2/Users/{id}:
     get:
       operationId: scim_tenant_user_retrieve
@@ -38269,7 +38151,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     put:
       operationId: scim_tenant_user_replace
       parameters:
@@ -38339,7 +38220,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     patch:
       operationId: scim_tenant_user_update
       parameters:
@@ -38408,7 +38288,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/SCIMUser'
           description: SCIM operation succeeded.
-      x-itambox-maturity: stable
     delete:
       operationId: scim_tenant_user_delete
       parameters:
@@ -38462,7 +38341,6 @@ paths:
           description: The request conflicts with an existing SCIM resource.
         '204':
           description: SCIM resource deleted.
-      x-itambox-maturity: stable
   /api/users/:
     get:
       operationId: users_retrieve

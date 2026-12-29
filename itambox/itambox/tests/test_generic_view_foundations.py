@@ -423,7 +423,6 @@ class ListContextCharacterizationTests(_CatalogFixtureMixin, TenantTestMixin, Te
             "is_deleted_view",
             "breadcrumbs",
             "help_url",
-            "is_beta_module",
         ):
             self.assertIn(key, context, f"list context lost the {key!r} key")
 

@@ -22,7 +22,6 @@ from assets.models import Asset, AssetRequest, AssetType, Manufacturer, StatusLa
 from core.managers import set_current_membership, set_current_tenant
 from core.tests.mixins import TenantTestMixin
 from inventory.models import Component, ComponentStock
-from itambox.capabilities import registry
 from organization.models import Location, Site, Tenant
 from procurement.models import FulfillmentLink, PurchaseOrder, PurchaseOrderLine
 from procurement.services import approve_purchase_order, order_purchase_order, receive_purchase_order
@@ -106,8 +105,6 @@ class SeamUpgradePreservationTests(TenantTestMixin, TransactionTestCase):
         )
         ComponentStock.objects.create(component=self.component, location=self.location, qty=3)
         before = (self._snapshot(link), self._snapshot(request), self._snapshot(line))
-
-        self.assertTrue(registry.is_active("procurement.requisition_seam"))
 
         for row, snapshot in zip((link, request, line), before, strict=True):
             row.refresh_from_db()
