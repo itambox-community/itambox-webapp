@@ -329,7 +329,9 @@ contains public credentials and, without `--skip-drop`, clears domain data. For
 an isolated development/demo run only, `ITAMBOX_SEED_PASSWORD` overrides the
 password assigned to seeded demo users. Set any local value outside version
 control and never reuse it in production. `--skip-drop` avoids the data-clear
-path but does not make demo seed credentials suitable for production.
+path but does not make demo seed credentials suitable for production. With
+`DEBUG=False` the command refuses to write in every mode (including
+`--skip-drop`) unless `--force` is passed.
 
 !!! warning "PostgreSQL `btree_gist` and `pg_trgm` extensions required"
     Migrations create the `btree_gist` extension for reservation overlap constraints and the `pg_trgm` extension for the trigram indexes behind global search (`assets.0008_asset_search_trigram_indexes`). The bundled PostgreSQL role can create both; `pg_trgm` is a trusted extension, so any role with `CREATE` on the database can install it. For a managed or least-privilege external database, create the extensions as an administrator before running migrations:

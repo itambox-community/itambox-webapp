@@ -73,7 +73,11 @@ class ManagementCommandsTestCase(TransactionTestCase):
             "DJANGO_SUPERUSER_PASSWORD": "not-a-real-password",
         }
         with patch.dict("os.environ", env):
-            call_command("seed_data", production=True, skip_drop=True, stdout=self.stdout, stderr=self.stderr)
+            # Tests run with DEBUG=False (pytest-django default), so the seed
+            # guard requires --force even for the --skip-drop write path.
+            call_command(
+                "seed_data", production=True, skip_drop=True, force=True, stdout=self.stdout, stderr=self.stderr
+            )
 
         admin = User.objects.get(username=env["DJANGO_SUPERUSER_USERNAME"])
         self.assertTrue(admin.is_superuser)
@@ -420,6 +424,21 @@ class ManagementCommandsTestCase(TransactionTestCase):
         with override_settings(DEBUG=False):
             with self.assertRaises(CommandError):
                 call_command("seed_data", production=True, stdout=self.stdout, stderr=self.stderr)
+
+    def test_seed_data_refuses_to_add_with_skip_drop_without_force_when_not_debug(self):
+        with override_settings(DEBUG=False):
+            with self.assertRaises(CommandError) as raised:
+                call_command("seed_data", production=True, skip_drop=True, stdout=self.stdout, stderr=self.stderr)
+        self.assertIn("--force", str(raised.exception))
+
+    def test_seed_data_force_override_allows_every_mode_when_not_debug(self):
+        with override_settings(DEBUG=False):
+            call_command("seed_data", production=True, force=True, stdout=self.stdout, stderr=self.stderr)
+            self.assertIn("Database seeding complete", self.stdout.getvalue())
+            call_command(
+                "seed_data", production=True, skip_drop=True, force=True, stdout=self.stdout, stderr=self.stderr
+            )
+            self.assertIn("Database seeding complete", self.stdout.getvalue())
 
     def test_sync_tenant_ldap_command_invalid(self):
         with self.assertRaises(CommandError):
