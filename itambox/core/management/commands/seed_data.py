@@ -95,7 +95,10 @@ class Command(
             help="Only create minimal essential data (admin user, status labels).",
         )
         parser.add_argument(
-            "--force", action="store_true", default=False, help="Required to clear data or run with DEBUG disabled."
+            "--force",
+            action="store_true",
+            default=False,
+            help="Required to run with DEBUG disabled, in every mode (including --skip-drop).",
         )
 
     def handle(self, *args, **options):
@@ -104,14 +107,16 @@ class Command(
 
         will_clear = not options["skip_drop"]
 
-        # This command is destructive: unless --skip-drop is given it TRUNCATEs every
-        # domain table via the unfiltered manager. Refuse to do that against a non-DEBUG
-        # (production) database unless the operator explicitly passes --force.
-        if will_clear and not settings.DEBUG and not options["force"]:
+        # This command writes data in every mode: unless --skip-drop is given it
+        # TRUNCATEs every domain table via the unfiltered manager, and even with
+        # --skip-drop it creates demo records (including demo users that carry the
+        # seed password). Refuse to write anything against a non-DEBUG (production)
+        # database unless the operator explicitly passes --force.
+        if not settings.DEBUG and not options["force"]:
             raise CommandError(
-                "Refusing to clear data with DEBUG disabled. This deletes ALL domain "
-                "records. Re-run with --skip-drop to only add data, or --force if you "
-                "really intend to wipe a production database."
+                "Refusing to seed data with DEBUG disabled. Every mode writes demo "
+                "records and, without --skip-drop, deletes ALL domain records. "
+                "Re-run with --force if you really intend to seed a production database."
             )
 
         if will_clear:
