@@ -40,6 +40,7 @@ except ImportError:
         RES_SEARCH_ENTRY = 100
         OPT_REFERRALS = 2
         OPT_PROTOCOL_VERSION = 4
+        OPT_NETWORK_TIMEOUT = 20485
 
         class LDAPError(Exception):
             pass
