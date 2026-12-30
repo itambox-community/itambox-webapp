@@ -9,7 +9,7 @@ set -eu
 
 run_web_guard() {
     case "$(printf '%s' "${ITAMBOX_AUTO_MIGRATE-true}" | tr '[:upper:]' '[:lower:]')" in
-        true|1|yes|on)
+        true|1|t|yes|y|on)
             python manage.py startup_migrate --mode=apply
             ;;
         *)

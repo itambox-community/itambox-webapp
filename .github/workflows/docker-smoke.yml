@@ -8,8 +8,11 @@ on:
       - "docker-compose.yml"
       - "docker/entrypoint.sh"
       - "Dockerfile"
+      - "itambox/core/startup.py"
+      - "itambox/core/management/commands/startup_migrate.py"
       - "scripts/docker-smoke-test.sh"
       - "scripts/tests/test_docker_smoke_helpers.sh"
+      - "scripts/tests/test_docker_entrypoint.py"
       - ".github/workflows/docker-smoke.yml"
   workflow_dispatch:
 

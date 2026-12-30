@@ -92,6 +92,7 @@ def _load_prod(extra_env):
             "ITAMBOX_RATELIMIT_USE_X_FORWARDED_FOR",
             "ITAMBOX_RATELIMIT_NUM_PROXIES",
             "ITAMBOX_TRUST_PROXY_HEADERS",
+            "ITAMBOX_AUTO_MIGRATE",
         ):
             if key not in extra_env:
                 os.environ.pop(key, None)
@@ -233,6 +234,17 @@ class TestProdSettingsPosture:
         )
         assert prod.RATELIMIT_USE_X_FORWARDED_FOR is True
         assert prod.RATELIMIT_NUM_PROXIES == 1
+
+    def test_auto_migrate_defaults_to_enabled_and_accepts_the_entrypoint_truthy_values(self):
+        assert _load_prod({}).AUTO_MIGRATE is True
+        for value in ("True", "true", "1", "t", "yes", "y", "on", "ON"):
+            prod = _load_prod({"ITAMBOX_AUTO_MIGRATE": value})
+            assert prod.AUTO_MIGRATE is True, value
+
+    def test_auto_migrate_disables_on_falsy_or_unrecognized_values(self):
+        for value in ("False", "false", "0", "f", "no", "n", "off", "", "sometimes"):
+            prod = _load_prod({"ITAMBOX_AUTO_MIGRATE": value})
+            assert prod.AUTO_MIGRATE is False, value
 
     def test_proxy_ssl_header_is_untrusted_by_default(self):
         prod = _load_prod({})

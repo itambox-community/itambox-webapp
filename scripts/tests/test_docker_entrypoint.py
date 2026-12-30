@@ -94,9 +94,22 @@ class DockerEntrypointRoutingTests(unittest.TestCase):
         self.assertEqual(invocations[0], "python manage.py startup_migrate --mode=verify")
         self.assertTrue(invocations[1].startswith("gunicorn core.wsgi:application"))
 
-    def test_web_with_unrecognized_or_blank_auto_migrate_value_fails_closed_to_verify(self):
-        for value in ("sometimes", ""):
+    def test_web_with_truthy_auto_migrate_values_runs_the_apply_guard(self):
+        for value in ("true", "TRUE", "True", "1", "t", "T", "yes", "YES", "y", "on", "ON"):
             with self.subTest(value=value):
+                if self.log_path.exists():
+                    self.log_path.unlink()
+                result, invocations = self._run("web", env={"ITAMBOX_AUTO_MIGRATE": value})
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(invocations[0], "python manage.py startup_migrate --mode=apply")
+                self.assertTrue(invocations[1].startswith("gunicorn core.wsgi:application"))
+
+    def test_web_with_falsy_or_unrecognized_auto_migrate_values_fails_closed_to_verify(self):
+        for value in ("False", "false", "0", "f", "no", "n", "off", "sometimes", ""):
+            with self.subTest(value=value):
+                if self.log_path.exists():
+                    self.log_path.unlink()
                 result, invocations = self._run("web", env={"ITAMBOX_AUTO_MIGRATE": value})
 
                 self.assertEqual(result.returncode, 0, result.stderr)

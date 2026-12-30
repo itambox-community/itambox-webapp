@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import DatabaseError, connection
 from django.db.migrations.recorder import MigrationRecorder
+from django.db.utils import ConnectionDoesNotExist
 from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 
@@ -435,6 +436,25 @@ class PreflightAndReadinessTests(SimpleTestCase):
                 problems = schema_readiness_problems()
         self.assertEqual(problems, ["1 pending migration(s): django_q.0001"])
 
+    def test_readiness_problems_report_pending_check_database_errors_without_a_traceback(self):
+        for error in (DatabaseError("recorder unavailable"), ConnectionDoesNotExist("connection missing")):
+            with self.subTest(error=type(error).__name__):
+                with patch.object(
+                    startup,
+                    "collect_preflight_result",
+                    return_value=_result(
+                        "migration-recorder-unavailable",
+                        reason_code="MIGRATION_RECORDER_UNAVAILABLE",
+                        remediation="Restore the verified backup.",
+                    ),
+                ):
+                    with patch.object(startup, "pending_migration_ids", side_effect=error):
+                        problems = schema_readiness_problems()
+
+                self.assertEqual(len(problems), 2)
+                self.assertIn("migration-recorder-unavailable", problems[0])
+                self.assertEqual(problems[1], f"pending migration check failed: {type(error).__name__}")
+
     def test_schema_is_ready_short_circuits_on_non_current_preflight(self):
         with patch.object(startup, "collect_preflight_result", return_value=_result("upgrade-ready")) as preflight:
             with patch.object(startup, "pending_migration_ids") as pending:
@@ -469,12 +489,27 @@ class PreflightAndReadinessTests(SimpleTestCase):
 
 
 class ApplyFlowTests(SimpleTestCase):
-    def _run_apply(self, *, result, problems=None, migrate_error=None, lock_error=None):
+    def _run_apply(
+        self,
+        *,
+        result,
+        problems=None,
+        migrate_error=None,
+        lock_error=None,
+        pending=None,
+        pending_error=None,
+    ):
         connection_obj = FakeConnection()
         output = []
         patches = [
             patch.object(startup, "wait_for_database", return_value=connection_obj),
             patch.object(startup, "collect_preflight_result", return_value=result),
+            patch.object(
+                startup,
+                "pending_migration_ids",
+                return_value=list(pending or []),
+                side_effect=pending_error,
+            ),
             patch.object(startup, "schema_readiness_problems", return_value=list(problems or [])),
             patch.object(startup, "acquire_advisory_lock", side_effect=lock_error),
             patch.object(startup, "apply_migrations_safely", side_effect=migrate_error),
@@ -499,9 +534,34 @@ class ApplyFlowTests(SimpleTestCase):
         self.assertIsNone(outcome["error"])
         self.assertIn("startup_migrate: [apply] schema is current; skipping migrate", outcome["output"])
         self.assertIn("startup_migrate: [apply] schema is current and no migrations are pending", outcome["output"])
+        outcome["mocks"]["pending_migration_ids"].assert_called_once_with()
         outcome["mocks"]["apply_migrations_safely"].assert_not_called()
         outcome["mocks"]["release_advisory_lock"].assert_called_once_with(outcome["connection"])
         self.assertEqual(outcome["connection"].closed, 1)
+
+    def test_current_first_party_schema_applies_pending_migrations_of_other_installed_apps(self):
+        outcome = self._run_apply(
+            result=_result("current"),
+            pending=["django_q.0001_initial", "itambox_icecat.0001_initial"],
+        )
+
+        self.assertIsNone(outcome["error"])
+        self.assertTrue(
+            any(
+                "schema is current but 2 migration(s) are pending across installed apps: "
+                "django_q.0001_initial, itambox_icecat.0001_initial; applying migrations" in line
+                for line in outcome["output"]
+            ),
+            outcome["output"],
+        )
+        self.assertNotIn("skipping migrate", "\n".join(outcome["output"]))
+        outcome["mocks"]["apply_migrations_safely"].assert_called_once_with({"NAME": "itambox"})
+        outcome["mocks"]["release_advisory_lock"].assert_called_once_with(outcome["connection"])
+        self.assertEqual(outcome["connection"].closed, 1)
+        self.assertEqual(
+            outcome["output"][-1],
+            "startup_migrate: [apply] schema is current and no migrations are pending",
+        )
 
     def test_fresh_database_logs_a_banner_and_applies_migrations(self):
         outcome = self._run_apply(result=_result("fresh-database"))
@@ -555,6 +615,46 @@ class ApplyFlowTests(SimpleTestCase):
         self.assertIsInstance(outcome["error"], StartupMigrationError)
         self.assertIn("post-check failed", str(outcome["error"]))
         self.assertIn("django_q.0001", str(outcome["error"]))
+        outcome["mocks"]["apply_migrations_safely"].assert_not_called()
+        outcome["mocks"]["release_advisory_lock"].assert_called_once()
+        self.assertEqual(outcome["connection"].closed, 1)
+
+    def test_current_schema_with_pending_migrations_post_check_failure_fails_closed(self):
+        outcome = self._run_apply(
+            result=_result("current"),
+            pending=["itambox_icecat.0001_initial"],
+            problems=["1 pending migration(s): itambox_icecat.0001_initial"],
+        )
+
+        self.assertIsInstance(outcome["error"], StartupMigrationError)
+        self.assertIn("post-check failed", str(outcome["error"]))
+        self.assertIn("itambox_icecat.0001_initial", str(outcome["error"]))
+        outcome["mocks"]["apply_migrations_safely"].assert_called_once_with({"NAME": "itambox"})
+        outcome["mocks"]["release_advisory_lock"].assert_called_once()
+        self.assertEqual(outcome["connection"].closed, 1)
+
+    def test_current_schema_with_pending_migrations_migrate_failure_fails_closed(self):
+        outcome = self._run_apply(
+            result=_result("current"),
+            pending=["itambox_icecat.0001_initial"],
+            migrate_error=StartupMigrationError("migrate failed: DatabaseError: boom"),
+        )
+
+        self.assertIsInstance(outcome["error"], StartupMigrationError)
+        self.assertIn("migrate failed", str(outcome["error"]))
+        outcome["mocks"]["apply_migrations_safely"].assert_called_once_with({"NAME": "itambox"})
+        outcome["mocks"]["release_advisory_lock"].assert_called_once()
+        self.assertEqual(outcome["connection"].closed, 1)
+
+    def test_pending_migration_check_database_error_fails_closed_before_ddl(self):
+        outcome = self._run_apply(
+            result=_result("current"),
+            pending_error=DatabaseError("recorder unavailable"),
+        )
+
+        self.assertIsInstance(outcome["error"], StartupMigrationError)
+        self.assertIn("pending migration check failed: DatabaseError", str(outcome["error"]))
+        outcome["mocks"]["apply_migrations_safely"].assert_not_called()
         outcome["mocks"]["release_advisory_lock"].assert_called_once()
         self.assertEqual(outcome["connection"].closed, 1)
 

@@ -126,10 +126,10 @@ COPY --chown=appuser:appuser \
 # attributed in every runtime image.
 COPY --chown=appuser:appuser NOTICE LICENSE THIRD-PARTY-NOTICES.md ./
 COPY --chown=appuser:appuser LICENSES/ ./LICENSES/
-# Container entrypoint (mode 755 in the repository tree): routes
-# web/migrate/worker starts through the fail-closed startup migration guard
-# before handing over PID 1 with exec.
-COPY --chown=appuser:appuser docker/entrypoint.sh /app/entrypoint.sh
+# Container entrypoint (0755 enforced at COPY time so Windows checkouts keep
+# the executable bit): routes web/migrate/worker starts through the fail-closed
+# startup migration guard before handing over PID 1 with exec.
+COPY --chmod=0755 --chown=appuser:appuser docker/entrypoint.sh /app/entrypoint.sh
 COPY --from=frontend --chown=appuser:appuser /app/static/dist ./static/dist
 COPY --from=docs --chown=appuser:appuser /app/itambox/static/docs ./static/docs
 

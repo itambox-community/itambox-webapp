@@ -6,9 +6,11 @@ standalone containers and Compose stacks:
 
 * ``apply`` opens a dedicated PostgreSQL connection, acquires a deterministic
   session advisory lock, classifies the database through the published
-  schema-generation preflight, runs ``migrate`` only for a recognized upgrade
-  origin or a fresh database, and verifies the result before the web server
-  binds its port.
+  schema-generation preflight, runs ``migrate`` for a recognized upgrade
+  origin, a fresh database, or pending migrations in other installed apps
+  (compatible plugins), and verifies the result before the web server binds its
+  port. A first-party ``current`` schema with an empty all-app migration plan
+  skips ``migrate``.
 * ``wait`` (used by the background worker) never runs DDL: it waits for the
   schema to become ready while a migration holds the lock and fails closed when
   the schema stays outdated without a running migration.
@@ -302,15 +304,27 @@ def format_pending_migrations(pending: Sequence[str], limit: int = 10) -> str:
     return shown
 
 
+def pending_migration_ids_or_fail() -> list[str]:
+    """Return the all-app pending plan or raise a fail-closed startup error on database failures."""
+    try:
+        return pending_migration_ids()
+    except (ConnectionDoesNotExist, DjangoDatabaseError) as exc:
+        raise StartupMigrationError(f"pending migration check failed: {type(exc).__name__}") from exc
+
+
 def schema_readiness_problems() -> list[str]:
     """Return every reason the database is not ready for app/worker traffic."""
     result = collect_preflight_result("postflight")
     problems: list[str] = []
     if result.state != "current":
         problems.append(f"migration preflight state is {result.state} ({result.reason_code}): {result.remediation}")
-    pending = pending_migration_ids()
-    if pending:
-        problems.append(f"{len(pending)} pending migration(s): {format_pending_migrations(pending)}")
+    try:
+        pending = pending_migration_ids_or_fail()
+    except StartupMigrationError as exc:
+        problems.append(str(exc))
+    else:
+        if pending:
+            problems.append(f"{len(pending)} pending migration(s): {format_pending_migrations(pending)}")
     return problems
 
 
@@ -368,7 +382,16 @@ def _run_apply(
         lock_acquired = True
         result = collect_preflight_result("upgrade")
         if result.state == "current":
-            write("startup_migrate: [apply] schema is current; skipping migrate")
+            pending = pending_migration_ids_or_fail()
+            if pending:
+                write(
+                    "startup_migrate: [apply] schema is current but "
+                    f"{len(pending)} migration(s) are pending across installed apps: "
+                    f"{format_pending_migrations(pending)}; applying migrations"
+                )
+                apply_migrations_safely(settings_dict)
+            else:
+                write("startup_migrate: [apply] schema is current; skipping migrate")
         elif result.state == "fresh-database":
             write(FRESH_DATABASE_BANNER)
             apply_migrations_safely(settings_dict)
