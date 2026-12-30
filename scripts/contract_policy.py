@@ -264,6 +264,7 @@ EXCLUDED_SETTINGS = {
     "ITAMBOX_HSTS_SECONDS": "deployment-local transport-security header tuning",
     "ITAMBOX_LOG_LEVEL": "deployment-local logging verbosity",
     "ITAMBOX_MEDIA_ROOT": "deployment-local filesystem path",
+    "ITAMBOX_MIGRATE_LOCK_TIMEOUT": "deployment-local startup migration wait tuning; changes no contract",
     "ITAMBOX_RECOVERY_API_TOKEN": (
         "operator-supplied credential for the recovery-drill evidence command; never published"
     ),

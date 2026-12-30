@@ -6,9 +6,13 @@ on:
   pull_request:
     paths:
       - "docker-compose.yml"
+      - "docker/entrypoint.sh"
       - "Dockerfile"
+      - "itambox/core/startup.py"
+      - "itambox/core/management/commands/startup_migrate.py"
       - "scripts/docker-smoke-test.sh"
       - "scripts/tests/test_docker_smoke_helpers.sh"
+      - "scripts/tests/test_docker_entrypoint.py"
       - ".github/workflows/docker-smoke.yml"
   workflow_dispatch:
 
@@ -29,6 +33,7 @@ jobs:
         run: |
           bash -n scripts/docker-smoke-test.sh
           bash -n scripts/tests/test_docker_smoke_helpers.sh
+          sh -n docker/entrypoint.sh
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -59,6 +64,9 @@ jobs:
 
       - name: Run secret-generation helper unit tests
         run: scripts/tests/test_docker_smoke_helpers.sh
+
+      - name: Run container entrypoint routing tests
+        run: python3 -m unittest scripts.tests.test_docker_entrypoint -v
 
   smoke:
     needs: helpers

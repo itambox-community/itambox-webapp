@@ -2,10 +2,12 @@
 # Production Docker Compose smoke test.
 #
 # Builds the production image(s) from the current checkout, boots the full
-# docker-compose.yml stack (app, worker, PostgreSQL, Valkey) behind freshly
-# generated, non-placeholder ephemeral secrets, and verifies:
+# docker-compose.yml stack (migrate, app, worker, PostgreSQL, Valkey) behind
+# freshly generated, non-placeholder ephemeral secrets, and verifies:
 #   - db/valkey/app container health
-#   - migrations apply cleanly against the compiled prod image
+#   - the one-shot `migrate` service applies migrations through the container
+#     entrypoint (startup_migrate --mode=apply) against the compiled prod image
+#   - app and worker pass the fail-closed schema-readiness guards (verify/wait)
 #   - `manage.py check --deploy` passes with zero warnings/errors
 #   - /health/ responds 200 with a healthy DB check
 #   - collected static assets are served correctly by WhiteNoise
@@ -160,8 +162,8 @@ EOF
 }
 
 write_override_file() {
-  # Redirects app/worker at the ephemeral secrets file instead of a real
-  # `.env` next to docker-compose.yml (never touched by this script), and
+  # Redirects migrate/app/worker at the ephemeral secrets file instead of a
+  # real `.env` next to docker-compose.yml (never touched by this script), and
   # publishes the app port on an OS-assigned loopback port so this doesn't
   # collide with a developer's own stack or dev server.
   local env_file_native
@@ -177,6 +179,9 @@ services:
     ports: !override
       - "127.0.0.1::8000"
   worker:
+    env_file: !override
+      - $env_file_native
+  migrate:
     env_file: !override
       - $env_file_native
 EOF
@@ -230,7 +235,7 @@ teardown_negative_projects() {
       -f "$(to_native_path "$COMPOSE_FILE")" \
       -f "$(to_native_path "$OVERRIDE_FILE")" \
       down -v --remove-orphans --timeout 10 >/dev/null 2>&1 || true
-    docker image rm -f "$p-app" "$p-worker" >/dev/null 2>&1 || true
+    docker image rm -f "$p-app" "$p-worker" "$p-migrate" >/dev/null 2>&1 || true
   done
 }
 
@@ -312,6 +317,9 @@ services:
   worker:
     env_file: !override
       - $env_file_native
+  migrate:
+    env_file: !override
+      - $env_file_native
 EOF
 
   for svc in app worker; do
@@ -358,7 +366,7 @@ dump_diagnostics() {
   mkdir -p "$LOG_DIR"
   compose ps > "$LOG_DIR/compose-ps.txt" 2>&1 || true
   local svc
-  for svc in db valkey app worker; do
+  for svc in db valkey migrate app worker; do
     compose logs --no-color --timestamps "$svc" > "$LOG_DIR/$svc.log" 2>&1 || true
   done
 }
@@ -466,8 +474,8 @@ discover_host_port() {
 # Checks
 # ------------------------------------------------------------------------------
 run_migrations() {
-  log "Running database migrations against the prod image..."
-  compose run --rm --no-deps app python manage.py migrate --noinput
+  log "Running database migrations through the one-shot migrate service..."
+  compose run --rm --no-deps migrate
 }
 
 run_deploy_check() {

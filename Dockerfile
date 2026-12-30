@@ -126,6 +126,10 @@ COPY --chown=appuser:appuser \
 # attributed in every runtime image.
 COPY --chown=appuser:appuser NOTICE LICENSE THIRD-PARTY-NOTICES.md ./
 COPY --chown=appuser:appuser LICENSES/ ./LICENSES/
+# Container entrypoint (0755 enforced at COPY time so Windows checkouts keep
+# the executable bit): routes web/migrate/worker starts through the fail-closed
+# startup migration guard before handing over PID 1 with exec.
+COPY --chmod=0755 --chown=appuser:appuser docker/entrypoint.sh /app/entrypoint.sh
 COPY --from=frontend --chown=appuser:appuser /app/static/dist ./static/dist
 COPY --from=docs --chown=appuser:appuser /app/itambox/static/docs ./static/docs
 
@@ -181,12 +185,17 @@ RUN python -m compileall -q -x '/(\.venv|node_modules|static)/' /app
 EXPOSE 8000
 
 # Same probe as the compose `app` service, so a plain `docker run` is monitored too.
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=5 \
+# The longer start period covers standalone auto-migrate startups behind the
+# PostgreSQL advisory lock before gunicorn binds port 8000.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=5 \
     CMD ["python", "-c", "import urllib.request as u,sys; req=u.Request('http://127.0.0.1:8000/health/', headers={'Host':'127.0.0.1','X-Forwarded-Proto':'https'}); sys.exit(0 if u.urlopen(req, timeout=5).status==200 else 1)"]
 
-# Web server. The background worker (django-q2) runs from the same image with
-# `python manage.py qcluster` — see docker-compose.yml.
-# WEB_CONCURRENCY, GUNICORN_MAX_REQUESTS and GUNICORN_MAX_REQUESTS_JITTER tune it
-# at runtime; `exec` keeps gunicorn as PID 1 so SIGTERM reaches it directly. Workers
-# are recycled after ~1000 requests (+ up to 100 jitter) to bound memory growth.
-CMD ["sh", "-c", "exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers \"${WEB_CONCURRENCY:-3}\" --timeout 120 --max-requests \"${GUNICORN_MAX_REQUESTS:-1000}\" --max-requests-jitter \"${GUNICORN_MAX_REQUESTS_JITTER:-100}\""]
+# Container entrypoint: the default `web` command runs the startup migration
+# guard (ITAMBOX_AUTO_MIGRATE defaults to True in the image) and then execs
+# gunicorn as PID 1. `migrate` applies migrations once; `worker` waits for
+# schema readiness and execs `python manage.py qcluster`; every other command
+# passes through untouched. WEB_CONCURRENCY, GUNICORN_MAX_REQUESTS and
+# GUNICORN_MAX_REQUESTS_JITTER tune gunicorn at runtime; workers are recycled
+# after ~1000 requests (+ up to 100 jitter) to bound memory growth.
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["web"]

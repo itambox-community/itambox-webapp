@@ -112,7 +112,11 @@ services:
   app:
     build: .
     restart: unless-stopped
-    environment: *eval-app-env
+    environment:
+      <<: *eval-app-env
+      # eval-init migrates the schema before app/worker start; the web start
+      # runs only the read-only readiness guard.
+      ITAMBOX_AUTO_MIGRATE: "False"
     volumes:
       - eval-media:/app/media
       - eval-secrets:/eval-secrets:ro
@@ -130,7 +134,7 @@ services:
       - -c
       - |
         export ITAMBOX_SECRET_KEY="$$(cat /eval-secrets/secret_key)"
-        exec gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers "$${WEB_CONCURRENCY:-3}" --timeout 120 --max-requests "$${GUNICORN_MAX_REQUESTS:-1000}" --max-requests-jitter "$${GUNICORN_MAX_REQUESTS_JITTER:-100}"
+        exec /app/entrypoint.sh web
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request as u,sys; req=u.Request('http://127.0.0.1:8000/health/', headers={'Host':'127.0.0.1'}); sys.exit(0 if u.urlopen(req, timeout=5).status==200 else 1)\""]
       interval: 30s
@@ -141,7 +145,9 @@ services:
   worker:
     build: .
     restart: unless-stopped
-    environment: *eval-app-env
+    environment:
+      <<: *eval-app-env
+      ITAMBOX_AUTO_MIGRATE: "False"
     volumes:
       - eval-media:/app/media
       - eval-secrets:/eval-secrets:ro
@@ -157,7 +163,7 @@ services:
       - -c
       - |
         export ITAMBOX_SECRET_KEY="$$(cat /eval-secrets/secret_key)"
-        exec python manage.py qcluster
+        exec /app/entrypoint.sh worker
     healthcheck:
       test: ["CMD", "python", "-c", "import os,sys; n='manage.py qclu'+'ster'; sys.exit(0 if any(n in open('/proc/'+p+'/cmdline','rb').read().replace(b'\\0',b' ').decode('utf-8','replace') for p in os.listdir('/proc') if p.isdigit() and int(p)!=os.getpid() and os.access('/proc/'+p+'/cmdline',os.R_OK)) else 1)"]
       interval: 30s

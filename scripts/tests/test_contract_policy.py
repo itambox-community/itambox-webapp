@@ -536,6 +536,14 @@ class SettingsDerivationTests(unittest.TestCase):
         ]
         self.assertEqual(unclassified, [])
 
+    def test_startup_migration_settings_are_classified(self):
+        documented = policy.documented_settings(REPO_ROOT)
+        self.assertIn("ITAMBOX_AUTO_MIGRATE", self.names)
+        self.assertIn("ITAMBOX_AUTO_MIGRATE", documented)
+        self.assertIn("ITAMBOX_MIGRATE_LOCK_TIMEOUT", self.names)
+        self.assertIn("ITAMBOX_MIGRATE_LOCK_TIMEOUT", policy.EXCLUDED_SETTINGS)
+        self.assertNotIn("ITAMBOX_MIGRATE_LOCK_TIMEOUT", documented)
+
     def test_tests_migrations_and_generated_trees_are_out_of_scope(self):
         self.assertNotIn("itambox/docs/integration/offboard_user.py", self.scanned)
         self.assertNotIn("itambox/static/docs/integration/offboard_user.py", self.scanned)
