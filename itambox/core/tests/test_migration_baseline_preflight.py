@@ -359,6 +359,7 @@ class MigrationBaselineManifestTests(SimpleTestCase):
         cases = (
             ("schema", lambda m: m.update(schema_version=1)),
             ("layout", lambda m: m.update(layout="unknown")),
+            ("transitional_layout", lambda m: m.update(layout="transitional")),
             ("apps_type", lambda m: m.update(first_party_apps="assets")),
             ("duplicate_apps", lambda m: m.update(first_party_apps=["assets", "assets"])),
             ("unsorted_baseline", lambda m: m.update(baseline_ids=["assets.0100_shard", "assets.0100_other"])),
@@ -588,8 +589,28 @@ class MigrationBaselineCommandTests(SimpleTestCase):
         payload, _raw, error, _tables = self._run_command(recorder=recorder)
         self.assertIsNotNone(error)
         self.assertEqual(payload["state"], "migration-recorder-unavailable")
+        self.assertEqual(payload["mode"], "upgrade")
         self.assertIn("MIGRATION_RECORDER_UNAVAILABLE", str(error))
         self.assertNotIn("database failure", str(error))
+
+    def test_command_failure_payloads_preserve_postflight_mode(self):
+        recorder = Mock()
+        recorder.has_table.side_effect = DatabaseError("database failure")
+        payload, _raw, error, _tables = self._run_command(recorder=recorder, mode="postflight")
+        self.assertIsNotNone(error)
+        self.assertEqual(payload["state"], "migration-recorder-unavailable")
+        self.assertEqual(payload["mode"], "postflight")
+
+        stdout = io.StringIO()
+        with patch(
+            "core.management.commands.migration_baseline_preflight.load_manifest",
+            side_effect=ValueError("synthetic unreadable manifest"),
+        ):
+            with self.assertRaises(CommandError):
+                call_command("migration_baseline_preflight", mode="postflight", format="json", stdout=stdout)
+        manifest_payload = json.loads(stdout.getvalue())
+        self.assertEqual(manifest_payload["state"], "migration-preflight-manifest-invalid")
+        self.assertEqual(manifest_payload["mode"], "postflight")
 
     def test_command_rejects_interface_error_without_database_details(self):
         recorder = Mock()

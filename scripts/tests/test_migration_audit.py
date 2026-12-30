@@ -314,6 +314,63 @@ class MigrationLiveImportGuardTests(unittest.TestCase):
             inventory = build_inventory(root, reviewed_semantics={})
         self.assertEqual(inventory["migrations"][0]["id"], "alpha.0001_initial")
 
+    def test_relative_parent_imports_of_models_and_services_are_blocked(self):
+        statements = (
+            ("level2_models", "from ..models import Asset", "alpha.models:Asset"),
+            ("level2_module_only", "from .. import models", "alpha:models"),
+            ("level2_models_submodule", "from ..models.lifecycle import DateRange", "alpha.models.lifecycle:DateRange"),
+            ("level2_services", "from ..services.pricing import calculate", "alpha.services.pricing:calculate"),
+            ("level3_models", "from ...core.models import Tenant", "core.models:Tenant"),
+            ("level3_package_name", "from ... import core", "core:core"),
+        )
+        for name, statement, signature in statements:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary_directory:
+                root = Path(temporary_directory)
+                (root / "core").mkdir()
+                (root / "core" / "__init__.py").write_text("", encoding="utf-8")
+                source = (
+                    "from django.db import migrations\n"
+                    f"{statement}\n\n"
+                    "class Migration(migrations.Migration):\n"
+                    "    dependencies = []\n"
+                    "    operations = []\n"
+                )
+                self._write(root, "alpha", "0001_initial", source)
+                with self.assertRaises(ValueError) as raised:
+                    build_inventory(root, reviewed_semantics={})
+                self.assertIn("live-import policy violation", str(raised.exception))
+                self.assertIn(signature, str(raised.exception))
+
+    def test_relative_top_level_star_import_is_blocked(self):
+        source = """
+        from django.db import migrations
+        from ... import *
+
+        class Migration(migrations.Migration):
+            dependencies = []
+            operations = []
+        """
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            self._write(root, "alpha", "0001_initial", source)
+            with self.assertRaisesRegex(ValueError, "relative star import"):
+                build_inventory(root, reviewed_semantics={})
+
+    def test_relative_import_beyond_top_level_package_is_blocked(self):
+        source = """
+        from django.db import migrations
+        from ....models import Asset
+
+        class Migration(migrations.Migration):
+            dependencies = []
+            operations = []
+        """
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            self._write(root, "alpha", "0001_initial", source)
+            with self.assertRaisesRegex(ValueError, "beyond the top-level package"):
+                build_inventory(root, reviewed_semantics={})
+
     def test_allowlist_is_scoped_to_exact_migration_and_signature(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
@@ -361,7 +418,7 @@ class MigrationLiveImportGuardTests(unittest.TestCase):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             signatures = {
                 _live_import_signature(statement)
-                for statement in _import_statements(tree)
+                for statement in _import_statements(tree, migration_id.split(".", 1)[0])
                 if _is_first_party_module(statement["module"], app_names)
             }
             if signatures:

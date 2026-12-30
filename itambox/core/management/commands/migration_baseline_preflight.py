@@ -58,7 +58,7 @@ class Command(BaseCommand):
         try:
             manifest = load_manifest()
         except ValueError:
-            return manifest_invalid_result()
+            return manifest_invalid_result(mode)
         try:
             connection = connections[database]
             recorder = MigrationRecorder(connection)
@@ -77,6 +77,6 @@ class Command(BaseCommand):
                 application_tables_present=populated,
             )
         except ValueError:
-            return manifest_invalid_result()
+            return manifest_invalid_result(mode)
         except (ConnectionDoesNotExist, Error):
-            return recorder_unavailable_result()
+            return recorder_unavailable_result(mode)

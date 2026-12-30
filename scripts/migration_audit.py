@@ -271,21 +271,48 @@ def _migration_files(source_root):
     return sorted(Path(source_root).glob("*/migrations/[0-9]*.py"))
 
 
-def _import_statements(tree):
+def _from_import_statement(module, names, lineno):
+    return {"kind": "from", "module": module, "names": tuple(sorted(names)), "lineno": lineno}
+
+
+def _top_level_from_import(node, names):
+    if node.module:
+        return [(node.module, names)]
+    if "*" in names:
+        raise ValueError(f"relative star import from the top-level package at line {node.lineno}")
+    return [(name, (name,)) for name in names]
+
+
+def _relative_from_import(node, app):
+    """Resolve a relative ImportFrom node to absolute ``(module, names)`` pairs."""
+
+    names = tuple(alias.name for alias in node.names)
+    if node.level == 1:
+        # ``.`` stays inside the app's migrations package and is a migration-local
+        # helper (for example ``from ._core_vocabulary import CORE_VOCABULARY``).
+        return []
+    if node.level == 2:
+        # ``..`` resolves to the app package, so ``from ..models import Asset`` and
+        # ``from .. import models`` are live imports of app code.
+        return [(f"{app}.{node.module}" if node.module else app, names)]
+    if node.level == 3:
+        # ``...`` resolves to the top-level package that contains the first-party apps.
+        return _top_level_from_import(node, names)
+    raise ValueError(f"relative import level {node.level} resolves beyond the top-level package at line {node.lineno}")
+
+
+def _import_statements(tree, app):
     statements = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 statements.append({"kind": "import", "module": alias.name, "names": (), "lineno": node.lineno})
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            statements.append(
-                {
-                    "kind": "from",
-                    "module": node.module,
-                    "names": tuple(sorted(alias.name for alias in node.names)),
-                    "lineno": node.lineno,
-                }
-            )
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0:
+                resolved = [(node.module, tuple(alias.name for alias in node.names))] if node.module else []
+            else:
+                resolved = _relative_from_import(node, app)
+            statements.extend(_from_import_statement(module, names, node.lineno) for module, names in resolved)
     return statements
 
 
@@ -340,6 +367,7 @@ def _read_migration(path, source_root):
         dependencies, has_swappable_dependency = _dependencies(_assignment(migration_class, "dependencies"))
         run_before, _ = _dependencies(_assignment(migration_class, "run_before"))
         replaces = _replaces(_assignment(migration_class, "replaces"))
+        imports = _import_statements(tree, app)
     except (SyntaxError, ValueError) as error:
         raise ValueError(f"{path}: {error}") from error
     return {
@@ -351,7 +379,7 @@ def _read_migration(path, source_root):
         "replaces": sorted(replaces),
         "run_before": run_before,
         "swappable_user_dependency": has_swappable_dependency,
-        "_imports": _import_statements(tree),
+        "_imports": imports,
     }
 
 
@@ -628,7 +656,7 @@ def _migration_snapshot_entry(path, source):
 def _git_migrations(repository_root, revision):
     listing = _git_run(repository_root, ["ls-tree", "-r", "--name-only", revision, "--", "itambox"])
     if listing.returncode:
-        raise ValueError(f"unable to read migration snapshot tree for v{revision}")
+        raise ValueError(f"unable to read migration snapshot tree at revision {revision}")
     migrations = []
     for path in sorted(listing.stdout.splitlines()):
         parts = path.split("/")

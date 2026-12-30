@@ -191,8 +191,8 @@ def _validate_release_states(manifest: Mapping[str, Any], values: Mapping[str, t
 def _validate_manifest_shape(manifest: Mapping[str, Any]) -> None:
     if manifest.get("schema_version") != 2:
         raise ValueError("migration preflight manifest schema_version must be 2")
-    if manifest.get("layout") not in {"transitional", "normalized"}:
-        raise ValueError("migration preflight manifest layout is invalid")
+    if manifest.get("layout") != "normalized":
+        raise ValueError("migration preflight manifest layout must be normalized")
     fields = (
         "first_party_apps",
         "historical_ids",
@@ -497,7 +497,7 @@ def application_tables_present(table_names: Iterable[str], manifest: Mapping[str
     return any(isinstance(name, str) and name.startswith(prefixes) for name in table_names)
 
 
-def manifest_invalid_result() -> PreflightResult:
+def manifest_invalid_result(mode: str = "upgrade") -> PreflightResult:
     """Return a safe, structured failure for an unusable checked manifest."""
 
     return PreflightResult(
@@ -506,10 +506,11 @@ def manifest_invalid_result() -> PreflightResult:
         exit_code=1,
         counts={},
         remediation="Restore the checked manifest from the exact reviewed source before retrying; do not run cleanup.",
+        mode=mode,
     )
 
 
-def recorder_unavailable_result() -> PreflightResult:
+def recorder_unavailable_result(mode: str = "upgrade") -> PreflightResult:
     """Return a safe failure for an unreadable migration recorder."""
 
     return PreflightResult(
@@ -518,6 +519,7 @@ def recorder_unavailable_result() -> PreflightResult:
         exit_code=1,
         counts={},
         remediation=_RESTORE_REMEDIATION,
+        mode=mode,
     )
 
 
