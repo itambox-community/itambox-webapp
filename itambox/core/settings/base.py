@@ -260,6 +260,14 @@ STATICFILES_DIRS = [
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.environ.get("ITAMBOX_MEDIA_ROOT", str(BASE_DIR / "media"))
 
+# Container startup migration mode. docker/entrypoint.sh reads
+# ITAMBOX_AUTO_MIGRATE directly: a true value runs startup_migrate --mode=apply
+# before the web server binds, anything else runs the read-only --mode=verify
+# readiness guard. The image defaults to True for standalone `docker run`; the
+# official docker-compose.yml sets False because its one-shot migrate service
+# applies migrations first.
+AUTO_MIGRATE = os.environ.get("ITAMBOX_AUTO_MIGRATE", "True").lower() in ("true", "1", "t")
+
 # Upload size ceilings — kept coherent with the file-attachment validators (10 MB file /
 # 5 MB image). Django's 2.5 MB default DATA_UPLOAD_MAX_MEMORY_SIZE would otherwise reject the
 # non-file portion of a large multipart upload (and the large import_text textarea) before

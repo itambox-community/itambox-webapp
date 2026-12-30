@@ -16,11 +16,11 @@
 # ITAMBOX_TRUST_PROXY_HEADERS=True only when every request reaches the app
 # through a trusted proxy that sets/overwrites X-Forwarded-Proto.
 #
-# First run (database is not migrated automatically on container start):
+# First run (the one-shot `migrate` service applies migrations automatically
+# before `app` and `worker` start):
 #   docker compose build
-#   docker compose run --rm app python manage.py migrate
-#   docker compose run --rm app python manage.py createsuperuser
 #   docker compose up -d
+#   docker compose run --rm app python manage.py createsuperuser
 #
 # Local development uses the bare-metal flow in CLAUDE.md (runserver), or run
 # with ITAMBOX_ENV=dev.
@@ -44,11 +44,31 @@ x-app-env: &app-env
   RATELIMIT_CACHE: default
 
 services:
+  # One-shot migration service: runs the fail-closed startup_migrate --mode=apply
+  # flow (preflight, advisory-locked migrate, postflight) once before app and
+  # worker start. `restart: "no"` prevents restart crash-loops on migration
+  # failures, and app healthcheck start_period is not consumed by long migrations.
+  migrate:
+    build: .
+    restart: "no"
+    command: ["migrate"]
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+
   app:
     build: .
     restart: unless-stopped
     env_file: .env
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Compose migrates through the one-shot `migrate` service, so the web
+      # start runs the fast read-only schema-readiness guard (--mode=verify).
+      # Override with ITAMBOX_AUTO_MIGRATE=True to let the web start apply
+      # migrations itself behind the advisory lock.
+      ITAMBOX_AUTO_MIGRATE: "${ITAMBOX_AUTO_MIGRATE:-False}"
     volumes:
       - media:/app/media
     ports:
@@ -60,6 +80,8 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       # Loopback probe: gunicorn trusts X-Forwarded-Proto from 127.0.0.1, so
       # the internal HTTP probe stays on HTTP regardless of the app's
@@ -74,7 +96,7 @@ services:
   worker:
     build: .
     restart: unless-stopped
-    command: python manage.py qcluster
+    command: ["worker"]
     env_file: .env
     environment: *app-env
     volumes:
@@ -84,6 +106,8 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       # Pure-stdlib /proc scan (the slim image has no pgrep): healthy while a
       # `manage.py qcluster` process exists. The needle is built by concatenation

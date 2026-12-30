@@ -106,7 +106,7 @@ tmp_override="$(mktemp "${TMPDIR:-/tmp}/itambox-smoke-override.XXXXXX.yml")"
 ENV_FILE="$tmp_env"
 OVERRIDE_FILE="$tmp_override"
 write_override_file
-assert "app and worker env_file values replace rather than append to production .env" "$([[ $(grep -c 'env_file: !override' "$tmp_override") -eq 2 ]]; echo $?)"
+assert "migrate, app and worker env_file values replace rather than append to production .env" "$([[ $(grep -c 'env_file: !override' "$tmp_override") -eq 3 ]]; echo $?)"
 assert "smoke port replaces rather than appends to public production binding" "$(grep -q 'ports: !override' "$tmp_override"; echo $?)"
 assert "smoke port is loopback-only with an OS-assigned host port" "$(grep -q '127.0.0.1::8000' "$tmp_override"; echo $?)"
 assert "override does not retain the public production 8000:8000 binding" "$(! grep -qE '^[[:space:]]*-[[:space:]]*[\"'\'']?8000:8000' "$tmp_override"; echo $?)"

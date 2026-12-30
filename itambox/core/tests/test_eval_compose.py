@@ -110,16 +110,24 @@ class TestEvalComposeContract:
             assert _depends_condition(service, "valkey") == "service_healthy"
             assert _depends_condition(service, "eval-init") == "service_completed_successfully"
             assert any("eval-secrets:/eval-secrets" in volume for volume in service["volumes"])
+            assert service["environment"]["ITAMBOX_AUTO_MIGRATE"] == "False"
+            assert "ITAMBOX_AUTO_MIGRATE" not in init_service["environment"]
 
         app_script = _command_script(self.eval_services["app"])
-        assert "exec gunicorn core.wsgi:application" in app_script
+        assert "exec /app/entrypoint.sh web" in app_script
         assert "/health/" in str(self.eval_services["app"]["healthcheck"]["test"])
 
         worker_script = _command_script(self.eval_services["worker"])
-        assert "exec python manage.py qcluster" in worker_script
+        assert "exec /app/entrypoint.sh worker" in worker_script
 
         init_volumes = init_service["volumes"]
         assert any("eval-secrets:/eval-secrets" in volume for volume in init_volumes)
+
+    def test_eval_init_stays_on_the_entrypoint_passthrough_path(self):
+        init_command = self.eval_services["eval-init"]["command"]
+        assert init_command[:2] == ["sh", "-c"]
+        assert "python manage.py migrate --noinput" in init_command[2]
+        assert "/app/entrypoint.sh" not in init_command[2]
 
     def test_eval_database_password_is_clearly_non_production(self):
         db_environment = self.eval_services["db"]["environment"]
