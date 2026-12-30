@@ -4,7 +4,7 @@ import json
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -30,11 +30,22 @@ from assets.models import (
     Supplier,
 )
 from assets.services import checkin_asset, checkout_asset
+from core.auth.ldap import LDAPConfigurationError
 from core.management.commands._seed.access import check_seed_access_invariants
 from core.management.commands._seed.consistency import check_seed_operational_invariants
 from core.management.commands._seed.maintenance import link_repair_records
 from core.management.commands.seed_data import Command as SeedDataCommand
-from core.management.commands.sync_tenant_ldap import Command as SyncTenantLDAPCommand
+from core.management.commands.sync_tenant_ldap import (
+    DEFAULT_NETWORK_TIMEOUT,
+    _initialize_connection,
+    _resolve_network_timeout,
+)
+from core.management.commands.sync_tenant_ldap import (
+    Command as SyncTenantLDAPCommand,
+)
+from core.management.commands.sync_tenant_ldap import (
+    ldap as sync_ldap,
+)
 from core.models import Job, ObjectChange
 from core.tasks.management import SystemTaskCommand
 from extras.models import CustomField, CustomFieldChoice, CustomFieldChoiceSet, CustomFieldset, CustomFieldsetField
@@ -1086,3 +1097,93 @@ class SyncTenantLDAPDependencyTest(SimpleTestCase):
             command._run_sync(SimpleNamespace(pk=1, slug="test", name="Test"))
         self.assertNotIn("Connecting to LDAP server", stdout.getvalue())
         mock_ldap_init.assert_not_called()
+
+
+class SyncTenantLDAPNetworkTimeoutTest(SimpleTestCase):
+    """Verify that OPT_NETWORK_TIMEOUT is applied to the LDAP sync connection."""
+
+    def _tenant(self):
+        return SimpleNamespace(pk=1, slug="test", name="Test")
+
+    def _config(self, **overrides):
+        base = {
+            "SERVER_URI": "ldap://127.0.0.1",
+            "BIND_DN": "cn=bind,dc=example,dc=test",
+            "BIND_PASSWORD": "test",
+            "USER_SEARCH_BASE": "ou=users,dc=example,dc=test",
+            "USER_SEARCH_FILTER": "(uid=%(user)s)",
+        }
+        base.update(overrides)
+        return base
+
+    def test_initialize_connection_sets_network_timeout(self):
+        mock_connection = MagicMock()
+        with patch("core.management.commands.sync_tenant_ldap.ldap.initialize", return_value=mock_connection):
+            _initialize_connection("ldap://127.0.0.1", self._tenant(), network_timeout=30)
+        mock_connection.set_option.assert_any_call(sync_ldap.OPT_NETWORK_TIMEOUT, 30)
+
+    def test_initialize_connection_uses_default_timeout(self):
+        mock_connection = MagicMock()
+        with patch("core.management.commands.sync_tenant_ldap.ldap.initialize", return_value=mock_connection):
+            _initialize_connection("ldap://127.0.0.1", self._tenant())
+        mock_connection.set_option.assert_any_call(sync_ldap.OPT_NETWORK_TIMEOUT, DEFAULT_NETWORK_TIMEOUT)
+
+    def test_resolve_network_timeout_default(self):
+        result = _resolve_network_timeout(self._config(), self._tenant())
+        self.assertEqual(result, DEFAULT_NETWORK_TIMEOUT)
+
+    def test_resolve_network_timeout_configured_uppercase(self):
+        result = _resolve_network_timeout(self._config(OPT_NETWORK_TIMEOUT=30), self._tenant())
+        self.assertEqual(result, 30)
+
+    def test_resolve_network_timeout_configured_lowercase(self):
+        result = _resolve_network_timeout(self._config(opt_network_timeout=45), self._tenant())
+        self.assertEqual(result, 45)
+
+    def test_resolve_network_timeout_configured_as_string(self):
+        result = _resolve_network_timeout(self._config(OPT_NETWORK_TIMEOUT="20"), self._tenant())
+        self.assertEqual(result, 20)
+
+    def test_resolve_network_timeout_rejects_zero(self):
+        with self.assertRaises(LDAPConfigurationError):
+            _resolve_network_timeout(self._config(OPT_NETWORK_TIMEOUT=0), self._tenant())
+
+    def test_resolve_network_timeout_rejects_negative(self):
+        with self.assertRaises(LDAPConfigurationError):
+            _resolve_network_timeout(self._config(OPT_NETWORK_TIMEOUT=-5), self._tenant())
+
+    def test_resolve_network_timeout_rejects_non_integer(self):
+        with self.assertRaises(LDAPConfigurationError):
+            _resolve_network_timeout(self._config(OPT_NETWORK_TIMEOUT="abc"), self._tenant())
+
+    @override_settings(
+        ITAMBOX_TENANT_LDAP_CONFIGS={
+            "test": {
+                "SERVER_URI": "ldap://127.0.0.1",
+                "BIND_DN": "cn=bind,dc=example,dc=test",
+                "BIND_PASSWORD": "test",
+                "USER_SEARCH_BASE": "ou=users,dc=example,dc=test",
+                "USER_SEARCH_FILTER": "(uid=%(user)s)",
+                "OPT_NETWORK_TIMEOUT": 30,
+            }
+        }
+    )
+    def test_run_sync_passes_configured_timeout_to_initialize(self):
+        mock_connection = MagicMock()
+        mock_connection.search.return_value = 1
+        mock_connection.result.return_value = (None, None)
+
+        with (
+            patch("core.management.commands.sync_tenant_ldap._require_real_ldap_backend"),
+            patch(
+                "core.management.commands.sync_tenant_ldap.ldap.initialize", return_value=mock_connection
+            ) as mock_initialize,
+        ):
+            stdout = io.StringIO()
+            command = SyncTenantLDAPCommand(stdout=stdout)
+            command._run_sync(self._tenant())
+
+        mock_initialize.assert_called_once()
+        set_option_calls = mock_connection.set_option.call_args_list
+        timeout_calls = [c for c in set_option_calls if c == call(sync_ldap.OPT_NETWORK_TIMEOUT, 30)]
+        self.assertTrue(timeout_calls, f"Expected OPT_NETWORK_TIMEOUT=30 in set_option calls: {set_option_calls}")

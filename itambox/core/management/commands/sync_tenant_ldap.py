@@ -20,6 +20,12 @@ from organization.services import identity_provisioning
 User = get_user_model()
 _LDAP_PROVIDER_ERROR = getattr(ldap, "LDAPError", Exception)
 
+#: Default network timeout (seconds) for the LDAP connection when the tenant
+#: configuration does not set OPT_NETWORK_TIMEOUT. Matches the diagnostics
+#: probe default so an unreachable host fails fast instead of blocking the
+#: sync job indefinitely.
+DEFAULT_NETWORK_TIMEOUT = 10
+
 
 def _ldap_context(tenant, operation):
     actor = get_current_user()
@@ -33,11 +39,32 @@ def _ldap_context(tenant, operation):
     )
 
 
-def _initialize_connection(server_uri, tenant):
+def _resolve_network_timeout(config, tenant):
+    """Read OPT_NETWORK_TIMEOUT from the tenant config, falling back to the default.
+
+    Accepts both upper- and lowercase keys, mirroring the other config reads.
+    Non-integer or non-positive values are rejected as configuration errors.
+    """
+    raw = config.get("OPT_NETWORK_TIMEOUT")
+    if raw is None:
+        raw = config.get("opt_network_timeout")
+    if raw is None:
+        return DEFAULT_NETWORK_TIMEOUT
+    try:
+        timeout = int(raw)
+    except (TypeError, ValueError):
+        raise LDAPConfigurationError(context=_ldap_context(tenant, "sync.configure")) from None
+    if timeout < 1:
+        raise LDAPConfigurationError(context=_ldap_context(tenant, "sync.configure")) from None
+    return timeout
+
+
+def _initialize_connection(server_uri, tenant, network_timeout=DEFAULT_NETWORK_TIMEOUT):
     try:
         connection = ldap.initialize(server_uri)
         connection.set_option(ldap.OPT_REFERRALS, 0)
         connection.set_option(ldap.OPT_PROTOCOL_VERSION, 3)
+        connection.set_option(ldap.OPT_NETWORK_TIMEOUT, network_timeout)
         return connection
     except _LDAP_PROVIDER_ERROR as exc:
         raise classify_ldap_error(exc, context=_ldap_context(tenant, "sync.connect")) from exc
@@ -111,13 +138,15 @@ class Command(SystemTaskCommand):
         if not server_uri or not bind_dn or not user_search_base:
             raise LDAPConfigurationError(context=_ldap_context(tenant, "sync.configure"))
 
+        network_timeout = _resolve_network_timeout(config, tenant)
+
         try:
             _require_real_ldap_backend()
         except ImportError:
             raise LDAPDependencyUnavailableError(context=_ldap_context(tenant, "sync.dependency")) from None
 
         self.stdout.write("Connecting to configured LDAP server...")
-        connection = _initialize_connection(server_uri, tenant)
+        connection = _initialize_connection(server_uri, tenant, network_timeout=network_timeout)
         operation = "sync.bind"
 
         try:
