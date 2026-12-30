@@ -91,6 +91,34 @@ REVIEWED_SEMANTICS = {
     ),
 }
 
+# Frozen live-import exceptions for migrations that already shipped in a published 1.x
+# release. Django serializes model bases, validators and field defaults as live module
+# references in auto-generated migrations, and the v1.0.0 vocabulary translation helper
+# predates this guard; those files are immutable under the 1.x migration discipline.
+# Keys are migration IDs, values are the exact accepted import signatures:
+# ``module`` for ``import module`` and ``module:symbol[,symbol]`` for
+# ``from module import ...``. New migrations must use ``apps.get_model()`` instead.
+MIGRATION_LIVE_IMPORT_ALLOWLIST = {
+    "assets.0001_baseline": frozenset({"core.mixins", "core.models"}),
+    "assets.0003_cross_app_relations_late": frozenset({"assets.models.lifecycle"}),
+    "assets.0006_core_vocabulary_german_translations": frozenset(
+        {"assets.services.specifications.core_vocabulary_translations:seed_core_vocabulary_translations"}
+    ),
+    "assets.0010_assetdiscoverylink": frozenset({"core.models"}),
+    "compliance.0001_baseline": frozenset({"compliance.models", "core.mixins", "core.models"}),
+    "compliance.0004_signature_provider_configs": frozenset({"core.models"}),
+    "core.0001_baseline": frozenset({"core.models"}),
+    "core.0006_tenantintegrationconfig_tenantlogindomain_and_more": frozenset({"core.models"}),
+    "extras.0001_baseline": frozenset({"core.mixins", "core.models", "core.validators"}),
+    "inventory.0001_baseline": frozenset({"core.mixins", "core.models"}),
+    "licenses.0001_baseline": frozenset({"core.mixins", "core.models"}),
+    "organization.0001_baseline": frozenset({"core.mixins", "core.models", "organization.models"}),
+    "procurement.0001_baseline": frozenset({"core.mixins", "core.models"}),
+    "software.0001_baseline": frozenset({"core.mixins", "core.models"}),
+    "subscriptions.0001_baseline": frozenset({"core.mixins", "core.models"}),
+    "users.0001_baseline": frozenset({"core.mixins", "core.models", "core.oidc_identity", "users.models"}),
+}
+
 
 def _call_name(node):
     if isinstance(node, ast.Attribute):
@@ -243,6 +271,93 @@ def _migration_files(source_root):
     return sorted(Path(source_root).glob("*/migrations/[0-9]*.py"))
 
 
+def _from_import_statement(module, names, lineno):
+    return {"kind": "from", "module": module, "names": tuple(sorted(names)), "lineno": lineno}
+
+
+def _top_level_from_import(node, names):
+    if node.module:
+        return [(node.module, names)]
+    if "*" in names:
+        raise ValueError(f"relative star import from the top-level package at line {node.lineno}")
+    return [(name, (name,)) for name in names]
+
+
+def _relative_from_import(node, app):
+    """Resolve a relative ImportFrom node to absolute ``(module, names)`` pairs."""
+
+    names = tuple(alias.name for alias in node.names)
+    if node.level == 1:
+        # ``.`` stays inside the app's migrations package and is a migration-local
+        # helper (for example ``from ._core_vocabulary import CORE_VOCABULARY``).
+        return []
+    if node.level == 2:
+        # ``..`` resolves to the app package, so ``from ..models import Asset`` and
+        # ``from .. import models`` are live imports of app code.
+        return [(f"{app}.{node.module}" if node.module else app, names)]
+    if node.level == 3:
+        # ``...`` resolves to the top-level package that contains the first-party apps.
+        return _top_level_from_import(node, names)
+    raise ValueError(f"relative import level {node.level} resolves beyond the top-level package at line {node.lineno}")
+
+
+def _import_statements(tree, app):
+    statements = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                statements.append({"kind": "import", "module": alias.name, "names": (), "lineno": node.lineno})
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0:
+                resolved = [(node.module, tuple(alias.name for alias in node.names))] if node.module else []
+            else:
+                resolved = _relative_from_import(node, app)
+            statements.extend(_from_import_statement(module, names, node.lineno) for module, names in resolved)
+    return statements
+
+
+def _live_import_signature(statement):
+    if statement["kind"] == "import":
+        return statement["module"]
+    return f"{statement['module']}:{','.join(statement['names'])}"
+
+
+def _first_party_app_names(source_root):
+    names = {path.parent.parent.name for path in _migration_files(source_root)}
+    root = Path(source_root)
+    if root.is_dir():
+        names.update(child.name for child in root.iterdir() if child.is_dir() and (child / "__init__.py").is_file())
+    return names
+
+
+def _is_first_party_module(module, app_names):
+    parts = module.split(".")
+    if parts[0] in app_names:
+        return True
+    return len(parts) > 1 and parts[0] == "itambox" and parts[1] in app_names
+
+
+def _validate_migration_live_imports(migrations, source_root, allowlist):
+    app_names = _first_party_app_names(source_root)
+    violations = []
+    for migration in migrations:
+        allowed = allowlist.get(migration["id"], frozenset())
+        for statement in migration["_imports"]:
+            if not _is_first_party_module(statement["module"], app_names):
+                continue
+            signature = _live_import_signature(statement)
+            if signature not in allowed:
+                violations.append(
+                    f"{migration['id']} imports live first-party module {statement['module']} "
+                    f"({signature}) at line {statement['lineno']}"
+                )
+    if violations:
+        raise ValueError(
+            "migration live-import policy violation (use apps.get_model() inside RunPython): "
+            + "; ".join(sorted(violations))
+        )
+
+
 def _read_migration(path, source_root):
     app = path.parent.parent.name
     migration_id = f"{app}.{path.stem}"
@@ -252,6 +367,7 @@ def _read_migration(path, source_root):
         dependencies, has_swappable_dependency = _dependencies(_assignment(migration_class, "dependencies"))
         run_before, _ = _dependencies(_assignment(migration_class, "run_before"))
         replaces = _replaces(_assignment(migration_class, "replaces"))
+        imports = _import_statements(tree, app)
     except (SyntaxError, ValueError) as error:
         raise ValueError(f"{path}: {error}") from error
     return {
@@ -263,6 +379,7 @@ def _read_migration(path, source_root):
         "replaces": sorted(replaces),
         "run_before": run_before,
         "swappable_user_dependency": has_swappable_dependency,
+        "_imports": imports,
     }
 
 
@@ -337,10 +454,12 @@ def _build_graph(migrations):
     return _graph_summary(node_ids, edges), _app_leaves(node_ids, edges)
 
 
-def build_inventory(source_root, reviewed_semantics=None):
+def build_inventory(source_root, reviewed_semantics=None, live_import_allowlist=None):
     source_root = Path(source_root)
     reviewed = REVIEWED_SEMANTICS if reviewed_semantics is None else reviewed_semantics
+    allowlist = MIGRATION_LIVE_IMPORT_ALLOWLIST if live_import_allowlist is None else live_import_allowlist
     migrations = [_read_migration(path, source_root) for path in _migration_files(source_root)]
+    _validate_migration_live_imports(migrations, source_root, allowlist)
     graph, app_leaves = _build_graph(migrations)
     graph["app_leaves"] = sorted(leaves[0] for leaves in app_leaves.values())
     _validate_replacements(migrations)
@@ -378,18 +497,13 @@ _PREFLIGHT_MANIFEST_LIST_FIELDS = (
     "replacement_ids",
     "replacement_target_ids",
     "baseline_ids",
+    "replaced_ids",
     "post_transition_ids",
     "post_transition_leaf_ids",
     "current_leaf_ids",
 )
-_GIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-_PREDECESSOR_RECOGNITION_STATE_RE = re.compile(r"^supported-predecessor-[a-z0-9]+(?:-[a-z0-9]+)*$")
-SUPPORTED_PREDECESSOR_STATES = frozenset(
-    {
-        "complete-old-history-no-replacement",
-        "complete-replacement-recognition",
-    }
-)
+_GENERATION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+_GENERATION_FIELDS = ("generation", "leaf_ids", "migration_ids")
 
 
 def load_preflight_manifest(path):
@@ -420,82 +534,195 @@ def _assert_manifest_ids(manifest, key, expected):
         )
 
 
-def _validate_predecessor_recognition(recognition, recognition_states, post_transition_ids):
-    if not isinstance(recognition, dict):
-        raise ValueError("migration preflight manifest predecessor recognition must be an object")
-    recognition_state = recognition.get("state")
-    if (
-        not isinstance(recognition_state, str)
-        or not _PREDECESSOR_RECOGNITION_STATE_RE.fullmatch(recognition_state)
-        or recognition_state in recognition_states
-    ):
-        raise ValueError("migration preflight manifest predecessor recognition state must be unique and recognized")
-    if recognition.get("replacement") not in {"absent", "complete"}:
-        raise ValueError("migration preflight manifest predecessor recognition replacement is invalid")
-    recognition_post_ids = recognition.get("post_transition_ids")
-    if (
-        not isinstance(recognition_post_ids, list)
-        or any(not isinstance(item, str) for item in recognition_post_ids)
-        or recognition_post_ids != sorted(set(recognition_post_ids))
-        or not set(recognition_post_ids).issubset(set(post_transition_ids))
-    ):
-        raise ValueError("migration preflight manifest predecessor recognition post-transition IDs are invalid")
-    return recognition_state
+def _generation_key(value):
+    return tuple(int(part) for part in value.split("."))
 
 
-def _validate_manifest_predecessors(manifest):
-    transition_release_sha = manifest.get("transition_release_sha")
-    if not isinstance(transition_release_sha, str) or not _GIT_SHA_RE.fullmatch(transition_release_sha):
-        raise ValueError("migration preflight manifest transition_release_sha must be a lowercase 40-character Git SHA")
-    predecessors = manifest.get("recognized_states")
-    if not isinstance(predecessors, list) or not predecessors:
-        raise ValueError("migration preflight manifest recognized_states must be a non-empty list")
-    names = []
-    revisions = set()
-    recognition_states = set()
-    for predecessor in predecessors:
-        if not isinstance(predecessor, dict):
-            raise ValueError("migration preflight manifest predecessor entries must be objects")
-        name = predecessor.get("name")
-        revision = predecessor.get("revision")
-        state = predecessor.get("state")
-        if not isinstance(name, str) or not name.strip() or name in names:
-            raise ValueError("migration preflight manifest predecessor names must be unique and non-empty")
-        if not isinstance(revision, str) or not _GIT_SHA_RE.fullmatch(revision):
-            raise ValueError(
-                "migration preflight manifest predecessor revisions must be lowercase 40-character Git SHAs"
-            )
-        if state not in SUPPORTED_PREDECESSOR_STATES:
-            raise ValueError("migration preflight manifest predecessor state is not recognized")
-        recognition_state = _validate_predecessor_recognition(
-            predecessor.get("recognition"),
-            recognition_states,
-            manifest["post_transition_ids"],
+def _is_generation(value):
+    return isinstance(value, str) and _GENERATION_RE.fullmatch(value) is not None
+
+
+def _validate_release_state_entry(entry, first_party_apps, known_ids):
+    if not isinstance(entry, dict) or any(field not in entry for field in _GENERATION_FIELDS):
+        raise ValueError(
+            "migration preflight manifest release states must be objects with generation, leaf_ids and migration_ids"
         )
-        names.append(name)
-        revisions.add(revision)
-        recognition_states.add(recognition_state)
-    if transition_release_sha not in revisions:
-        raise ValueError("migration preflight manifest transition release is not a named predecessor revision")
+    generation = entry.get("generation")
+    if not _is_generation(generation):
+        raise ValueError("migration preflight manifest release generation must be a semantic version")
+    leaf_ids = _manifest_list(entry, "leaf_ids")
+    migration_ids = _manifest_list(entry, "migration_ids")
+    if len(leaf_ids) != len(first_party_apps) or {item.split(".", 1)[0] for item in leaf_ids} != first_party_apps:
+        raise ValueError("migration preflight manifest release leaves must identify every first-party app once")
+    if not migration_ids or not set(migration_ids).issubset(known_ids):
+        raise ValueError("migration preflight manifest release migrations must be known first-party IDs")
+    return generation, leaf_ids, migration_ids
+
+
+def _validate_release_state_progression(parsed, *, on_disk_ids, current_leaf_ids):
+    current_migrations = sorted(on_disk_ids)
+    previous_migrations = set()
+    for generation, leaf_ids, migration_ids in parsed:
+        migrations = set(migration_ids)
+        if not migrations.issubset(on_disk_ids):
+            raise ValueError(f"migration preflight manifest release {generation} migration is not on disk")
+        if not set(leaf_ids).issubset(migrations):
+            raise ValueError(f"migration preflight manifest release {generation} leaves are not release migrations")
+        if not previous_migrations.issubset(migrations) or previous_migrations == migrations:
+            raise ValueError("migration preflight manifest release states must grow strictly and monotonically")
+        previous_migrations = migrations
+    if parsed[-1][1] != current_leaf_ids:
+        raise ValueError("migration preflight manifest current release state must match the current leaves")
+    if parsed[-1][2] != current_migrations:
+        raise ValueError("migration preflight manifest current release state must match the current migrations")
+
+
+def _validate_required_checkpoints(manifest, generations):
+    checkpoints = manifest.get("required_checkpoints")
+    if not isinstance(checkpoints, list) or any(not isinstance(item, str) for item in checkpoints):
+        raise ValueError("migration preflight manifest required_checkpoints must be a list of generations")
+    if checkpoints != sorted(set(checkpoints), key=_generation_key):
+        raise ValueError("migration preflight manifest required_checkpoints must be sorted and unique")
+    for checkpoint in checkpoints:
+        if checkpoint not in generations:
+            raise ValueError("migration preflight manifest required_checkpoints must name a known generation")
+        if checkpoint in {generations[0], generations[-1]}:
+            raise ValueError("migration preflight manifest required_checkpoints must sit between floor and current")
+
+
+def _validate_known_release_states(manifest, first_party_apps, known_ids, on_disk_ids):
+    floor = manifest.get("upgrade_floor_generation")
+    if not _is_generation(floor):
+        raise ValueError("migration preflight manifest upgrade_floor_generation must be a semantic version")
+    states = manifest.get("known_release_states")
+    if not isinstance(states, list) or not states:
+        raise ValueError("migration preflight manifest known_release_states must be a non-empty list")
+    parsed = [_validate_release_state_entry(entry, first_party_apps, known_ids) for entry in states]
+    generations = [item[0] for item in parsed]
+    if generations != sorted(set(generations), key=_generation_key):
+        raise ValueError("migration preflight manifest release generations must be sorted and unique")
+    if generations[0] != floor:
+        raise ValueError("migration preflight manifest upgrade floor must be the first known release state")
+    _validate_release_state_progression(
+        parsed,
+        on_disk_ids=on_disk_ids,
+        current_leaf_ids=manifest["current_leaf_ids"],
+    )
+    _validate_required_checkpoints(manifest, generations)
+
+
+def _git_run(repository_root, args):
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repository_root), *args],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError as exc:
+        raise ValueError("Git is unavailable for migration release snapshot verification") from exc
+
+
+def _resolve_release_tag(repository_root, generation):
+    result = _git_run(repository_root, ["rev-parse", "--verify", "--quiet", f"refs/tags/v{generation}^{{commit}}"])
+    if result.returncode:
+        return None
+    return result.stdout.strip() or None
+
+
+def _migration_snapshot_entry(path, source):
+    app = path.split("/")[1]
+    name = path.rsplit("/", 1)[1][:-3]
+    try:
+        tree = ast.parse(source, filename=path)
+        migration_class = _migration_class(tree)
+        dependencies, has_swappable_dependency = _dependencies(_assignment(migration_class, "dependencies"))
+        run_before, _ = _dependencies(_assignment(migration_class, "run_before"))
+        replaces = _replaces(_assignment(migration_class, "replaces"))
+    except (SyntaxError, ValueError) as error:
+        raise ValueError(f"{path}: {error}") from error
+    return {
+        "app": app,
+        "dependencies": dependencies,
+        "id": f"{app}.{name}",
+        "path": path,
+        "replaces": sorted(replaces),
+        "run_before": run_before,
+        "source": source,
+        "swappable_user_dependency": has_swappable_dependency,
+    }
+
+
+def _git_migrations(repository_root, revision):
+    listing = _git_run(repository_root, ["ls-tree", "-r", "--name-only", revision, "--", "itambox"])
+    if listing.returncode:
+        raise ValueError(f"unable to read migration snapshot tree at revision {revision}")
+    migrations = []
+    for path in sorted(listing.stdout.splitlines()):
+        parts = path.split("/")
+        if (
+            len(parts) != 4
+            or parts[0] != "itambox"
+            or parts[2] != "migrations"
+            or not parts[3].endswith(".py")
+            or not parts[3][0].isdigit()
+        ):
+            continue
+        shown = _git_run(repository_root, ["show", f"{revision}:{path}"])
+        if shown.returncode:
+            raise ValueError(f"unable to read migration snapshot file: {path}")
+        migrations.append(_migration_snapshot_entry(path, shown.stdout))
+    return migrations
+
+
+def _snapshot_state(migrations):
+    node_ids, edges = _graph_edges(migrations)
+    if _has_cycle(node_ids, edges):
+        raise ValueError("release snapshot first-party migration graph contains a cycle")
+    app_leaves = _app_leaves(node_ids, edges)
+    leaves = sorted(leaves[0] for leaves in app_leaves.values())
+    migration_ids = sorted(migration["id"] for migration in migrations)
+    recorded = {target for migration in migrations for target in migration["replaces"]}
+    recorded.update(migration_ids)
+    return leaves, migration_ids, recorded
+
+
+def _validate_published_migrations_unchanged(migrations, repository_root):
+    for migration in migrations:
+        path = migration["path"]
+        current = Path(repository_root) / path
+        if not current.is_file():
+            raise ValueError(f"released migration was deleted after publication: {path}")
+        if current.read_text(encoding="utf-8") != migration["source"]:
+            raise ValueError(f"released migration was modified after publication: {path}")
 
 
 def validate_preflight_manifest_git_objects(manifest, repository_root):
-    """Require every declared predecessor identity to resolve to a local commit object."""
+    """Validate release snapshots: tag leaves, recorder rows and migration immutability."""
 
-    revisions = {manifest["transition_release_sha"]}
-    revisions.update(predecessor["revision"] for predecessor in manifest["recognized_states"])
-    for revision in sorted(revisions):
-        try:
-            result = subprocess.run(
-                ["git", "-C", str(repository_root), "cat-file", "-e", f"{revision}^{{commit}}"],
-                check=False,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+    states = manifest["known_release_states"]
+    for index, state in enumerate(states):
+        generation = state["generation"]
+        revision = _resolve_release_tag(repository_root, generation)
+        if revision is None:
+            if index != len(states) - 1:
+                raise ValueError(f"migration release snapshot tag is unavailable: v{generation}")
+            continue
+        migrations = _git_migrations(repository_root, revision)
+        leaves, migration_ids, recorded = _snapshot_state(migrations)
+        if leaves != state["leaf_ids"]:
+            raise ValueError(f"migration release snapshot v{generation} leaves do not match the manifest")
+        if migration_ids != state["migration_ids"]:
+            raise ValueError(f"migration release snapshot v{generation} migration IDs do not match the manifest")
+        expected_recorded = set(manifest["replaced_ids"]) | set(state["migration_ids"])
+        if recorded != expected_recorded:
+            raise ValueError(
+                f"migration release snapshot v{generation} recorded migration IDs do not match the manifest"
             )
-        except OSError as exc:
-            raise ValueError("Git is unavailable for migration preflight identity verification") from exc
-        if result.returncode:
-            raise ValueError(f"migration preflight manifest revision is not a local Git commit: {revision}")
+        _validate_published_migrations_unchanged(migrations, repository_root)
+
+
+validate_preflight_manifest_release_snapshots = validate_preflight_manifest_git_objects
 
 
 def _preflight_manifest_expected_ids(inventory, manifest):
@@ -513,6 +740,7 @@ def _preflight_manifest_expected_ids(inventory, manifest):
     leaves = inventory["graph"]["app_leaves"]
     return {
         "first_party_apps": sorted({migration_id.split(".", 1)[0] for migration_id in current_ids}),
+        "replaced_ids": sorted(replaced),
         "post_transition_ids": sorted(legacy_post | set(current_ids)),
         "post_transition_leaf_ids": leaves,
         "current_leaf_ids": leaves,
@@ -527,15 +755,9 @@ def render_preflight_manifest(inventory, manifest):
     return json.dumps(rendered, indent=2, sort_keys=True) + "\n"
 
 
-def validate_preflight_manifest(inventory, manifest):
-    if manifest.get("schema_version") != 1:
-        raise ValueError("migration preflight manifest schema_version must be 1")
-    if manifest.get("layout") != "normalized":
-        raise ValueError("migration preflight manifest layout must be normalized")
-    for key in _PREFLIGHT_MANIFEST_LIST_FIELDS:
-        _manifest_list(manifest, key)
+def _validate_manifest_sources(inventory, manifest, current_ids):
     legacy = set(manifest["historical_ids"]) | set(manifest["replacement_ids"])
-    legacy |= set(manifest["post_transition_ids"]) - {migration["id"] for migration in inventory["migrations"]}
+    legacy |= set(manifest["post_transition_ids"]) - current_ids
     if legacy != set(inventory["replaced_ids"]):
         raise ValueError("migration preflight manifest legacy identities do not match the source replaces")
     for key, expected in _preflight_manifest_expected_ids(inventory, manifest).items():
@@ -544,12 +766,47 @@ def validate_preflight_manifest(inventory, manifest):
         raise ValueError("migration preflight manifest baseline IDs must equal the replacement IDs")
     if manifest["replacement_target_ids"] != manifest["historical_ids"]:
         raise ValueError("migration preflight manifest replacement targets must equal the historical IDs")
-    _validate_manifest_predecessors(manifest)
+
+
+def validate_preflight_manifest(inventory, manifest):
+    if manifest.get("schema_version") != 2:
+        raise ValueError("migration preflight manifest schema_version must be 2")
+    if manifest.get("layout") != "normalized":
+        raise ValueError("migration preflight manifest layout must be normalized")
+    for key in _PREFLIGHT_MANIFEST_LIST_FIELDS:
+        _manifest_list(manifest, key)
+    current_ids = {migration["id"] for migration in inventory["migrations"]}
+    _validate_manifest_sources(inventory, manifest, current_ids)
+    first_party_apps = set(manifest["first_party_apps"])
+    known_ids = (
+        set(manifest["historical_ids"]) | set(manifest["replacement_ids"]) | set(manifest["post_transition_ids"])
+    )
+    _validate_known_release_states(manifest, first_party_apps, known_ids, current_ids)
     return manifest
 
 
 def render_inventory(inventory):
     return json.dumps(inventory, indent=2, sort_keys=True) + "\n"
+
+
+def _verify_git_snapshot(manifest, repository_root, skip_git_identity_check):
+    if skip_git_identity_check:
+        print("migration preflight manifest Git identity check explicitly skipped", file=sys.stderr)
+        return
+    validate_preflight_manifest_git_objects(manifest, repository_root)
+
+
+def _process_preflight_manifest(inventory, manifest_path, repository_root, *, write, skip_git_identity_check):
+    manifest = load_preflight_manifest(manifest_path)
+    if write:
+        manifest = json.loads(render_preflight_manifest(inventory, manifest))
+        validate_preflight_manifest(inventory, manifest)
+        _verify_git_snapshot(manifest, repository_root, skip_git_identity_check)
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"wrote migration preflight manifest: {manifest_path}")
+        return
+    validate_preflight_manifest(inventory, manifest)
+    _verify_git_snapshot(manifest, repository_root, skip_git_identity_check)
 
 
 def main(argv=None):
@@ -582,19 +839,13 @@ def main(argv=None):
     if manifest_is_requested:
         manifest_path = args.manifest or source_root / "core" / "migration_baseline_manifest.json"
         try:
-            manifest = load_preflight_manifest(manifest_path)
-            _validate_manifest_predecessors(manifest)
-            if args.skip_git_identity_check:
-                print("migration preflight manifest Git identity check explicitly skipped", file=sys.stderr)
-            else:
-                validate_preflight_manifest_git_objects(manifest, repository_root)
-            if args.write_preflight_manifest:
-                refreshed = json.loads(render_preflight_manifest(inventory, manifest))
-                validate_preflight_manifest(inventory, refreshed)
-                manifest_path.write_text(json.dumps(refreshed, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-                print(f"wrote migration preflight manifest: {manifest_path}")
-                return 0
-            validate_preflight_manifest(inventory, manifest)
+            _process_preflight_manifest(
+                inventory,
+                manifest_path,
+                repository_root,
+                write=args.write_preflight_manifest,
+                skip_git_identity_check=args.skip_git_identity_check,
+            )
         except ValueError as exc:
             print(f"migration preflight manifest invalid: {exc}", file=sys.stderr)
             return 1
