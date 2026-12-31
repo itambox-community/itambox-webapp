@@ -1,21 +1,28 @@
 # Installation
 
-This guide covers the source-built Docker Compose production stack. For local development or a disposable evaluation, see the [live demo](https://demo.itambox.dev), [DEVELOPMENT.md](https://github.com/itambox-community/itambox-webapp/blob/main/DEVELOPMENT.md), or the non-production `docker-compose.eval.yml` stack (`docker compose -f docker-compose.eval.yml up`, no `.env` required) instead.
+This guide covers the Docker Compose production stack (from the official
+container image or a source build). For local development or a disposable
+evaluation, see the [live demo](https://demo.itambox.dev),
+[DEVELOPMENT.md](https://github.com/itambox-community/itambox-webapp/blob/main/DEVELOPMENT.md),
+or the non-production `docker-compose.eval.yml` stack
+(`docker compose -f docker-compose.eval.yml up`, no `.env` required) instead.
 
-ITAMbox ships as source and, starting with `v1.0.0-beta.2`, as an official container image published from each tagged release. Pin every deployment to a tagged release or a reviewed commit; do not deploy a moving branch without reviewing its migrations and changelog.
+ITAMbox ships as source and as an official container image published from each
+tagged release. Pin every deployment to a tagged release or a reviewed commit;
+do not deploy a moving branch without reviewing its migrations and changelog.
 
 ## Official container image
 
 Each tagged release publishes the qualified build to the GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/itambox-community/itambox-webapp:1.2.0
+docker pull ghcr.io/itambox-community/itambox-webapp:<version>
 ```
 
 The image is published as a multi-platform index for **linux/amd64** and **linux/arm64**; `docker pull` selects the variant matching the host platform, and `docker pull --platform linux/arm64` overrides that choice. Verify that the tag lists both platforms before pinning a digest:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/itambox-community/itambox-webapp:1.2.0
+docker buildx imagetools inspect ghcr.io/itambox-community/itambox-webapp:<version>
 ```
 
 The image is the exact build the release workflow scanned, archived, and SBOM-validated, and its registry digest carries build-provenance and SPDX-SBOM attestations:
@@ -26,7 +33,12 @@ gh attestation verify "oci://ghcr.io/itambox-community/itambox-webapp@<digest>" 
   --signer-workflow itambox-community/itambox-webapp/.github/workflows/release.yml
 ```
 
-The remaining sections build the stack from source, which stays the supported path for auditing or customizing the build.
+The image runs `/app/entrypoint.sh` as its container entrypoint (`CMD ["web"]`)
+and includes a `HEALTHCHECK` on `/health/` with `--start-period=60s` so
+standalone `docker run` deployments have headroom for lock-protected startup
+migrations before Gunicorn binds port `8000`. The remaining sections cover the
+source-built Compose stack, which stays the supported path for auditing or
+customizing the build.
 
 The build bases and bundled PostgreSQL and Valkey services use reviewed
 tag-and-digest pins. For the update procedure or managed-service override, see
@@ -51,7 +63,8 @@ cp .env.example .env
 
 ## 2. Configure production values
 
-The Compose file forces `ITAMBOX_ENV=prod` for the application and worker. Edit `.env` before building.
+The Compose file forces `ITAMBOX_ENV=prod` for `migrate`, `app`, and `worker`.
+Edit `.env` before building.
 
 ### 2.1 Critical production variables
 
@@ -63,6 +76,7 @@ These must be reviewed before the application can be operated safely in producti
 | `ITAMBOX_FIELD_ENCRYPTION_KEYS` | Strongly recommended — fallback-supported when unset or blank. Encrypts stored license keys, SMTP passwords, webhook secrets, and Admin Config UI integration secrets (OIDC, SAML, LDAP, Intune). When unset/blank, the key is derived from `ITAMBOX_SECRET_KEY` (development convenience; rotating the secret then makes encrypted fields unreadable). An explicitly supplied **non-blank** value that is not a valid keyring **is startup-blocking**. |
 | `ITAMBOX_API_TOKEN_PEPPERS` | Strongly recommended — fallback-supported when unset or blank. When unset/blank, token hashing falls back to a `SECRET_KEY`-derived pepper (loudly warned). An explicitly supplied **non-blank** value that is not a valid mapping **is startup-blocking** — malformed configuration never silently falls back. |
 | `ITAMBOX_DB_NAME`, `ITAMBOX_DB_USER`, `ITAMBOX_DB_PASSWORD` | Required — PostgreSQL credentials. The production application requires an explicitly configured `ITAMBOX_DB_PASSWORD` (startup-blocking), and the bundled Compose stack fails closed before any container starts without one. |
+| `ITAMBOX_VALKEY_PASSWORD` | Required (bundled Compose) — startup-blocking in `docker-compose.yml`, which wires it into Valkey authentication and `ITAMBOX_REDIS_URL`. |
 | `ITAMBOX_ALLOWED_HOSTS` | Required for external access — unrecognized hosts receive HTTP 400. |
 | `ITAMBOX_CSRF_TRUSTED_ORIGINS` | Required for cross-origin POST/PUT/PATCH/DELETE (scheme-qualified external origins). |
 | `ITAMBOX_EMAIL_*` | Working SMTP settings for resets, alerts, and reports. Failure degrades notification delivery, not startup. |
@@ -178,12 +192,28 @@ available (see [section 3](#3-build-and-initialize)).
 |---|---|---|---|
 | `ITAMBOX_DB_ENGINE` | Optional | `django.db.backends.postgresql` | Django database backend. Only PostgreSQL is supported in production. |
 | `ITAMBOX_DB_NAME` ⚠️ | **Required** (prod) | `itambox` | PostgreSQL database name. |
-| `ITAMBOX_DB_USER` ⚠️ | **Required** (prod) | `itambox` | PostgreSQL user with full DDL/DML privileges on the database. |
+| `ITAMBOX_DB_USER` ⚠️ | **Required** (prod) | `itambox` | PostgreSQL user with full DDL/DML privileges on the database (or DML-only on `app`/`worker` when running migrations out-of-band with `ITAMBOX_AUTO_MIGRATE=False`). |
 | `ITAMBOX_DB_PASSWORD` ⚠️ | **Required** (prod) | *(none — explicitly configured)* | Password for the database user. Production startup fails without an explicitly configured, non-empty value (the old `itambox` default is a development-only convenience of the dev settings). The bundled Compose stack interpolates fail-closed: `compose config`/`compose up` abort before any container starts when `ITAMBOX_DB_PASSWORD` is unset **or blank** (both states are covered by the smoke suite). For the bundled stack, set it **in `.env`** — the template ships a blank `ITAMBOX_DB_PASSWORD=` line that would otherwise shadow a shell-exported value in the app/worker containers. Externally managed PostgreSQL may deliberately use any value — "explicitly configured" is the contract, not a string comparison. |
 | `ITAMBOX_DB_HOST` ⚠️ | **Required** (prod) | `localhost` | PostgreSQL host. Use the Compose service name (`db`) when using the bundled PostgreSQL container. |
 | `ITAMBOX_DB_PORT` | Optional | `5432` | PostgreSQL port. |
 | `ITAMBOX_DB_CONN_MAX_AGE` | Optional | `300` | Persistent connection lifetime in seconds. `0` closes connections after each request (not recommended for production). |
 | `ITAMBOX_DB_SSLMODE` | Recommended | `require` when unset; `.env.example` ships `prefer` | PostgreSQL SSL mode. Valid values: `prefer`, `require`, `verify-full`. Use `require` or `verify-full` for managed/remote PostgreSQL; `prefer` (the shipped template default) is only suitable for a trusted private database network. |
+
+!!! warning "PgBouncer pooling modes and split DDL/DML database roles"
+    `manage.py startup_migrate --mode=apply` serializes migrations using a
+    PostgreSQL **session advisory lock** (`pg_try_advisory_lock`) on a
+    dedicated connection. Session advisory locks require either a direct
+    PostgreSQL connection or PgBouncer in **`session`** pooling mode.
+
+    If your deployment routes `app` and `worker` through PgBouncer in
+    **`transaction`** pooling mode, or grants `app` and `worker` a DML-only
+    database role without DDL privileges:
+
+    1. Set `ITAMBOX_AUTO_MIGRATE=False` on `app` (and keep `worker` on
+       `--mode=wait`, which never executes DDL).
+    2. Point the one-shot `migrate` service (or an out-of-band
+       `python manage.py startup_migrate --mode=apply` job) directly at a
+       DDL-capable PostgreSQL connection that bypasses transaction pooling.
 
 ---
 
@@ -314,11 +344,31 @@ Each variable accepts a JSON object keyed by tenant slug. These configure per-te
 
 ---
 
+#### 2.2.17 Container runtime and startup migrations
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `ITAMBOX_AUTO_MIGRATE` | Optional (contract-bearing Stable) | `True` in container image; `False` on `app` in `docker-compose.yml` | Controls the startup migration guard in `/app/entrypoint.sh` for `web`/`gunicorn` starts. Truthy values (`true`, `1`, `t`, `yes`, `y`, `on`, case-insensitive) run `manage.py startup_migrate --mode=apply` behind the PostgreSQL session advisory lock before Gunicorn binds port `8000` (default for standalone `docker run` and existing custom Compose stacks). Any other value selects the read-only readiness guard (`--mode=verify`), which refuses to bind if any migration is pending or the schema is not `current`. The official `docker-compose.yml` sets `False` on `app` because its one-shot `migrate` service runs `--mode=apply` once first. Keep `False` when using PgBouncer `transaction` pooling or split DDL/DML database roles. |
+| `ITAMBOX_MIGRATE_LOCK_TIMEOUT` | Optional (deployment-local) | `300` | Positive number of seconds that `manage.py startup_migrate` waits for database reachability, for acquiring the PostgreSQL session advisory lock (`--mode=apply`), or for an in-flight migration to finish (`--mode=wait`). Invalid or non-positive values fail closed. |
+| `ITAMBOX_BIND_ADDRESS` | Optional | `127.0.0.1` | Host address on which `docker-compose.yml` publishes port `8000`. Keep loopback when a reverse proxy runs on the same host; set `0.0.0.0` (or a specific interface IP) only when remote access is required. |
+| `VALKEY_MAXMEMORY` | Optional | `256mb` | Memory ceiling for the bundled Valkey container (`allkeys-lru` eviction). |
+| `WEB_CONCURRENCY` | Optional | `3` | Number of Gunicorn worker processes started by the default `web` command. |
+| `GUNICORN_MAX_REQUESTS` | Optional | `1000` | Requests per Gunicorn worker before recycling to bound memory growth. |
+| `GUNICORN_MAX_REQUESTS_JITTER` | Optional | `100` | Random jitter added to `GUNICORN_MAX_REQUESTS` so workers recycle staggered. |
+
+---
+
 ## 3. Build and initialize
+
+First installation with the official `docker-compose.yml` is zero-touch for
+database migrations: the one-shot **`migrate`** service detects the fresh
+database, logs a `FRESH DATABASE DETECTED` notice, applies all migrations once
+under the PostgreSQL advisory lock, and exits `0` before `app` and `worker`
+start:
 
 ```bash
 docker compose build
-docker compose run --rm app python manage.py migrate
+docker compose up -d
 docker compose run --rm app python manage.py createsuperuser
 ```
 
@@ -334,7 +384,7 @@ path but does not make demo seed credentials suitable for production. With
 `--skip-drop`) unless `--force` is passed.
 
 !!! warning "PostgreSQL `btree_gist` and `pg_trgm` extensions required"
-    Migrations create the `btree_gist` extension for reservation overlap constraints and the `pg_trgm` extension for the trigram indexes behind global search (`assets.0008_asset_search_trigram_indexes`). The bundled PostgreSQL role can create both; `pg_trgm` is a trusted extension, so any role with `CREATE` on the database can install it. For a managed or least-privilege external database, create the extensions as an administrator before running migrations:
+    Migrations create the `btree_gist` extension for reservation overlap constraints and the `pg_trgm` extension for the trigram indexes behind global search (`assets.0008_asset_search_trigram_indexes`). The bundled PostgreSQL role can create both; `pg_trgm` is a trusted extension, so any role with `CREATE` on the database can install it. For a managed or least-privilege external database, create the extensions as an administrator before starting `migrate`:
 
     ```sql
     CREATE EXTENSION IF NOT EXISTS btree_gist;
@@ -343,22 +393,24 @@ path but does not make demo seed credentials suitable for production. With
 
 ## 4. Terminate TLS at a reverse proxy
 
-Production settings redirect HTTP to HTTPS and set secure-only session and CSRF cookies. Before starting the long-running services, route the external HTTPS host to the app's HTTP upstream on port 8000, preserve the `Host` header, set `X-Forwarded-Proto: https`, and set `ITAMBOX_TRUST_PROXY_HEADERS=True` only when every request reaches the app through that trusted proxy. Do not present `http://localhost:8000` as the user-facing URL.
+Production settings redirect HTTP to HTTPS and set secure-only session and CSRF cookies. Before exposing the service to users, route the external HTTPS host to the app's HTTP upstream on port 8000, preserve the `Host` header, set `X-Forwarded-Proto: https`, and set `ITAMBOX_TRUST_PROXY_HEADERS=True` only when every request reaches the app through that trusted proxy. Do not present `http://localhost:8000` as the user-facing URL.
 
 Restrict the published port to the trusted proxy or firewall boundary; `docker-compose.yml` publishes port 8000 on `127.0.0.1` by default (set `ITAMBOX_BIND_ADDRESS=0.0.0.0` when the proxy runs on another host) but does not provide TLS itself.
 
 ## 5. Verify
 
 ```bash
-docker compose up -d
 docker compose ps
-docker compose logs --tail=100 app worker
+docker compose logs --tail=100 migrate app worker
 curl -I https://itam.example.com/health/
 ```
 
-Replace the example host with the configured external URL, then sign in with the superuser created during initialization.
+Confirm `migrate` exited with status `0` (`Exited (0)`), `app` and `worker` are
+`Up (healthy)`, and `/health/` returns HTTP `200`. Replace the example host
+with the configured external URL, then sign in with the superuser created
+during initialization.
 
 !!! warning "Break-glass superuser and login discovery"
     If you enable login discovery (through `ITAMBOX_TENANT_LOGIN_DOMAINS` or the Admin Config UI), an identifier at a mapped domain is redirected to the tenant's identity provider before any password check. Do not sign in as a local superuser with an email address at a mapped domain (for example `admin@alpha-corp.com`); enter the bare username (`admin`) instead. See [SSO and MFA](../usage/sso-and-mfa.md#login-page-discovery-from-email-domains).
 
-Next, establish a tested [backup and restore](backup-restore.md) process before loading production data. Follow the [upgrade guide](upgrades.md) for later source revisions.
+Next, establish a tested [backup and restore](backup-restore.md) process before loading production data. Follow the [upgrade guide](upgrades.md) for later updates.

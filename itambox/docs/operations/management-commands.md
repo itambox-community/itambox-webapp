@@ -222,55 +222,73 @@ python manage.py integrity_report --proposals /tmp/grants.json --fail-on-finding
 
 ### `migration_baseline_preflight`
 
-Inspect the first-party rows in `django_migrations` and fail closed unless the
-shipped normalized baseline has been fully recognized. This command is
-strictly read-only: it never runs migrations, repairs recorder state, or writes
-application data.
+Read-only, fail-closed schema-generation preflight (Preflight v2). Inspects
+first-party rows in `django_migrations` (and checks for existing first-party
+application tables when no first-party recorder rows are present) against the
+checked `schema_version: 2` manifest
+(`itambox/core/migration_baseline_manifest.json`). Never runs migrations,
+repairs recorder state, or writes application data.
 
 | | |
 |---|---|
-| **Usage** | `python manage.py migration_baseline_preflight [--format table\|json] [--database ALIAS]` |
-| **Production-safe** | Yes (read-only migration-recorder inspection). |
-| **When to use** | Before and after an ordinary upgrade, before a migration cleanup or recovery retry, after a successful ordinary migration run, and in the CI fresh-database qualification. |
+| **Usage** | `python manage.py migration_baseline_preflight [--mode upgrade\|postflight] [--format table\|json] [--database ALIAS]` |
+| **Production-safe** | Yes (strictly read-only migration-recorder and table-catalog inspection). |
+| **When to use** | Automatically invoked inside `startup_migrate`; also runnable manually before an upgrade (`--mode=upgrade`), after an upgrade (`--mode=postflight`), and in upgrade/recovery qualification. |
 
-The checked manifest recognizes these states: the current normalized baseline,
-the supported predecessor state (`supported-predecessor-beta5`, the recorder of a
-database that has not yet applied the post-transition migrations; the declared
-upgrade origin for this release is `v1.0.0-beta.6`), a partial normalized baseline
-(replacement rows missing), an incomplete or interrupted post-transition state,
-empty/unmigrated databases, and mixed or unknown first-party rows. The current
-baseline and the recognized supported predecessor states return exit code
-`0`; predecessor states are recognized as safe to upgrade and still require the
-ordinary migration executor, and every other state returns a non-zero status
-with a safe reason code and remediation text. During a migration-bearing upgrade,
-a database at a supported origin **on the normalized baseline** that has not yet
-applied the target release's new migrations reports
-`partial-post-transition-state` (exit `1`) with exactly those migrations in
-`missing_ids`; a database in the named `supported-predecessor-beta5` state
-instead reports exit `0` with that state. Both are expected predecessor shapes.
-The [upgrade guide](upgrades.md#migration-baseline-recognition-preflight) defines
-when they may proceed and requires `current-normalized-baseline` after
-`migrate`.
+**Options**
 
-A successful preflight is not crash-recovery evidence and it is not schema or data-semantic parity evidence. It attests only to the completeness of the rows recorded in `django_migrations`; it cannot detect rows created through `migrate --fake`, `--fake-initial`, or direct recorder SQL. If a migration was
-interrupted or failed after database operations began, restore the verified
-predecessor first and compare schema, data, and protected-canary evidence; a
-missing recorder row does not prove that no operation ran. The declared
-revision in recovery evidence is metadata and must be bound separately to the
-immutable image or checkout.
+| Option | Default | Purpose |
+|---|---|---|
+| `--mode` | `upgrade` | `upgrade` permits `current`, recognized `upgrade-ready` published `1.x` generations (`>= v1.0.0` with all required checkpoints satisfied), and `fresh-database`. `postflight` accepts only `current`. |
+| `--format` | `table` | `table` prints human-readable `key: value` lines; `json` emits a `schema_version: 2` JSON document containing `mode`, `state`, `reason_code`, `exit_code`, `counts`, `recognized_origin`, `pending_ids`, `missing_ids`, `unexpected_ids`, `required_checkpoint`, `required_checkpoint_release`, and `remediation`. |
+| `--database` | `default` | Django database alias to inspect. |
 
-When the first-party migration universe changes, refresh the checked manifest
-from the repository root before running the preflight or CI:
+**States and exit codes**
+
+| State | Reason code | Exit (`upgrade`) | Exit (`postflight`) | Meaning |
+|---|---|---|---|---|
+| `current` | `CURRENT` | `0` | `0` | First-party recorder matches the candidate's current schema generation. |
+| `upgrade-ready` | `UPGRADE_READY` | `0` | `1` | Exact match to an earlier published `1.x` schema generation `>= v1.0.0` with all `required_checkpoints` satisfied and zero unknown first-party rows; `recognized_origin` and `pending_ids` are populated. |
+| `fresh-database` | `FRESH_DATABASE` | `0` | `1` | No first-party `django_migrations` rows and no first-party ITAMbox application tables exist (new empty database). |
+| `checkpoint-required` | `CHECKPOINT_REQUIRED` | `1` | `1` | Database matches a known `1.x` generation behind an active entry in `required_checkpoints`; upgrade to `required_checkpoint_release` first. |
+| `unsupported-pre-1-0-state` | `UNSUPPORTED_PRE_1_0_STATE` | `1` | `1` | Database is on a pre-1.0 prerelease state (including `v1.0.0-beta.4` or `v1.0.0-beta.5`); upgrade to `v1.0.0` (or `v1.3.1`) first. |
+| `interrupted-or-unreleased-state` | `INTERRUPTED_OR_UNRELEASED_STATE` | `1` | `1` | Complete normalized baseline, but applied first-party migrations match no published schema generation (for example an interrupted multi-app upgrade or development snapshot). Stop and restore the verified backup. |
+| `recorder-missing-on-populated-db` | `RECORDER_MISSING_ON_POPULATED_DB` | `1` | `1` | No first-party `django_migrations` rows exist, yet first-party ITAMbox tables already exist. Stop; do not migrate. |
+| `partial-normalized-baseline` | `NORMALIZED_BASELINE_INCOMPLETE` | `1` | `1` | Required normalized replacement baseline rows are incomplete. |
+| `mixed-or-unknown-first-party-state` | `UNKNOWN_FIRST_PARTY_MIGRATION` | `1` | `1` | One or more first-party migration IDs are not recognized by the checked manifest. |
+| `migration-preflight-manifest-invalid` | `MIGRATION_PREFLIGHT_MANIFEST_INVALID` | `1` | `1` | Checked runtime manifest is missing, unreadable, or fails structural validation. |
+| `migration-recorder-unavailable` | `MIGRATION_RECORDER_UNAVAILABLE` | `1` | `1` | Database connection failed or `django_migrations` could not be queried. |
+
+**Examples**
+
+```bash
+# Read-only check before upgrading (no manual expected-ID list required)
+python manage.py migration_baseline_preflight --mode=upgrade --format=json
+
+# Strict post-migration verification (requires state=current, exit 0)
+python manage.py migration_baseline_preflight --mode=postflight --format=json
+```
+
+A successful preflight attests only to the recorded first-party rows in
+`django_migrations` (and table presence on empty recorders); it cannot detect
+rows fabricated with `migrate --fake`, `--fake-initial`, or direct SQL, and it
+does not replace backup-based rollback after an interrupted migration. See
+[Updating a deployment](upgrades.md#migration-baseline-recognition-preflight).
+
+When first-party migrations change during development, refresh and verify the
+manifest from the repository root:
 
 ```bash
 python scripts/migration_audit.py --write-preflight-manifest
 python scripts/migration_audit.py --check
 ```
 
-The refresh updates only source-derived ID and leaf fields. It preserves the
-reviewed layout, transition release SHA, and supported-predecessor identities;
-review those metadata fields separately. `--skip-git-identity-check` is for an
-explicitly isolated fixture only and must not be used for CI or release work.
+`scripts/migration_audit.py --check` validates the `schema_version: 2`
+manifest (`known_release_states`, `upgrade_floor_generation`,
+`required_checkpoints`), checks migration graph integrity, and enforces the
+AST guard banning live first-party model/service imports in migrations.
+`--skip-git-identity-check` is for isolated fixtures only and must not be used
+for CI or release work.
 
 ---
 
@@ -382,6 +400,8 @@ are never closed by the command.
 | **Production-safe** | Read-only by default (a dry-run report). `--apply` only softly closes the demonstrable candidate pledges; completed records stay untouched, ambiguous records require explicit operator review, and recorded quantities, stock, and approval states are never rewritten. |
 | **When to use** | After upgrading a deployment that ran the Asset Request Procurement Seam while it was Beta: review the report, close the demonstrable candidates, and decide the review records manually. Re-request the units if they are still needed. |
 
+---
+
 ### `rotate_encryption_keys`
 
 Re-encrypt every encrypted field inventoried below with the current primary Fernet key. Used when rotating `ITAMBOX_FIELD_ENCRYPTION_KEYS`.
@@ -426,6 +446,78 @@ python manage.py rotate_encryption_keys
 
 !!! warning "Plaintext fallback adoption"
     If a field contains a value that is **not** `enc$`-prefixed (a plaintext fallback from before encryption was enabled), the command treats it as cleartext and encrypts it under the current key. This is intentional: it brings legacy plaintext values into the encryption regime. Review any such rows in the output to ensure they are expected.
+
+---
+
+### `startup_migrate`
+
+Fail-closed startup migration orchestrator invoked by the container entrypoint
+(`/app/entrypoint.sh`) for `migrate`, `web`/`gunicorn`, and `worker`/`qcluster`
+starts, and also runnable directly by operators. Serializes migrations behind a
+PostgreSQL session advisory lock, enforces Preflight v2 before DDL, and verifies
+schema readiness across all installed apps (including compatible plugins) before
+exiting `0`.
+
+| | |
+|---|---|
+| **Usage** | `python manage.py startup_migrate --mode {apply\|wait\|verify}` |
+| **Production-safe** | `wait` and `verify` are strictly read-only and never run DDL. `apply` runs `migrate --noinput` behind a PostgreSQL session advisory lock only for valid states (`upgrade-ready`, `fresh-database`, or `current` with pending installed-app/plugin migrations). |
+| **When to use** | Executed automatically by `/app/entrypoint.sh` (`migrate`, `web`, `worker`), or run manually when applying migrations out-of-band (for example behind a PgBouncer transaction pooler or with split DDL/DML roles). |
+
+**Options and modes**
+
+| Mode | Container role | Acquires advisory lock | Runs DDL (`migrate`) | Behavior |
+|---|---|---|---|---|
+| `--mode=apply` | `migrate` one-shot service, and `web`/`gunicorn` when `ITAMBOX_AUTO_MIGRATE=True` | Yes (`pg_try_advisory_lock(1230258509, 1)`) | Only when needed | Waits for database reachability (up to `ITAMBOX_MIGRATE_LOCK_TIMEOUT`, default `300` s; aborts immediately on permanent auth/TLS/permission failures), acquires the session advisory lock on a dedicated autocommit `psycopg` connection (`application_name=itambox-startup-migrate`, TCP keepalives enabled), runs Preflight v2 (`--mode=upgrade`), applies `migrate --noinput` if `upgrade-ready`, `fresh-database` (with a prominent `FRESH DATABASE DETECTED` warning banner), or `current` with pending installed-app/plugin migrations, skips `migrate` if `current` with an empty all-app plan, then verifies postflight `current` and zero pending all-app migrations before releasing the lock. |
+| `--mode=wait` | `worker` (`qcluster`) | No (inspects `pg_locks` only) | **Never** | Waits for database reachability, then polls schema readiness (`postflight == current` and zero pending migrations across all installed apps). While another session holds the advisory lock, waits up to `ITAMBOX_MIGRATE_LOCK_TIMEOUT`. If the lock is free and the schema remains unready after a 10-second grace period, fails closed so workers never start against a stale schema. |
+| `--mode=verify` | `web`/`gunicorn` when `ITAMBOX_AUTO_MIGRATE=False` (default for `app` in `docker-compose.yml`) | No | **Never** | Performs a fast read-only database reachability probe, Preflight v2 (`--mode=postflight`), and all-app pending-migration check. Exits `0` only when the schema is `current` and zero migrations are pending. |
+
+**Exit codes**
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Schema is `current` and zero migrations are pending across all installed apps (including compatible plugins). Entrypoint proceeds to `exec gunicorn` / `exec python manage.py qcluster` (or exits cleanly for the `migrate` role). |
+| `1` (`CommandError`) | Fail-closed abort: invalid/unrecognized/pre-1.0/checkpoint-blocked preflight state, database unreachable or auth/TLS failure, advisory lock or wait timeout, migration failure, invalid `ITAMBOX_MIGRATE_LOCK_TIMEOUT`, or post-check failure. Database passwords are redacted from diagnostics, and the entrypoint exits before binding port `8000` or starting `qcluster`. |
+
+**Plugin behavior**
+
+Compatible plugins loaded into `INSTALLED_APPS` participate in the all-app
+migration plan (`MigrationExecutor`):
+
+- If first-party core migrations are already `current` but a newly enabled or
+  upgraded compatible plugin has pending migrations, `--mode=apply` applies
+  those pending migrations under the advisory lock and then re-verifies an
+  empty all-app plan.
+- Both `--mode=verify` and `--mode=wait` require zero pending migrations across
+  all installed apps — including compatible plugins — before returning exit `0`.
+- Version-incompatible plugins are skipped before `INSTALLED_APPS` is populated
+  and do not add pending migrations or block startup.
+
+**PostgreSQL advisory lock and connection poolers**
+
+`--mode=apply` uses a dedicated session-level PostgreSQL advisory lock
+(`pg_try_advisory_lock(1230258509, 1)`) outside Django's ORM connection pool so
+concurrent container starts serialize safely and a crashed migrator releases
+the lock automatically when its TCP session closes. Because session advisory
+locks are bound to a single backend session, `--mode=apply` requires either a
+direct PostgreSQL connection or PgBouncer in **`session`** pooling mode. When
+using PgBouncer **`transaction`** pooling or split DDL/DML roles, set
+`ITAMBOX_AUTO_MIGRATE=False` on `app` and `worker` and run
+`startup_migrate --mode=apply` (or the `migrate` container command) against a
+direct DDL-capable connection.
+
+**Examples**
+
+```bash
+# Run lock-protected migration explicitly (same as the Compose `migrate` service)
+python manage.py startup_migrate --mode=apply
+
+# Fast read-only readiness guard (no lock, no DDL)
+python manage.py startup_migrate --mode=verify
+
+# Wait for an in-flight migration to finish before starting a worker
+python manage.py startup_migrate --mode=wait
+```
 
 ---
 
