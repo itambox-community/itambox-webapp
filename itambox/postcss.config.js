@@ -1,8 +1,7 @@
 module.exports = {
   plugins: [
     require('autoprefixer'),
-    require('cssnano')({
-      preset: 'default',
-    }),
+    // cssnano 10 runs the default preset when the preset option is omitted.
+    require('cssnano')(),
   ],
 };
