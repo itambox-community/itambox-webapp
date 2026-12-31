@@ -46,3 +46,4 @@ LICENSE text eol=lf
 *.pdf binary
 *.woff binary
 *.woff2 binary
+*.sql.gz binary

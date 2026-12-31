@@ -1,4 +1,6 @@
+import hashlib
 import io
+import json
 import re
 import tempfile
 import unittest
@@ -97,6 +99,51 @@ class RepositoryPolicyTests(unittest.TestCase):
         self.assertIsNotNone(match)
         self.assertEqual(match.group("version"), version.semver)
 
+    def _write_qualification_fixture(
+        self,
+        root: Path,
+        *,
+        generation: str = "1.0.0",
+        include_anchor: bool = True,
+    ) -> None:
+        (root / "itambox" / "core").mkdir(parents=True, exist_ok=True)
+        baseline = {
+            "schema_version": 2,
+            "upgrade_floor_generation": "1.0.0",
+            "required_checkpoints": [],
+            "known_release_states": [
+                {"generation": "1.0.0", "leaf_ids": [], "migration_ids": []},
+                {"generation": "1.0.1", "leaf_ids": [], "migration_ids": []},
+            ],
+        }
+        (root / "itambox" / "core" / "migration_baseline_manifest.json").write_text(
+            json.dumps(baseline), encoding="utf-8"
+        )
+        fixtures_dir = root / "scripts" / "qualification" / "fixtures"
+        fixtures_dir.mkdir(parents=True, exist_ok=True)
+        payload = b"synthetic fixture payload\n"
+        (fixtures_dir / "v1.0.0.sql.gz").write_bytes(payload)
+        anchors = []
+        if include_anchor:
+            anchors.append(
+                {
+                    "release": "v1.0.0",
+                    "tag": "v1.0.0",
+                    "revision": "a" * 40,
+                    "generation": generation,
+                    "file": "v1.0.0.sql.gz",
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                    "bytes": len(payload),
+                    "source_image": "ghcr.io/itambox-community/itambox-webapp:1.0.0@sha256:" + "b" * 64,
+                }
+            )
+        fixtures = {
+            "schema_version": 1,
+            "required_anchors": ["v1.0.0"],
+            "anchors": anchors,
+        }
+        (fixtures_dir / "manifest.json").write_text(json.dumps(fixtures), encoding="utf-8")
+
     def _write_fixture(
         self,
         root: Path,
@@ -129,6 +176,7 @@ class RepositoryPolicyTests(unittest.TestCase):
             f"The current release is `{readme_version}`.\n",
             encoding="utf-8",
         )
+        self._write_qualification_fixture(root)
 
     def test_repository_metadata_maps_to_one_release_identity(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -203,6 +251,82 @@ class RepositoryPolicyTests(unittest.TestCase):
 
             with self.assertRaises(ReleasePolicyError):
                 extract_release_notes(path, "1.0.0-alpha.1")
+
+
+class UpgradeQualificationPolicyTests(unittest.TestCase):
+    def test_checked_in_manifests_and_fixtures_are_consistent(self):
+        from scripts.release_policy import validate_upgrade_qualification
+
+        validate_upgrade_qualification(REPOSITORY_ROOT)
+
+    def _minimal_root(self, temp_dir: str) -> Path:
+        root = Path(temp_dir)
+        (root / "itambox" / "core").mkdir(parents=True)
+        baseline = {
+            "schema_version": 2,
+            "upgrade_floor_generation": "1.0.0",
+            "required_checkpoints": [],
+            "known_release_states": [{"generation": "1.0.0", "leaf_ids": [], "migration_ids": []}],
+        }
+        (root / "itambox" / "core" / "migration_baseline_manifest.json").write_text(
+            json.dumps(baseline), encoding="utf-8"
+        )
+        return root
+
+    def _write_fixtures(self, root: Path, *, generation: str = "1.0.0", payload: bytes = b"fixture") -> None:
+        fixtures_dir = root / "scripts" / "qualification" / "fixtures"
+        fixtures_dir.mkdir(parents=True)
+        (fixtures_dir / "v1.0.0.sql.gz").write_bytes(payload)
+        manifest = {
+            "schema_version": 1,
+            "required_anchors": ["v1.0.0"],
+            "anchors": [
+                {
+                    "release": "v1.0.0",
+                    "tag": "v1.0.0",
+                    "revision": "a" * 40,
+                    "generation": generation,
+                    "file": "v1.0.0.sql.gz",
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                    "bytes": len(payload),
+                    "source_image": "ghcr.io/itambox-community/itambox-webapp:1.0.0@sha256:" + "b" * 64,
+                }
+            ],
+        }
+        (fixtures_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    def test_tampered_fixture_is_rejected(self):
+        from scripts.release_policy import ReleasePolicyError, validate_upgrade_qualification
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = self._minimal_root(temp_dir)
+            self._write_fixtures(root)
+            (root / "scripts" / "qualification" / "fixtures" / "v1.0.0.sql.gz").write_bytes(b"tamper!")
+            with self.assertRaisesRegex(ReleasePolicyError, "sha256"):
+                validate_upgrade_qualification(root)
+
+    def test_unknown_generation_is_rejected(self):
+        from scripts.release_policy import ReleasePolicyError, validate_upgrade_qualification
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = self._minimal_root(temp_dir)
+            self._write_fixtures(root, generation="9.9.9")
+            with self.assertRaisesRegex(ReleasePolicyError, "not a known release state"):
+                validate_upgrade_qualification(root)
+
+    def test_missing_required_anchor_is_rejected(self):
+        from scripts.release_policy import ReleasePolicyError, validate_upgrade_qualification
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = self._minimal_root(temp_dir)
+            fixtures_dir = root / "scripts" / "qualification" / "fixtures"
+            fixtures_dir.mkdir(parents=True)
+            (fixtures_dir / "manifest.json").write_text(
+                json.dumps({"schema_version": 1, "required_anchors": ["v1.0.0"], "anchors": []}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ReleasePolicyError, "required_anchors|anchors"):
+                validate_upgrade_qualification(root)
 
 
 class ReleaseAutomationContractTests(unittest.TestCase):

@@ -972,3 +972,194 @@ jobs:
           include-hidden-files: "true"
           if-no-files-found: error
           retention-days: 30
+
+
+  # Multi-version upgrade qualification (issue #1334): restores deterministic
+  # sanitized fixtures of every published 1.x schema generation and upgrades
+  # each one to HEAD on PostgreSQL 18, plus the v1.0.0 floor on PostgreSQL 16.
+  # Path-scoped on pull requests and merge-queue entries, always on main and
+  # workflow_dispatch. The job itself always reports a result so a required
+  # check is never silently absent.
+  upgrade-qualification:
+    name: Upgrade qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres18:
+        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        env:
+          POSTGRES_DB: itambox_upgrade
+          POSTGRES_USER: itambox_ci
+          POSTGRES_PASSWORD: itambox_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd=pg_isready
+          --health-interval=2s
+          --health-timeout=2s
+          --health-retries=30
+      postgres16:
+        image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+        env:
+          POSTGRES_DB: itambox_upgrade
+          POSTGRES_USER: itambox_ci
+          POSTGRES_PASSWORD: itambox_ci
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd=pg_isready
+          --health-interval=2s
+          --health-timeout=2s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Determine upgrade qualification relevance
+        id: relevance
+        run: |
+          set -Eeuo pipefail
+          emit() {
+            echo "enabled=$1" >> "$GITHUB_OUTPUT"
+            echo "reason=$2" >> "$GITHUB_OUTPUT"
+          }
+          event="${{ github.event_name }}"
+          if [ "$event" = "push" ]; then
+            emit true "push to main: upgrade qualification always runs"
+            exit 0
+          fi
+          if [ "$event" = "workflow_dispatch" ]; then
+            emit true "explicit dispatch: upgrade qualification always runs"
+            exit 0
+          fi
+          if [ "$event" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          elif [ "$event" = "merge_group" ]; then
+            base="${{ github.event.merge_group.base_sha }}"
+          else
+            emit true "unrecognized event: run fail-safe"
+            exit 0
+          fi
+          if [ -z "$base" ]; then
+            emit true "no base revision available: run fail-safe"
+            exit 0
+          fi
+          git fetch --no-tags origin "$base" >/dev/null 2>&1 || true
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "::error::cannot resolve the pull-request/merge-group base $base; the relevance of the upgrade qualification cannot be decided"
+            exit 1
+          fi
+          changed="$(git diff --name-only "$base...HEAD")"
+          if printf '%s\n' "$changed" | grep -Eq '^(itambox/.*/migrations/|itambox/core/migration_preflight\.py$|itambox/core/migration_baseline_manifest\.json$|itambox/core/startup\.py$|itambox/core/management/commands/(startup_migrate|migration_baseline_preflight|capture_schema_evidence|capture_recovery_evidence)\.py$|docker/entrypoint\.sh$|Dockerfile$|docker-compose(\.eval)?\.yml$|scripts/qualification/|scripts/migration_audit\.py$|scripts/release_policy\.py$|\.github/workflows/ci\.yml$|\.github/workflows/release\.yml$)'; then
+            emit true "the change set touches migrations, preflight, startup, entrypoint, or qualification scripts"
+          else
+            emit false "the change set touches no upgrade-qualification-relevant path"
+          fi
+
+      - name: Set up Python 3.12
+        if: steps.relevance.outputs.enabled == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        if: steps.relevance.outputs.enabled == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install system deps for python-ldap
+        if: steps.relevance.outputs.enabled == 'true'
+        run: |
+          set -Eeuo pipefail
+          if command -v apt-get >/dev/null; then
+            if [ "$(id -u)" -eq 0 ]; then
+              APT=(apt-get)
+              EDIT=(sed)
+            else
+              APT=(sudo apt-get)
+              EDIT=(sudo sed)
+            fi
+            apt_options=(
+              -o Acquire::Retries=3
+              -o Acquire::http::Timeout=15
+              -o Acquire::https::Timeout=15
+            )
+            update_packages() {
+              timeout --kill-after=10s 180s "${APT[@]}" "${apt_options[@]}" update
+            }
+            if ! update_packages; then
+              echo "Azure Ubuntu mirror failed; retrying against archive.ubuntu.com." >&2
+              mirror_replaced=false
+              for source in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+                if [ -f "$source" ] && grep -Fq 'azure.archive.ubuntu.com/ubuntu' "$source"; then
+                  "${EDIT[@]}" -i \
+                    -e 's|http://azure.archive.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' \
+                    -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+                    "$source"
+                  mirror_replaced=true
+                fi
+              done
+              if [ "$mirror_replaced" != true ]; then
+                echo "APT update failed and no Azure Ubuntu mirror was configured." >&2
+                exit 1
+              fi
+              update_packages
+            fi
+            timeout --kill-after=10s 300s "${APT[@]}" "${apt_options[@]}" install -y --no-install-recommends \
+              libldap2-dev libpq-dev libsasl2-dev postgresql-client
+          fi
+
+      - name: Install dependencies
+        if: steps.relevance.outputs.enabled == 'true'
+        run: uv sync --locked --group dev
+
+      - name: Run multi-version upgrade qualification (PostgreSQL 18)
+        if: steps.relevance.outputs.enabled == 'true'
+        env:
+          ITAMBOX_DB_HOST: localhost
+          ITAMBOX_DB_PORT: "5432"
+          ITAMBOX_DB_USER: itambox_ci
+          ITAMBOX_DB_PASSWORD: itambox_ci
+          ITAMBOX_DB_SSLMODE: disable
+          ITAMBOX_DB_NAME: itambox_upgrade
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: itambox_ci
+          PGPASSWORD: itambox_ci
+          PGSSLMODE: disable
+          ITAMBOX_QUALIFICATION_EVIDENCE: artifacts/upgrade-qualification/pg18
+          ITAMBOX_QUALIFICATION_ANCHORS: "v1.0.0 v1.0.2 v1.2.0 v1.3.1"
+          ITAMBOX_QUALIFICATION_NEGATIVE_CASES: "1"
+        run: scripts/qualification/migrations/run-supported-upgrade.sh
+
+      - name: Run PostgreSQL 16 floor qualification (v1.0.0 -> HEAD)
+        if: steps.relevance.outputs.enabled == 'true'
+        env:
+          ITAMBOX_DB_HOST: localhost
+          ITAMBOX_DB_PORT: "5433"
+          ITAMBOX_DB_USER: itambox_ci
+          ITAMBOX_DB_PASSWORD: itambox_ci
+          ITAMBOX_DB_SSLMODE: disable
+          ITAMBOX_DB_NAME: itambox_upgrade
+          PGHOST: localhost
+          PGPORT: "5433"
+          PGUSER: itambox_ci
+          PGPASSWORD: itambox_ci
+          PGSSLMODE: disable
+          ITAMBOX_QUALIFICATION_EVIDENCE: artifacts/upgrade-qualification/pg16
+          ITAMBOX_QUALIFICATION_ANCHORS: "v1.0.0"
+          ITAMBOX_QUALIFICATION_NEGATIVE_CASES: "0"
+        run: scripts/qualification/migrations/run-supported-upgrade.sh
+
+      - name: Upload upgrade qualification evidence
+        if: always() && steps.relevance.outputs.enabled == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-qualification-evidence
+          path: artifacts/upgrade-qualification
+          if-no-files-found: warn
+          retention-days: 14
