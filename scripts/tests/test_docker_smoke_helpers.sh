@@ -241,6 +241,7 @@ set +e
   mkdir -p "$LOG_DIR"
   : > "$ENV_FILE"
   : > "$OVERRIDE_FILE"
+  printf '{"services": {"app": {"environment": {"ITAMBOX_SECRET_KEY": "resolved"}}}}\n' > "$tmp_cleanup/compose-config.json"
   compose() { return 23; }
   true
   cleanup
@@ -250,6 +251,7 @@ set -e
 assert "successful checks become nonzero when Docker teardown fails" "$([[ $cleanup_status -eq 23 ]]; echo $?)"
 assert "generated env is removed even when teardown fails" "$([[ ! -e "$tmp_cleanup/smoke.env" ]]; echo $?)"
 assert "generated override is removed even when teardown fails" "$([[ ! -e "$tmp_cleanup/override.yml" ]]; echo $?)"
+assert "resolved compose config is removed even when teardown fails" "$([[ ! -e "$tmp_cleanup/compose-config.json" ]]; echo $?)"
 assert "teardown diagnostics are preserved on failure" "$([[ -f "$tmp_cleanup/logs/compose-down.log" ]]; echo $?)"
 
 echo "== env variant generation =="
@@ -279,6 +281,56 @@ leak_status=$?
 set -e
 assert "clean diagnostics pass the secret-free assertion" "$([[ $clean_status -eq 0 ]]; echo $?)"
 assert "leaked secret material fails the secret-free assertion" "$([[ $leak_status -ne 0 ]]; echo $?)"
+
+echo "== race output secret hygiene =="
+tmp_race="$(mktemp -d "${TMPDIR:-/tmp}/itambox-smoke-race-secrets.XXXXXX")"
+mkdir -p "$tmp_race/logs"
+printf 'clean race output\n' > "$tmp_race/logs/race-app-1.log"
+printf 'clean race output\n' > "$tmp_race/logs/race-app-2.log"
+printf 'clean worker output\n' > "$tmp_race/worker.log"
+set +e
+( trap - EXIT; LOG_DIR="$tmp_race/logs"; ENV_FILE="$tmp_env"; verify_race_outputs_secret_free "clean post-race migrate output" "$tmp_race/worker.log" ) >/dev/null 2>&1
+race_clean_status=$?
+( trap - EXIT; LOG_DIR="$tmp_race/logs"; ENV_FILE="$tmp_env"; verify_race_outputs_secret_free "leaked ${secret_value} in post-race output" "$tmp_race/worker.log" ) >/dev/null 2>&1
+race_post_leak_status=$?
+printf 'leaked %s\n' "$secret_value" > "$tmp_race/logs/race-app-2.log"
+( trap - EXIT; LOG_DIR="$tmp_race/logs"; ENV_FILE="$tmp_env"; verify_race_outputs_secret_free "clean post-race migrate output" "$tmp_race/worker.log" ) >/dev/null 2>&1
+race_app_leak_status=$?
+printf 'clean race output\n' > "$tmp_race/logs/race-app-2.log"
+printf 'leaked %s\n' "$secret_value" > "$tmp_race/worker.log"
+( trap - EXIT; LOG_DIR="$tmp_race/logs"; ENV_FILE="$tmp_env"; verify_race_outputs_secret_free "clean post-race migrate output" "$tmp_race/worker.log" ) >/dev/null 2>&1
+race_worker_leak_status=$?
+set -e
+assert "clean race outputs pass the secret-free assertion" "$([[ $race_clean_status -eq 0 ]]; echo $?)"
+assert "secret leaked only in post-race migrate output fails the assertion" "$([[ $race_post_leak_status -ne 0 ]]; echo $?)"
+assert "secret leaked in a race app log fails the assertion" "$([[ $race_app_leak_status -ne 0 ]]; echo $?)"
+assert "secret leaked in the race worker log fails the assertion" "$([[ $race_worker_leak_status -ne 0 ]]; echo $?)"
+
+echo "== failmigrate dependent container state check =="
+set +e
+(
+  trap - EXIT
+  docker() { printf 'created\n'; }
+  assert_dependents_not_started cid-app cid-worker
+) >/dev/null 2>&1
+dependents_created_status=$?
+set -e
+dependents_bad_rejected=0
+for bad_state in running exited restarting dead; do
+  set +e
+  (
+    trap - EXIT
+    docker() { printf '%s\n' "$bad_state"; }
+    assert_dependents_not_started cid-app
+  ) >/dev/null 2>&1
+  bad_status=$?
+  set -e
+  if [[ $bad_status -ne 0 ]]; then
+    dependents_bad_rejected=$((dependents_bad_rejected + 1))
+  fi
+done
+assert "dependent containers remaining in created state pass the fail-closed check" "$([[ $dependents_created_status -eq 0 ]]; echo $?)"
+assert "running, exited, restarting and dead dependent states all fail the fail-closed check" "$([[ $dependents_bad_rejected -eq 4 ]]; echo $?)"
 
 echo "== plugin fixture generation =="
 tmp_plugins="$(mktemp -d "${TMPDIR:-/tmp}/itambox-smoke-plugins.XXXXXX")"
@@ -339,11 +391,13 @@ wiring_bad=$?
 set -e
 assert "valid compose wiring passes the verification" "$([[ $wiring_ok -eq 0 ]]; echo $?)"
 assert "migrate restart policy other than no fails the wiring verification" "$([[ $wiring_bad -ne 0 ]]; echo $?)"
+assert "compose wiring check streams the resolved config without writing it to disk" "$([[ ! -e "$tmp_wiring/compose-config.json" ]]; echo $?)"
 
 rm -rf "$tmp_cleanup"
 rm -rf "$tmp_worker"
 rm -rf "$tmp_worker_grep"
 rm -rf "$tmp_health"
+rm -rf "$tmp_race"
 rm -rf "$tmp_plugins" "$tmp_wiring"
 rm -f "$tmp_env" "$tmp_override" "$tmp_probe_calls" "$tmp_static_urls" "$tmp_variant" "$tmp_service_override"
 

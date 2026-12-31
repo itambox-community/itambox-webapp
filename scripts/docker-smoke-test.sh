@@ -301,6 +301,16 @@ print("\n".join(str(item) for item in json.load(sys.stdin).values()))')
   done < "$ENV_FILE"
 }
 
+verify_race_outputs_secret_free() {
+  # Check each race output source separately. A single `cat file... <<<"$var"`
+  # invocation silently ignores stdin when file arguments are present, which
+  # would skip the post-race migrate output entirely.
+  local post_out="$1" worker_log="$2"
+  assert_no_smoke_secrets "race app replicas" "$(cat "$LOG_DIR"/race-app-*.log)"
+  assert_no_smoke_secrets "race worker" "$(cat "$worker_log")"
+  assert_no_smoke_secrets "post-race migrate" "$post_out"
+}
+
 db_psql() {
   local database="$1" query="$2"
   compose exec -T db psql -U "$SMOKE_DB_USER" -d "$database" -v ON_ERROR_STOP=1 -tAc "$query" \
@@ -686,14 +696,15 @@ EOF
 
 verify_compose_wiring() {
   log "Verifying Compose wiring (one-shot migrate, depends_on, verify default)..."
-  local config_file="$WORKDIR/compose-config.json"
-  compose config --format json > "$config_file" || die "docker compose config failed"
-  "$PYTHON_BIN" - "$(to_native_path "$config_file")" <<'PYEOF'
+  # `compose config --format json` resolves every interpolated variable and
+  # env_file entry, including all ephemeral secrets. Stream the resolved
+  # config straight into Python over stdin so it never touches disk.
+  local checker
+  checker="$(cat <<'PYEOF'
 import json
 import sys
 
-with open(sys.argv[1], encoding="utf-8") as handle:
-    config = json.load(handle)
+config = json.load(sys.stdin)
 services = config["services"]
 migrate = services["migrate"]
 app = services["app"]
@@ -709,6 +720,14 @@ assert app["environment"]["ITAMBOX_AUTO_MIGRATE"] == "False", app["environment"]
 assert worker.get("command") == ["worker"], worker.get("command")
 print("compose wiring OK")
 PYEOF
+)"
+  local -a pipe_status=()
+  set +e
+  compose config --format json | "$PYTHON_BIN" -c "$checker"
+  pipe_status=("${PIPESTATUS[@]}")
+  set -e
+  [[ "${pipe_status[0]}" -eq 0 ]] || die "docker compose config failed (exit ${pipe_status[0]})"
+  [[ "${pipe_status[1]}" -eq 0 ]] || die "compose wiring verification failed (exit ${pipe_status[1]})"
 }
 
 wait_for_migrate_service() {
@@ -1157,8 +1176,21 @@ run_concurrency_race_case() {
   fi
   grep -Fq "schema is current; skipping migrate" <<<"$post_out" \
     || die "post-race migrate run did not observe the current schema: $(tail -5 <<<"$post_out")"
-  assert_no_smoke_secrets "race outputs" "$(cat "$LOG_DIR"/race-app-*.log "$worker_log" <<<"$post_out")"
+  verify_race_outputs_secret_free "$post_out" "$worker_log"
   log "Concurrency race OK: advisory lock serialized 2 app replicas + 1 worker (one migrate, one double-checked skip)"
+}
+
+assert_dependents_not_started() {
+  # Dependent containers must stay in the `created` state when the one-shot
+  # migrate service fails. `app` and `worker` use `restart: unless-stopped`,
+  # so a wrongly started container could be `running`, `restarting`, `dead`
+  # or `exited` — accept only the positive fail-closed state.
+  local cid status
+  for cid in "$@"; do
+    status="$(docker inspect --format '{{.State.Status}}' "$cid")"
+    [[ "$status" == "created" ]] \
+      || die "failmigrate: app/worker container '$cid' started despite the failed migrate dependency (status=$status)"
+  done
 }
 
 run_negative_failed_migration_case() {
@@ -1228,10 +1260,7 @@ EOF
     --env-file "$(to_native_path "$ENV_FILE")" \
     ps -a -q app worker 2>/dev/null || true)"
   for other in $dependents; do
-    status="$(docker inspect --format '{{.State.Status}}' "$other")"
-    if [[ "$status" == "running" || "$status" == "exited" ]]; then
-      die "failmigrate: app/worker container '$other' started despite the failed migrate dependency (status=$status)"
-    fi
+    assert_dependents_not_started "$other"
   done
   log "Crash-loop protection OK: migrate exit $migrate_exit, RestartCount 0, restart policy no, app/worker not started"
 }
@@ -1312,6 +1341,10 @@ cleanup() {
   rm -f "$WORKDIR"/smoke-neg-* "$WORKDIR"/smoke-case-* "$WORKDIR"/smoke-race.env 2>/dev/null || true
   rm -f "$WORKDIR"/docker-compose.smoke-neg-* "$WORKDIR"/docker-compose.smoke-case-* \
     "$WORKDIR"/docker-compose.smoke-race.yml 2>/dev/null || true
+  # Defense in depth: `verify_compose_wiring` streams the resolved Compose
+  # config instead of writing it, but a resolved config carries every
+  # ephemeral secret and must never survive on disk.
+  rm -f "$WORKDIR/compose-config.json" 2>/dev/null || true
 
   if [[ $ec -ne 0 ]]; then
     log "Diagnostics preserved at: $LOG_DIR"
