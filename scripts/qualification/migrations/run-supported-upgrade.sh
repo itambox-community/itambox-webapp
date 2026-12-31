@@ -1,212 +1,371 @@
 #!/usr/bin/env bash
-# Supported-upgrade qualification for the named 1.0 migration baseline.
+# Multi-version 1.x upgrade qualification runner.
 #
-# For the supported predecessor declared in the checked baseline manifest
-# (the release preceding the baseline, `v1.0.0-beta.5`):
-#
-#   1. construct the predecessor database from the exact revision in a clean
-#      git worktree;
-#   2. load representative data through the predecessor models;
-#   3. upgrade with the candidate (the checkout containing this script);
-#   4. verify preflight recognition, data integrity, composition, constraints,
-#      tenant isolation, application-level writes, and the demo seed;
-#   5. compare schema evidence and the migration recorder against a fresh
-#      install of the candidate.
-#
-# The run writes all logs and evidence below the evidence directory, removes its
-# databases and worktrees afterwards, and prints SUPPORTED_UPGRADE_PASS with
-# exit code 0 only when the predecessor path passes end to end.
+# Restores deterministic sanitized SQL fixtures of published 1.x schema
+# generations, validates every invariant from the upgrade-flow design against
+# the candidate checkout, and exercises the fail-closed negative paths.
 #
 # Environment:
-#   ITAMBOX_QUALIFICATION_EVIDENCE   evidence root (default: ${TMPDIR:-/tmp}/itambox-upgrade-qualification)
-#   ITAMBOX_QUALIFICATION_REPO       candidate checkout (default: this repository)
-#   ITAMBOX_QUALIFICATION_WORKTREES  worktree root (default: a fresh temp directory)
-#   ITAMBOX_QUALIFICATION_ORIGIN_SHA supported predecessor (default: the revision in the checked manifest)
-#   ITAMBOX_QUALIFICATION_PSQL       psql command (default: psql; for a container-hosted
-#   ITAMBOX_QUALIFICATION_CREATEDB   createdb command   PostgreSQL use e.g.
-#   ITAMBOX_QUALIFICATION_DROPDB     dropdb command     "docker exec -i itambox-dev-pg psql -U itambox")
-#   ITAMBOX_DB_* / PG*               inherited by the application and the client tools
+#   ITAMBOX_QUALIFICATION_ANCHORS        space/comma separated fixture anchors
+#                                        (default: v1.0.0 v1.0.2 v1.2.0 v1.3.1)
+#   ITAMBOX_QUALIFICATION_NEGATIVE_CASES 1 to run the fail-closed cases (default 1)
+#   ITAMBOX_QUALIFICATION_EVIDENCE       evidence root (default: ${TMPDIR:-/tmp}/itambox-upgrade-qualification)
+#   ITAMBOX_QUALIFICATION_REPO           candidate checkout (default: this repository)
+#   ITAMBOX_QUALIFICATION_FIXTURES       fixture directory (default: scripts/qualification/fixtures)
+#   ITAMBOX_QUALIFICATION_PYTHON         Python executable for candidate commands
+#                                        (default: uv run --locked --group dev python)
+#   ITAMBOX_QUALIFICATION_PSQL           psql command (default: psql)
+#   ITAMBOX_QUALIFICATION_CREATEDB       createdb command (default: createdb)
+#   ITAMBOX_QUALIFICATION_DROPDB         dropdb command (default: dropdb)
+#   ITAMBOX_DB_* / PG*                   database connection inherited by the app and client tools
 set -Eeuo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+qualification_root="$(cd "$here/.." && pwd)"
+helpers="$qualification_root/upgrade_qualification"
 repo="${ITAMBOX_QUALIFICATION_REPO:-$(git -C "$here" rev-parse --show-toplevel)}"
-helpers="$here/upgrade_qualification"
-manifest="$repo/itambox/core/migration_baseline_manifest.json"
+fixtures_dir="${ITAMBOX_QUALIFICATION_FIXTURES:-$qualification_root/fixtures}"
+baseline_manifest="$repo/itambox/core/migration_baseline_manifest.json"
 
-origin_sha="${ITAMBOX_QUALIFICATION_ORIGIN_SHA:-$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['recognized_states'][0]['revision'])" "$manifest")}"
+anchors_raw="${ITAMBOX_QUALIFICATION_ANCHORS:-v1.0.0 v1.0.2 v1.2.0 v1.3.1}"
+read -r -a anchors <<< "${anchors_raw//,/ }"
+negative_cases="${ITAMBOX_QUALIFICATION_NEGATIVE_CASES:-1}"
 
-run_id="$(date -u +%Y%m%d%H%M%S)"
-evidence="${ITAMBOX_QUALIFICATION_EVIDENCE:-${TMPDIR:-/tmp}/itambox-upgrade-qualification}/upgrade-$run_id"
-logs="$evidence/logs"
-mkdir -p "$logs"
-
+if [ -n "${ITAMBOX_QUALIFICATION_PYTHON:-}" ]; then
+  py=("$ITAMBOX_QUALIFICATION_PYTHON")
+else
+  py=(uv run --locked --group dev python)
+fi
 psql_cmd=(${ITAMBOX_QUALIFICATION_PSQL:-psql})
 createdb_cmd=(${ITAMBOX_QUALIFICATION_CREATEDB:-createdb})
 dropdb_cmd=(${ITAMBOX_QUALIFICATION_DROPDB:-dropdb})
 
-worktree_root="${ITAMBOX_QUALIFICATION_WORKTREES:-$(mktemp -d "${TMPDIR:-/tmp}/itambox-upgrade-worktrees-XXXXXX")}"
-origin_wt="$worktree_root/origin"
-origin_db="itambox_upgrade_origin_$run_id"
-fresh_db="itambox_upgrade_fresh_$run_id"
+run_id="$(date -u +%Y%m%d%H%M%S)-$$"
+evidence="${ITAMBOX_QUALIFICATION_EVIDENCE:-${TMPDIR:-/tmp}/itambox-upgrade-qualification}/upgrade-$run_id"
+mkdir -p "$evidence/logs" "$evidence/media"
+evidence="$(cd "$evidence" && pwd)"
+logs="$evidence/logs"
+export ITAMBOX_MEDIA_ROOT="$evidence/media"
 
-psql_rows() { "${psql_cmd[@]}" -X -t -A "$@"; }
-createdb_() { "${createdb_cmd[@]}" "$1"; }
-dropdb_() { "${dropdb_cmd[@]}" --if-exists "$1" >/dev/null 2>&1 || true; }
-
+created_dbs=()
 cleanup() {
-  rc=$?
-  dropdb_ "$origin_db"
-  dropdb_ "$fresh_db"
-  git -C "$repo" worktree remove --force "$origin_wt" >/dev/null 2>&1 || true
+  local rc=$?
+  for db in "${created_dbs[@]}"; do
+    "${dropdb_cmd[@]}" --if-exists "$db" >/dev/null 2>&1 || true
+  done
   printf 'run_id=%s\nexit_code=%s\n' "$run_id" "$rc" > "$evidence/cleanup.txt"
   exit "$rc"
 }
 trap cleanup EXIT
 
-run_manage() {  # kind worktree database label manage-args...
-  local kind=$1 wt=$2 db=$3 label=$4
-  shift 4
-  local group_flag=()
-  if [ "$kind" = candidate ]; then
-    group_flag=(--group dev)
-  fi
+run_python() {
+  (cd "$repo" && "${py[@]}" "$@")
+}
+run_python_db() {
+  local db=$1
+  shift
+  (cd "$repo" && ITAMBOX_DB_NAME="$db" "${py[@]}" "$@")
+}
+run_manage() {
+  local db=$1 label=$2
+  shift 2
+  local rc
   set +e
-  (cd "$wt/itambox" && ITAMBOX_ENV=dev ITAMBOX_DB_NAME="$db" \
-    uv run --locked "${group_flag[@]}" python manage.py "$@") \
+  (cd "$repo/itambox" && ITAMBOX_ENV=dev ITAMBOX_DB_NAME="$db" "${py[@]}" manage.py "$@") \
     > "$logs/$label.stdout" 2> "$logs/$label.stderr"
-  local rc=$?
+  rc=$?
   set -e
   printf '%s' "$rc" > "$logs/$label.rc"
-  printf '%-46s rc=%s\n' "$label" "$rc"
+  printf '%-58s rc=%s\n' "$label" "$rc"
 }
-
-assert_rc() {  # label expected
-  local rc
-  rc="$(cat "$logs/$1.rc")"
-  if [ "$rc" != "$2" ]; then
-    echo "FAIL: $1 expected rc=$2 got rc=$rc" >&2
-    tail -n 20 "$logs/$1.stderr" >&2 || true
+assert_rc() {
+  local label=$1 expected=$2 rc
+  rc="$(cat "$logs/$label.rc")"
+  if [ "$rc" != "$expected" ]; then
+    echo "FAIL: $label expected rc=$expected got rc=$rc" >&2
+    tail -n 30 "$logs/$label.stderr" >&2 || true
+    tail -n 20 "$logs/$label.stdout" >&2 || true
     exit 1
   fi
 }
-
-assert_preflight() {  # label expected-state expected-exit
-  python3 - "$logs/$1.stdout" "$2" "$3" <<'PY'
-import json
-import sys
-
-payload = json.load(open(sys.argv[1]))
-assert payload["state"] == sys.argv[2], payload["state"]
-assert payload["exit_code"] == int(sys.argv[3]), payload["exit_code"]
-print(f"  preflight {sys.argv[2]} exit={payload['exit_code']} reason={payload['reason_code']}")
-PY
-}
-
-capture_recorder() {  # database file
-  psql_rows -d "$1" -c "SELECT app || '.' || name FROM django_migrations ORDER BY 1" > "$2"
-}
-
-upgrade_one() {  # key sha worktree database predecessor-state
-  local key=$1 sha=$2 wt=$3 db=$4 pre_state=$5
-
-  echo "-- $key: constructing predecessor $sha"
-  git -C "$repo" worktree add --detach "$wt" "$sha" >/dev/null
-  createdb_ "$db"
-
-  run_manage predecessor "$wt" "$db" "$key-predecessor-migrate" migrate --noinput
-  assert_rc "$key-predecessor-migrate" 0
-  run_manage predecessor "$wt" "$db" "$key-inject" shell -c "exec(open('$helpers/inject_origin_data.py').read())"
-  assert_rc "$key-inject" 0
-
-  run_manage candidate "$repo" "$db" "$key-preflight-before" migration_baseline_preflight --format=json
-  assert_rc "$key-preflight-before" 0
-  assert_preflight "$key-preflight-before" "$pre_state" 0
-
-  run_manage candidate "$repo" "$db" "$key-upgrade" migrate --noinput
-  assert_rc "$key-upgrade" 0
-  run_manage candidate "$repo" "$db" "$key-preflight-after" migration_baseline_preflight --format=json
-  assert_rc "$key-preflight-after" 0
-  assert_preflight "$key-preflight-after" current-normalized-baseline 0
-
-  run_manage candidate "$repo" "$db" "$key-second-migrate" migrate --noinput
-  assert_rc "$key-second-migrate" 0
-  run_manage candidate "$repo" "$db" "$key-verify" shell -c "exec(open('$helpers/verify_upgrade.py').read())"
-  assert_rc "$key-verify" 0
-  run_manage candidate "$repo" "$db" "$key-seed" seed_data
-  assert_rc "$key-seed" 0
-
-  run_manage candidate "$repo" "$db" "$key-schema" capture_schema_evidence
-  assert_rc "$key-schema" 0
-  python3 "$helpers/compare_schema_evidence.py" "$logs/fresh-schema.stdout" "$logs/$key-schema.stdout" "$key"
-
-  capture_recorder "$db" "$evidence/$key-recorder.txt"
-  if ! diff -u "$evidence/fresh-recorder.txt" "$evidence/$key-recorder.txt" > "$logs/$key-recorder.diff"; then
-    echo "FAIL: $key migration recorder differs from the fresh install" >&2
+assert_stdout_contains() {
+  local label=$1 pattern=$2
+  if ! grep -Fq -- "$pattern" "$logs/$label.stdout"; then
+    echo "FAIL: $label stdout does not contain: $pattern" >&2
+    tail -n 30 "$logs/$label.stdout" >&2 || true
+    tail -n 30 "$logs/$label.stderr" >&2 || true
     exit 1
   fi
-  echo "  $key migration recorder identical to the fresh install"
+}
+assert_not_stdout_contains() {
+  local label=$1 pattern=$2
+  if grep -Fq -- "$pattern" "$logs/$label.stdout"; then
+    echo "FAIL: $label stdout unexpectedly contains: $pattern" >&2
+    tail -n 30 "$logs/$label.stdout" >&2 || true
+    exit 1
+  fi
+}
+new_db() {
+  local db=$1
+  created_dbs+=("$db")
+  "${createdb_cmd[@]}" "$db" >/dev/null
+}
+restore_fixture() {
+  local fixture=$1 db=$2
+  new_db "$db"
+  gzip -dc "$fixture" | "${psql_cmd[@]}" -X -q -v ON_ERROR_STOP=1 -d "$db" >/dev/null
+}
+capture_recorder() {
+  local db=$1 file=$2
+  "${psql_cmd[@]}" -X -t -A -d "$db" \
+    -c "SELECT app || '.' || name FROM django_migrations ORDER BY 1" > "$file"
 }
 
 echo "== prerequisites =="
-for tool in git uv python3; do
+for tool in git python3 gzip timeout; do
   command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 2; }
 done
-for sha in "$origin_sha"; do
-  git -C "$repo" cat-file -e "$sha^{commit}" 2>/dev/null || {
-    echo "predecessor revision $sha is not present in $repo; fetch the full history first" >&2
-    exit 2
-  }
-done
-git -C "$repo" rev-parse HEAD > "$evidence/candidate-revision.txt"
-git -C "$repo" status --porcelain > "$evidence/candidate-status.txt"
+if [ -z "${ITAMBOX_QUALIFICATION_PYTHON:-}" ]; then
+  command -v uv >/dev/null || { echo "uv is required without ITAMBOX_QUALIFICATION_PYTHON" >&2; exit 2; }
+fi
+command -v "${psql_cmd[0]}" >/dev/null || { echo "${psql_cmd[0]} is required" >&2; exit 2; }
+command -v "${createdb_cmd[0]}" >/dev/null || { echo "${createdb_cmd[0]} is required" >&2; exit 2; }
+command -v "${dropdb_cmd[0]}" >/dev/null || { echo "${dropdb_cmd[0]} is required" >&2; exit 2; }
 
-echo "== fresh install reference =="
-createdb_ "$fresh_db"
-run_manage candidate "$repo" "$fresh_db" fresh-migrate migrate --noinput
-assert_rc fresh-migrate 0
-run_manage candidate "$repo" "$fresh_db" fresh-preflight migration_baseline_preflight --format=json
-assert_rc fresh-preflight 0
-assert_preflight fresh-preflight current-normalized-baseline 0
-run_manage candidate "$repo" "$fresh_db" fresh-schema capture_schema_evidence
+run_python "$helpers/fixture_manifest.py" check --fixture-dir "$fixtures_dir"
+run_python "$helpers/canary_env.py" --output "$evidence/canary.env" --media-root "$evidence/media"
+set -a
+# shellcheck disable=SC1091
+. "$evidence/canary.env"
+set +a
+
+candidate_revision="$(git -C "$repo" rev-parse HEAD)"
+git -C "$repo" status --porcelain > "$evidence/candidate-status.txt"
+printf '%s\n' "$candidate_revision" > "$evidence/candidate-revision.txt"
+echo "candidate=$candidate_revision anchors=${anchors[*]}"
+
+# ---------------------------------------------------------------------------
+# Fresh HEAD reference database
+# ---------------------------------------------------------------------------
+fresh_db="itambox_upgrade_fresh_$run_id"
+new_db "$fresh_db"
+echo
+echo "== fresh HEAD reference =="
+run_manage "$fresh_db" fresh-startup startup_migrate --mode=apply
+assert_rc fresh-startup 0
+assert_stdout_contains fresh-startup "FRESH DATABASE DETECTED"
+run_manage "$fresh_db" fresh-postflight migration_baseline_preflight --mode=postflight --format=json
+assert_rc fresh-postflight 0
+run_python "$helpers/assert_preflight.py" "$logs/fresh-postflight.stdout" --state current --exit-code 0 --mode postflight
+run_manage "$fresh_db" fresh-schema capture_schema_evidence
 assert_rc fresh-schema 0
+cp "$logs/fresh-schema.stdout" "$evidence/fresh-schema.json"
 capture_recorder "$fresh_db" "$evidence/fresh-recorder.txt"
 
-echo
-echo "== origin: v1.0.0-beta.5 predecessor =="
-upgrade_one origin "$origin_sha" "$origin_wt" "$origin_db" supported-predecessor-beta5
+# ---------------------------------------------------------------------------
+# Positive matrix: every selected published fixture anchor
+# ---------------------------------------------------------------------------
+passed_anchors=()
+for anchor in "${anchors[@]}"; do
+  fixture_file="$fixtures_dir/$anchor.sql.gz"
+  generation="$(run_python "$helpers/fixture_manifest.py" get "$anchor" generation --fixture-dir "$fixtures_dir")"
+  release_revision="$(run_python "$helpers/fixture_manifest.py" get "$anchor" revision --fixture-dir "$fixtures_dir")"
+  if [ -z "$generation" ]; then
+    echo "FAIL: fixture manifest has no generation for anchor $anchor" >&2
+    exit 1
+  fi
+  db="itambox_upgrade_${anchor//[.-]/_}_$run_id"
 
-echo
-for key in fresh origin; do
-  python3 - "$manifest" "$evidence/$key-recorder.txt" <<'PY'
-import json
-import sys
+  echo
+  echo "== $anchor -> HEAD (generation $generation) =="
+  restore_fixture "$fixture_file" "$db"
 
-manifest = json.load(open(sys.argv[1]))
-recorded = {line.strip() for line in open(sys.argv[2]) if line.strip()}
-first_party_apps = set(manifest["first_party_apps"])
-first_party = {row for row in recorded if row.split(".", 1)[0] in first_party_apps}
-print(
-    f"{sys.argv[2].rsplit('/', 1)[-1]}: first_party={len(first_party)} "
-    f"legacy={len(first_party & (set(manifest['historical_ids']) | set(manifest['replacement_ids'])))}"
-)
-PY
+  # 1. Preflight before upgrade: upgrade-ready with the expected origin.
+  run_manage "$db" "$anchor-preflight-before" migration_baseline_preflight --format=json
+  assert_rc "$anchor-preflight-before" 0
+  run_python "$helpers/assert_preflight.py" "$logs/$anchor-preflight-before.stdout" \
+    --state upgrade-ready --exit-code 0 --origin "$generation" --mode upgrade
+
+  # 2. Upgrade through startup_migrate --mode=apply (advisory lock).
+  run_manage "$db" "$anchor-upgrade" startup_migrate --mode=apply
+  assert_rc "$anchor-upgrade" 0
+  assert_stdout_contains "$anchor-upgrade" "upgrade-ready from schema generation $generation"
+  assert_stdout_contains "$anchor-upgrade" "schema is current and no migrations are pending"
+
+  # 3. Idempotence: second call recognizes current and applies nothing.
+  run_manage "$db" "$anchor-idempotent" startup_migrate --mode=apply
+  assert_rc "$anchor-idempotent" 0
+  assert_stdout_contains "$anchor-idempotent" "schema is current; skipping migrate"
+  assert_not_stdout_contains "$anchor-idempotent" "Applying "
+
+  # 4. Postflight, deploy check and model drift check.
+  run_manage "$db" "$anchor-postflight" migration_baseline_preflight --mode=postflight --format=json
+  assert_rc "$anchor-postflight" 0
+  run_python "$helpers/assert_preflight.py" "$logs/$anchor-postflight.stdout" \
+    --state current --exit-code 0 --mode postflight
+  run_manage "$db" "$anchor-check-deploy" check --deploy
+  assert_rc "$anchor-check-deploy" 0
+  run_manage "$db" "$anchor-makemigrations" makemigrations --check --dry-run
+  assert_rc "$anchor-makemigrations" 0
+  assert_stdout_contains "$anchor-makemigrations" "No changes detected"
+
+  # 5. Semantic schema parity and identical migration recorder.
+  run_manage "$db" "$anchor-schema" capture_schema_evidence
+  assert_rc "$anchor-schema" 0
+  if ! cmp -s "$evidence/fresh-schema.json" "$logs/$anchor-schema.stdout"; then
+    echo "FAIL: $anchor schema evidence is not byte-identical to the fresh HEAD database" >&2
+    diff -u "$evidence/fresh-schema.json" "$logs/$anchor-schema.stdout" | head -40 >&2 || true
+    exit 1
+  fi
+  run_python "$helpers/compare_schema_evidence.py" "$evidence/fresh-schema.json" "$logs/$anchor-schema.stdout" "$anchor"
+  capture_recorder "$db" "$evidence/$anchor-recorder.txt"
+  if ! diff -u "$evidence/fresh-recorder.txt" "$evidence/$anchor-recorder.txt" > "$logs/$anchor-recorder.diff"; then
+    echo "FAIL: $anchor migration recorder differs from the fresh install" >&2
+    head -40 "$logs/$anchor-recorder.diff" >&2 || true
+    exit 1
+  fi
+  echo "  $anchor schema evidence and migration recorder identical to the fresh install"
+
+  # 6. Data, crypto, token, isolation and guard canaries.
+  run_manage "$db" "$anchor-verify" shell -c "import sys; sys.path.insert(0, '$helpers'); import verify_upgrade"
+  assert_rc "$anchor-verify" 0
+  assert_stdout_contains "$anchor-verify" "VERIFY "
+  run_manage "$db" "$anchor-recovery" capture_recovery_evidence \
+    --revision "$candidate_revision" \
+    --license-pk 9001 --email-settings-pk 1 --webhook-pk 9001 --attachment-pk 9001
+  assert_rc "$anchor-recovery" 0
+  run_python "$helpers/verify_recovery_evidence.py" "$logs/$anchor-recovery.stdout"
+
+  # 7. Runtime smoke: health, login + asset list, and worker startup.
+  run_manage "$db" "$anchor-runtime-smoke" shell -c "import sys; sys.path.insert(0, '$helpers'); import runtime_smoke"
+  assert_rc "$anchor-runtime-smoke" 0
+  assert_stdout_contains "$anchor-runtime-smoke" "RUNTIME_SMOKE "
+  set +e
+  (cd "$repo/itambox" && ITAMBOX_ENV=dev ITAMBOX_DB_NAME="$db" timeout 12s "${py[@]}" manage.py qcluster) \
+    > "$logs/$anchor-worker.log" 2>&1
+  worker_rc=$?
+  set -e
+  if [ "$worker_rc" -ne 0 ] && [ "$worker_rc" -ne 124 ]; then
+    echo "FAIL: qcluster exited unexpectedly with rc=$worker_rc" >&2
+    tail -n 30 "$logs/$anchor-worker.log" >&2 || true
+    exit 1
+  fi
+  if grep -qi "traceback" "$logs/$anchor-worker.log"; then
+    echo "FAIL: qcluster logged a traceback" >&2
+    tail -n 40 "$logs/$anchor-worker.log" >&2 || true
+    exit 1
+  fi
+  if ! grep -Fq "Q Cluster" "$logs/$anchor-worker.log"; then
+    echo "FAIL: qcluster did not start" >&2
+    tail -n 40 "$logs/$anchor-worker.log" >&2 || true
+    exit 1
+  fi
+  passed_anchors+=("$anchor")
+  echo "  $anchor PASS"
 done
 
-python3 - "$evidence/result.json" "$run_id" "$origin_sha" <<'PY'
+# ---------------------------------------------------------------------------
+# Negative cases (fail-closed): one restore per case so they stay independent.
+# ---------------------------------------------------------------------------
+passed_negatives=()
+if [ "$negative_cases" = "1" ]; then
+  negative_fixture="$fixtures_dir/v1.0.0.sql.gz"
+  if [ ! -f "$negative_fixture" ]; then
+    echo "FAIL: negative cases require the v1.0.0 fixture" >&2
+    exit 1
+  fi
+
+  run_negative_preflight() {
+    local case=$1 expected_state=$2 db=$3
+    run_manage "$db" "negative-$case-preflight" migration_baseline_preflight --format=json
+    assert_rc "negative-$case-preflight" 1
+    run_python "$helpers/assert_preflight.py" "$logs/negative-$case-preflight.stdout" \
+      --state "$expected_state" --exit-code 1 --mode upgrade
+    run_manage "$db" "negative-$case-apply" startup_migrate --mode=apply
+    assert_rc "negative-$case-apply" 1
+    if ! grep -Fq "$expected_state" "$logs/negative-$case-apply.stdout" "$logs/negative-$case-apply.stderr"; then
+      echo "FAIL: negative $case did not report $expected_state" >&2
+      cat "$logs/negative-$case-apply.stdout" "$logs/negative-$case-apply.stderr" >&2 || true
+      exit 1
+    fi
+    passed_negatives+=("$case")
+    echo "  negative $case PASS ($expected_state)"
+  }
+
+  echo
+  echo "== negative cases (fail-closed) =="
+  for case in pre-1-0-beta4 pre-1-0-beta5 interrupted recorder-missing; do
+    db="itambox_upgrade_neg_${case//-/_}_$run_id"
+    restore_fixture "$negative_fixture" "$db"
+    run_python_db "$db" "$helpers/mutate_recorder.py" "$case" --manifest "$baseline_manifest" >/dev/null
+    case "$case" in
+      pre-1-0-beta4|pre-1-0-beta5) expected="unsupported-pre-1-0-state" ;;
+      interrupted) expected="interrupted-or-unreleased-state" ;;
+      recorder-missing) expected="recorder-missing-on-populated-db" ;;
+    esac
+    run_negative_preflight "$case" "$expected" "$db"
+  done
+
+  # ITAMBOX_AUTO_MIGRATE=False on an unmigrated database must fail closed
+  # through the real container entrypoint routing.
+  db="itambox_upgrade_neg_auto_migrate_$run_id"
+  restore_fixture "$negative_fixture" "$db"
+  tool_bin="$evidence/tool-bin"
+  mkdir -p "$tool_bin"
+  {
+    printf '#!/bin/sh\nexec '
+    printf '%q ' "${py[@]}"
+    printf '"$@"\n'
+  } > "$tool_bin/python"
+  chmod +x "$tool_bin/python"
+  set +e
+  (cd "$repo/itambox" && ITAMBOX_ENV=dev ITAMBOX_DB_NAME="$db" ITAMBOX_AUTO_MIGRATE=False \
+    PATH="$tool_bin:$PATH" sh "$repo/docker/entrypoint.sh" web) \
+    > "$logs/negative-auto-migrate.log" 2>&1
+  auto_rc=$?
+  set -e
+  if [ "$auto_rc" -ne 1 ]; then
+    echo "FAIL: ITAMBOX_AUTO_MIGRATE=False on an unmigrated database exited rc=$auto_rc" >&2
+    tail -n 40 "$logs/negative-auto-migrate.log" >&2 || true
+    exit 1
+  fi
+  if ! grep -Fq "schema is not ready" "$logs/negative-auto-migrate.log"; then
+    echo "FAIL: entrypoint verify guard did not report schema is not ready" >&2
+    tail -n 40 "$logs/negative-auto-migrate.log" >&2 || true
+    exit 1
+  fi
+  if grep -Fq "Starting gunicorn" "$logs/negative-auto-migrate.log"; then
+    echo "FAIL: gunicorn started despite the fail-closed verify guard" >&2
+    exit 1
+  fi
+  passed_negatives+=("auto-migrate-disabled")
+  echo "  negative auto-migrate-disabled PASS (schema is not ready)"
+fi
+
+python3 - "$evidence/result.json" "$run_id" "$candidate_revision" "${passed_anchors[@]}" -- "${passed_negatives[@]}" <<'PY'
 import json
 import sys
 
-json.dump(
-    {
-        "run_id": sys.argv[2],
-        "origin": sys.argv[3],
-        "result": "SUPPORTED_UPGRADE_PASS",
-    },
-    open(sys.argv[1], "w"),
-    indent=2,
-    sort_keys=True,
-)
+path, run_id, revision = sys.argv[1:4]
+rest = sys.argv[4:]
+separator = rest.index("--") if "--" in rest else len(rest)
+anchors = rest[:separator]
+negatives = rest[separator + 1 :] if separator < len(rest) else []
+with open(path, "w", encoding="utf-8") as handle:
+    json.dump(
+        {
+            "run_id": run_id,
+            "candidate_revision": revision,
+            "anchors": anchors,
+            "negative_cases": negatives,
+            "result": "UPGRADE_QUALIFICATION_PASS",
+        },
+        handle,
+        indent=2,
+        sort_keys=True,
+    )
+    handle.write("\n")
 PY
 
 echo
-echo "SUPPORTED_UPGRADE_PASS evidence=$evidence"
+echo "UPGRADE_QUALIFICATION_PASS evidence=$evidence anchors=${passed_anchors[*]} negatives=${passed_negatives[*]}"

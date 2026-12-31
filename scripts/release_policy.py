@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import re
 import sys
 import tomllib
@@ -131,6 +133,107 @@ def extract_release_notes(path: Path, version: str) -> str:
     return notes
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _load_policy_json(path: Path, label: str) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReleasePolicyError(f"{label} is unreadable: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ReleasePolicyError(f"{label} must be a JSON object")
+    return data
+
+
+def _validate_baseline_policy(baseline: dict) -> tuple[str, set[str]]:
+    if baseline.get("schema_version") != 2:
+        raise ReleasePolicyError("migration_baseline_manifest.json must declare schema_version 2")
+    floor = baseline.get("upgrade_floor_generation")
+    states = baseline.get("known_release_states")
+    if not isinstance(floor, str) or not isinstance(states, list) or not states:
+        raise ReleasePolicyError(
+            "migration_baseline_manifest.json must declare upgrade_floor_generation and known_release_states"
+        )
+    generations = {
+        state.get("generation")
+        for state in states
+        if isinstance(state, dict) and isinstance(state.get("generation"), str)
+    }
+    if floor not in generations:
+        raise ReleasePolicyError("migration_baseline_manifest.json upgrade floor is not a known release state")
+    return floor, generations
+
+
+def _validate_anchor_identity(entry: object, generations: set[str], seen: set[str]) -> str:
+    if not isinstance(entry, dict):
+        raise ReleasePolicyError("upgrade fixture manifest anchors must be objects")
+    release = entry.get("release")
+    if not isinstance(release, str) or not release.startswith("v") or release in seen:
+        raise ReleasePolicyError(f"upgrade fixture manifest has an invalid or duplicate release {release!r}")
+    if entry.get("tag") != release:
+        raise ReleasePolicyError(f"upgrade fixture manifest tag for {release} does not match the release")
+    revision = entry.get("revision")
+    if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:
+        raise ReleasePolicyError(f"upgrade fixture manifest revision for {release} is not a full Git SHA")
+    generation = entry.get("generation")
+    if not isinstance(generation, str) or generation not in generations:
+        raise ReleasePolicyError(f"upgrade fixture {release} generation {generation!r} is not a known release state")
+    source_image = entry.get("source_image")
+    if not isinstance(source_image, str) or re.fullmatch(r".+@sha256:[0-9a-f]{64}", source_image) is None:
+        raise ReleasePolicyError(f"upgrade fixture {release} source_image is not digest-pinned")
+    filename = entry.get("file")
+    if not isinstance(filename, str) or Path(filename).name != filename:
+        raise ReleasePolicyError(f"upgrade fixture {release} file must be a plain filename")
+    return release
+
+
+def _verify_fixture_file(entry: dict, fixtures_dir: Path) -> None:
+    filename = entry["file"]
+    fixture_path = fixtures_dir / filename
+    if not fixture_path.is_file():
+        raise ReleasePolicyError(f"upgrade fixture {filename} is missing")
+    if entry.get("bytes") != fixture_path.stat().st_size:
+        raise ReleasePolicyError(f"upgrade fixture {filename} byte size does not match the pinned manifest")
+    if entry.get("sha256") != _sha256_file(fixture_path):
+        raise ReleasePolicyError(f"upgrade fixture {filename} sha256 does not match the pinned manifest")
+
+
+def validate_upgrade_qualification(root: Path) -> None:
+    """Validate the schema-generation manifest and the pinned upgrade fixtures."""
+    baseline = _load_policy_json(
+        root / "itambox" / "core" / "migration_baseline_manifest.json",
+        "migration_baseline_manifest.json",
+    )
+    floor, generations = _validate_baseline_policy(baseline)
+    fixtures_dir = root / "scripts" / "qualification" / "fixtures"
+    fixtures = _load_policy_json(fixtures_dir / "manifest.json", "upgrade fixture manifest")
+    if fixtures.get("schema_version") != 1:
+        raise ReleasePolicyError("upgrade fixture manifest must declare schema_version 1")
+    required = fixtures.get("required_anchors")
+    anchors = fixtures.get("anchors")
+    if not isinstance(required, list) or not required or not isinstance(anchors, list) or not anchors:
+        raise ReleasePolicyError("upgrade fixture manifest must declare required_anchors and anchors")
+    floor_anchor = f"v{floor}"
+    if floor_anchor not in required:
+        raise ReleasePolicyError(
+            f"upgrade fixture manifest required_anchors must include the floor anchor {floor_anchor}"
+        )
+    seen: set[str] = set()
+    for entry in anchors:
+        release = _validate_anchor_identity(entry, generations, seen)
+        _verify_fixture_file(entry, fixtures_dir)
+        seen.add(release)
+    missing_required = [release for release in required if release not in seen]
+    if missing_required:
+        raise ReleasePolicyError(f"upgrade fixture manifest is missing required anchors: {', '.join(missing_required)}")
+
+
 def validate_repository(root: Path, expected_version: str | None = None) -> ReleaseVersion:
     project_data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     project_raw = project_data["project"]["version"]
@@ -161,6 +264,7 @@ def validate_repository(root: Path, expected_version: str | None = None) -> Rele
     release_link = f"[{project_version.semver}]: https://github.com/itambox-community/itambox-webapp/releases/tag/v{project_version.semver}"
     if release_link not in (root / "CHANGELOG.md").read_text(encoding="utf-8"):
         raise ReleasePolicyError(f"CHANGELOG.md is missing the release link for {project_version.semver}")
+    validate_upgrade_qualification(root)
     return project_version
 
 
