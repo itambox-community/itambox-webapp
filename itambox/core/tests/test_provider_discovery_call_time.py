@@ -814,7 +814,8 @@ class LoginDiscoveryViewTests(TestCase):
         self.assertNotRegex(html, r"(?i)style\s*=")
         strict_client = Client(enforce_csrf_checks=True)
         rejected = strict_client.post(self.url, {"identifier": "person@acme.example"})
-        self.assertEqual(rejected.status_code, 403)
+        self.assertRedirects(rejected, self.login_url, fetch_redirect_response=False)
+        self.assertEqual(resolver.call_count, 1, "A CSRF-failed discovery POST must not resolve the identifier.")
 
     def test_choice_mode_uses_protocol_only_not_tenant_names(self):
         with (
