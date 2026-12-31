@@ -1,9 +1,30 @@
 # Recovery and upgrade qualification drill
 
-Run this drill before a release that changes migrations, storage, encryption, or
-other recovery-critical behavior. It proves that the documented backup set can
-restore the previous release, that the restored system can upgrade to the
-candidate release, and that rollback does not depend on reversing migrations.
+Run this focused manual drill for **high-risk releases** and scheduled
+quarterly resilience checks. Regular additive `1.x` releases (standard schema
+and data migrations) are qualified automatically by the multi-version CI and
+release-gate matrix (`Upgrade qualification` and
+`Upgrade qualification (container-to-container)`); see
+[Upgrade qualification](upgrade-qualification.md).
+
+## When this manual drill is required
+
+Execute this drill before publishing a release that touches any of the
+following high-risk recovery surfaces, and once per quarter as a standing
+resilience check:
+
+1. **Encryption, keyring, or token-pepper changes** — any change to field
+   encryption, `ITAMBOX_FIELD_ENCRYPTION_KEYS`, `ITAMBOX_API_TOKEN_PEPPERS`, or
+   `rotate_encryption_keys`;
+2. **Storage or media layout changes** — changes to attachment storage paths,
+   media permissions, or volume contracts;
+3. **PostgreSQL major-version transitions** — for example PostgreSQL 16 to 18;
+4. **Required upgrade checkpoints** — any release that adds or modifies an
+   entry in `required_checkpoints` inside
+   `itambox/core/migration_baseline_manifest.json`;
+5. **Quarterly resilience drills** — verifying end-to-end backup, media, and
+   secret restoration, restore-first rollback, and repeat upgrade independently
+   of release content.
 
 This is a **destructive drill**. Run it only in isolated, synthetic environments.
 Never point the commands in this document at production volumes, databases,
@@ -42,16 +63,17 @@ Prepare:
    Only the upgrade project publishes the application port.
 2. Egress controls that prevent synthetic email, webhook, and background-job
    traffic from reaching real services.
-3. An exact predecessor revision and an exact candidate revision. Use full,
-   lowercase 40-character Git SHAs or immutable image digests, never mutable
-   branch names or image tags.
+3. An exact predecessor revision (`>= v1.0.0`) and an exact candidate revision.
+   Use full, lowercase 40-character Git SHAs or immutable image digests, never
+   mutable branch names or image tags.
 4. The complete predecessor recovery set described in
    [Backup and restore](backup-restore.md): PostgreSQL dump, media archive,
    runtime environment/secrets, checksums, and the matching source or image.
 5. The same immutable PostgreSQL image digest (therefore the exact same server
-   version) and required extensions for both paths. Use the complete `db.image`
-   reference from the candidate checkout's `docker-compose.yml` as the approved
-   value; see the [release image policy](release-image-policy.md).
+   version) and required extensions for both paths (except when rehearsing a
+   PostgreSQL major-version transition as a separate step). Use the complete
+   `db.image` reference from the candidate checkout's `docker-compose.yml` as
+   the approved value; see the [release image policy](release-image-policy.md).
 6. Four explicit synthetic canaries in one tenant in the predecessor database:
    - a license with a non-empty encrypted product key;
    - email settings with a non-empty encrypted SMTP password;
@@ -73,32 +95,30 @@ mkdir -p evidence
 Do not copy `.env`, dumps, archives, plaintext tokens, encryption keys, or the
 probe key into an issue, pull request, CI log, or evidence JSON file.
 
-## Migration baseline recognition gate
+## Migration baseline recognition gate (Preflight v2)
 
-The current candidate ships a read-only `migration_baseline_preflight` command and
-checked manifest. The gate is a cleanup-release admission check, not a substitute
-for the ordinary upgrade. In this Path C drill, a restored `v1.0.0-beta.5`
-predecessor is expected to report `supported-predecessor-beta5` (zero:
-recognized supported starting point, migration required)
-before the normal candidate migration; after that migration completes, rerun the
-gate and require `current-normalized-baseline` (zero). Every future release must
-run the gate before any migration writes and treat a non-zero result as a stop,
-except the documented pending-migration predecessor state for a target that adds
-migrations; see
+The candidate ships Preflight v2 (`manage.py migration_baseline_preflight`) and
+the `schema_version: 2` manifest
+(`itambox/core/migration_baseline_manifest.json`). Before migrating a restored
+`1.x` predecessor (`>= v1.0.0`), run
+`migration_baseline_preflight --mode=upgrade --format=json` and require exit
+`0` with state `upgrade-ready` (reporting the expected `recognized_origin` and
+`pending_ids`) or `current` (if the candidate introduces no new first-party
+migrations). After `startup_migrate --mode=apply` completes, rerun with
+`--mode=postflight --format=json` and require `state == "current"` (exit `0`).
+See
 [Updating a deployment](upgrades.md#migration-baseline-recognition-preflight)
-for that distinction and the post-migration requirement. The command only reads `django_migrations` and cannot detect a
-failed non-atomic migration whose operations ran before its recorder row committed.
-For any interrupted or failed run, restore first and compare schema, data, and
-protected-canary evidence; do not infer safety from a missing recorder row.
+and [Management Commands](management-commands.md#migration_baseline_preflight).
 
-The checked layout is normalized: the prerelease migration files are replaced
-by the named baseline migrations that declare them through `replaces`. This gate does
-not write recorder rows, change `replaces`, or authorize arbitrary release
-skips.
+The preflight inspects `django_migrations` and table presence only; it cannot
+detect a failed non-atomic migration whose operations ran before its recorder
+row committed. For any interrupted or failed run, restore first and compare
+schema, data, and protected-canary evidence; do not infer safety from a missing
+recorder row.
 
 ## Record immutable inputs and build exact application images
 
-Record non-secret inputs in `evidence/drill-inputs.txt`. The two project names
+Record non-secret inputs in `evidence/drill-inputs.txt`. The three project names
 must use the dedicated drill prefix; every later Compose operation goes through
 the project-bound helper functions below:
 
@@ -156,8 +176,9 @@ docker image inspect --format '{{.Id}} {{index .Config.Labels "org.opencontainer
   "$PREDECESSOR_IMAGE" "$CANDIDATE_IMAGE" >> evidence/drill-inputs.txt
 ```
 
-Create project-specific image overrides. `--no-build` is used later so Compose
-cannot silently rebuild from whichever checkout happens to be current:
+Create project-specific image overrides covering `migrate`, `app`, `worker`,
+and `db`. `--no-build` is used later so Compose cannot silently rebuild from
+whichever checkout happens to be current:
 
 ```bash
 write_image_override() {
@@ -165,6 +186,8 @@ write_image_override() {
   application_image="$2"
   cat > "$output" <<EOF
 services:
+  migrate:
+    image: $application_image
   app:
     image: $application_image
   worker:
@@ -222,7 +245,7 @@ restore_drill_project() {
 
   "${compose[@]}" up -d --no-build db valkey
   "${compose[@]}" stop app worker
-  "${compose[@]}" create --force-recreate app worker
+  "${compose[@]}" create --force-recreate --no-deps app worker
   "${compose[@]}" exec -T db sh -c \
     'dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
   "${compose[@]}" exec -T db sh -c \
@@ -246,10 +269,10 @@ independently verified runtime image label and recorded image ID.
 
 ## Prepare version-independent probes
 
-The management commands are delivered by the candidate and therefore do not
-exist in an immutable predecessor checkout. Extract the exact candidate command
-files to a private host directory and mount them read-only into every probe
-container. This adds probe code without changing predecessor image or source:
+The management commands are delivered by the candidate and may differ from an
+immutable predecessor checkout. Extract the exact candidate command files to a
+private host directory and mount them read-only into every probe container.
+This adds probe code without changing predecessor image or source:
 
 ```bash
 export PROBE_DIR="$PWD/evidence/probes"
@@ -426,7 +449,7 @@ revision recorded in the drill manifest.
 Restore database and media into the clean upgrade project with the
 project-bound helper. It verifies the recovery-set manifest and requires the
 active synthetic environment to match the backed-up environment byte-for-byte.
-The helper does not start app/worker:
+The helper does not start `app`/`worker`:
 
 ```bash
 restore_drill_project "$UPGRADE_PROJECT" "$UPGRADE_OVERRIDE"
@@ -435,14 +458,14 @@ if ! docker compose -p "$UPGRADE_PROJECT" -f "$COMPOSE_FILE" -f "$UPGRADE_OVERRI
   -v "$MIGRATION_PREFLIGHT_MODULE_MOUNT" \
   -v "$MIGRATION_PREFLIGHT_COMMAND_MOUNT" \
   -v "$MIGRATION_PREFLIGHT_MANIFEST_MOUNT" \
-  app python manage.py migration_baseline_preflight --format=json \
+  app python manage.py migration_baseline_preflight --mode=upgrade --format=json \
   > evidence/predecessor-migration-preflight.json \
   2> evidence/predecessor-migration-preflight.stderr; then
-  echo 'predecessor preflight did not recognize the supported starting point' >&2
+  echo 'predecessor preflight did not recognize a supported 1.x starting point' >&2
   exit 1
 fi
-python -c "import json; r=json.load(open('evidence/predecessor-migration-preflight.json')); assert r['state'] == 'supported-predecessor-beta5', r['state']; assert r['exit_code'] == 0, r['exit_code']"
-upgrade_compose up -d --no-build app worker
+python -c "import json; r=json.load(open('evidence/predecessor-migration-preflight.json')); assert r['state'] in ('upgrade-ready', 'current'), r['state']; assert r['exit_code'] == 0, r['exit_code']"
+upgrade_compose up -d --no-build --no-deps app worker
 verify_app_revision "$UPGRADE_PROJECT" "$PREDECESSOR_REVISION"
 upgrade_compose exec -T app python manage.py check
 upgrade_compose exec -T app python manage.py migrate --check
@@ -491,10 +514,8 @@ Select the already-built candidate image by rewriting only the upgrade project's
 image override. Keep the restored database, media, and recovery secrets
 unchanged. Never use `migrate --fake` or edit an applied migration to make the
 drill pass. `scripts/migration_audit.py` is a repository-root audit tool, not a
-runtime management command: the minimal runtime image does not contain the
-repository-root `scripts/` directory. Run it from the exact candidate checkout
-on the host (or in a separately prepared audit environment that has that exact
-checkout and its Git metadata), not with `docker compose run ... app`.
+runtime management command: run it from the exact candidate checkout on the
+host, not with `docker compose run ... app`.
 
 ```bash
 write_image_override "$UPGRADE_OVERRIDE" "$CANDIDATE_IMAGE"
@@ -505,8 +526,8 @@ upgrade_compose run --rm -T --no-deps --no-build \
   app python manage.py migrate --plan \
   > evidence/candidate-migrate-plan.txt
 if ! upgrade_compose run --rm -T --no-deps --no-build \
-  app python manage.py migrate --noinput; then
-  echo 'candidate migration failed; keep writers stopped and restore clean' >&2
+  migrate; then
+  echo 'candidate startup_migrate failed; keep writers stopped and restore clean' >&2
   exit 1
 fi
 upgrade_compose up -d --no-build app worker
@@ -514,11 +535,12 @@ verify_app_revision "$UPGRADE_PROJECT" "$CANDIDATE_REVISION"
 upgrade_compose exec -T app python manage.py check
 upgrade_compose exec -T app python manage.py migrate --check
 upgrade_compose run --rm -T --no-deps --no-build \
-  app python manage.py migration_baseline_preflight --format=json \
+  app python manage.py migration_baseline_preflight --mode=postflight --format=json \
   > evidence/upgraded-migration-preflight.json \
   2> evidence/upgraded-migration-preflight.stderr
+python -c "import json; r=json.load(open('evidence/upgraded-migration-preflight.json')); assert r['state'] == 'current', r['state']; assert r['exit_code'] == 0, r['exit_code']"
 upgrade_compose ps app worker
-upgrade_compose logs --tail=100 app worker
+upgrade_compose logs --tail=100 migrate app worker
 ```
 
 Do not restart the predecessor image after a migration failure. Preserve the
@@ -574,16 +596,16 @@ published, so its base `8000` mapping cannot collide with the upgrade project:
 ```bash
 fresh_compose up -d --no-build db valkey
 (cd "$CANDIDATE_CHECKOUT" && python scripts/migration_audit.py --check)
-fresh_compose run --rm -T --no-deps --no-build \
-  app python manage.py migrate --noinput
+fresh_compose run --rm -T --no-deps --no-build migrate
 fresh_compose run --rm -T --no-deps --no-build \
   app python manage.py check
 fresh_compose run --rm -T --no-deps --no-build \
   app python manage.py migrate --check
 fresh_compose run --rm -T --no-deps --no-build \
-  app python manage.py migration_baseline_preflight --format=json \
+  app python manage.py migration_baseline_preflight --mode=postflight --format=json \
   > evidence/fresh-migration-preflight.json \
   2> evidence/fresh-migration-preflight.stderr
+python -c "import json; r=json.load(open('evidence/fresh-migration-preflight.json')); assert r['state'] == 'current', r['state']; assert r['exit_code'] == 0, r['exit_code']"
 fresh_compose run --rm -T --no-deps --no-build \
   app python manage.py showmigrations --plan \
   > evidence/fresh-migrations.txt
@@ -650,7 +672,7 @@ helper:
 
 ```bash
 restore_drill_project "$ROLLBACK_PROJECT" "$ROLLBACK_OVERRIDE"
-rollback_compose up -d --no-build app worker
+rollback_compose up -d --no-build --no-deps app worker
 verify_app_revision "$ROLLBACK_PROJECT" "$PREDECESSOR_REVISION"
 rollback_compose exec -T app python manage.py check
 rollback_compose exec -T app python manage.py migrate --check
@@ -673,7 +695,7 @@ rollback_compose run --rm -T --no-deps --no-build \
   app python manage.py migrate --plan \
   > evidence/rollback-candidate-migrate-plan.txt
 if ! rollback_compose run --rm -T --no-deps --no-build \
-  app python manage.py migrate --noinput; then
+  migrate; then
   echo 'rollback re-upgrade failed; keep all writers stopped' >&2
   exit 1
 fi
@@ -706,7 +728,8 @@ A release passes this drill only when all boxes are true:
 - [ ] health, login, media download, and API authentication passed;
 - [ ] protected-value HMACs, token verification, media HMAC, and required counts
       matched before and after restore;
-- [ ] upgrade plan reviewed and candidate migrations completed;
+- [ ] Preflight v2 (`--mode=upgrade`), `startup_migrate`, and postflight
+      (`--mode=postflight`, state `current`) passed;
 - [ ] recovery evidence survived the upgrade;
 - [ ] fresh and upgraded canonical schema evidence matched;
 - [ ] effective migration audit passed; raw path identities were retained;
@@ -732,7 +755,7 @@ test ! -e "$PROBE_ENV_OVERRIDE"
 
 ## Cleanup
 
-Keep both drill projects and their evidence until the result has been reviewed.
+Keep all drill projects and their evidence until the result has been reviewed.
 Cleanup is a separate approved destructive action. Confirm the exact Compose
 project names before removing anything, and never run `docker compose down -v`
 against the source, predecessor backup, or any non-drill project.

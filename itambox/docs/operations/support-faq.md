@@ -280,18 +280,66 @@ entry in
 
 ## Upgrades, backups, and plugin recovery
 
-### How do I upgrade to 1.3.0, and which configuration changes are required?
+### Can I skip intermediate 1.x versions when upgrading, and what if I am still on `v1.0.0-beta.5`?
 
-`v1.3.0` declares `v1.2.1` as its supported upgrade origin and adds no new
-database migrations; no restored-database run from `v1.2.1` to `v1.3.0` is
-recorded in the [upgrade qualification record](../operations/upgrade-qualification.md)
-yet. Follow [Updating a deployment](../operations/upgrades.md) for the 1.3.0
-configuration defaults, and run
-`python manage.py migration_baseline_preflight --format=json` against the
-intended database before proceeding and again after `migrate`, where
-`current-normalized-baseline` is required; see the
+Yes for intact `1.x` releases starting at **`v1.0.0`**: ITAMbox supports direct
+multi-version upgrades from `v1.0.0` (or any later published `1.x` release) to
+the latest `1.y.z` release without stepping through intermediate patch or minor
+versions, unless the target declares a machine-enforced `required_checkpoint`.
+Before upgrading, review the
+[Cumulative upgrade notes](../operations/upgrades.md#cumulative-upgrade-notes)
+and `CHANGELOG.md` for every version you cross, take a verified backup set, and
+never combine an application upgrade with a PostgreSQL major-version change.
+
+If you are still on **`v1.0.0-beta.5`**, direct upgrades to `1.4.0` and later
+are retired: upgrade first to `v1.0.0` (or `v1.3.1`), verify the deployment,
+and then upgrade directly to `1.4.0+`. See the
 [upgrade policy](../policies/upgrade.md) and
-[Upgrade or restore troubleshooting](../operations/troubleshooting.md#7-after-an-upgrade-or-restore).
+[Updating a deployment](../operations/upgrades.md).
+
+### How does automatic migration on container startup work, and how do I opt out?
+
+The official `docker-compose.yml` runs a dedicated one-shot `migrate` service
+(`restart: "no"`, `command: ["migrate"]`) that executes
+`manage.py startup_migrate --mode=apply` once behind a PostgreSQL session
+advisory lock before `app` and `worker` start. In that Compose stack, `app`
+sets `ITAMBOX_AUTO_MIGRATE=False` (running only the fast read-only readiness
+guard `--mode=verify`) and `worker` runs `--mode=wait` (never executing DDL).
+
+For standalone `docker run` deployments and unmodified existing Compose stacks
+without a `migrate` service, the container image defaults to
+`ITAMBOX_AUTO_MIGRATE=True` for `web`/`gunicorn` starts, so the web container
+runs `startup_migrate --mode=apply` behind the same advisory lock before
+Gunicorn binds port `8000`. To opt out and run migrations explicitly out-of-band
+— which is **required** behind PgBouncer `transaction` pooling or when using
+split DDL/DML database roles — set `ITAMBOX_AUTO_MIGRATE=False`. Adjust the
+wait/lock timeout with `ITAMBOX_MIGRATE_LOCK_TIMEOUT` (default `300` seconds).
+See [Updating a deployment](../operations/upgrades.md) and
+[Installation](../operations/installation.md).
+
+### Why did my container refuse to start with a `startup_migrate` or preflight error?
+
+Startup migrations fail closed before Gunicorn binds port `8000` or `qcluster`
+starts. Inspect `docker compose logs migrate app worker` and run the read-only
+diagnostic `python manage.py migration_baseline_preflight --mode=upgrade --format=json`
+to identify the exact state:
+
+- `unsupported-pre-1-0-state`: the database is on `v1.0.0-beta.5` or earlier;
+  upgrade to `v1.0.0` (or `v1.3.1`) first.
+- `checkpoint-required`: an active `required_checkpoint` requires installing
+  the named intermediate release first.
+- `interrupted-or-unreleased-state` or `recorder-missing-on-populated-db`: do
+  **not** run `migrate --fake`; stop writers and follow the restore-first
+  rollback procedure in [Updating a deployment](../operations/upgrades.md#rollback).
+- `schema is not ready` / pending migrations with `ITAMBOX_AUTO_MIGRATE=False`:
+  run the `migrate` service (or `python manage.py startup_migrate --mode=apply`
+  against a direct DDL connection) before starting `app`/`worker`.
+- Lock timeout or session-lock error: check whether another migration is still
+  running, raise `ITAMBOX_MIGRATE_LOCK_TIMEOUT` if needed, and verify you are
+  not routing `--mode=apply` through a PgBouncer `transaction` pooler.
+
+See [`startup_migrate` and `migration_baseline_preflight`](../operations/management-commands.md#startup_migrate)
+and [Upgrade or restore troubleshooting](../operations/troubleshooting.md#7-after-an-upgrade-or-restore).
 
 ### How do I back up and restore, and why are encrypted fields unreadable afterwards?
 
