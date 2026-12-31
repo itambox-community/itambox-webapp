@@ -417,6 +417,51 @@ class LoginCsrfRecoveryTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], self.url)
 
+    def test_retry_after_a_successful_sign_in_goes_to_the_destination(self):
+        stale_token = self._form_token(self.client.get(self.url))
+        signed_in = self.client.post(
+            self.url,
+            {"username": "alice", "password": "correct-horse-battery", "csrfmiddlewaretoken": stale_token},
+        )
+        self.assertEqual(signed_in.status_code, 302)
+
+        # The retried submit still posts the retired token but now carries the
+        # session the first submit created.
+        response = self.client.post(
+            self.url,
+            {
+                "username": "alice",
+                "password": "correct-horse-battery",
+                "next": "/assets/",
+                "csrfmiddlewaretoken": stale_token,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/assets/")
+        self.assertNotIn("Your sign-in form expired. Please try again.", page_text(self.client.get(self.url)))
+
+    def test_retry_after_a_successful_sign_in_without_next_goes_to_the_dashboard(self):
+        stale_token = self._form_token(self.client.get(self.url))
+        self.client.post(
+            self.url,
+            {"username": "alice", "password": "correct-horse-battery", "csrfmiddlewaretoken": stale_token},
+        )
+
+        response = self.client.post(
+            self.url,
+            {"username": "alice", "password": "correct-horse-battery", "csrfmiddlewaretoken": stale_token},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
+
+    def test_stale_discovery_token_returns_to_a_fresh_login_form(self):
+        response = self.client.post(reverse("login_discover"), {"identifier": "alice", "csrfmiddlewaretoken": "a" * 64})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], self.url)
+
     def test_other_csrf_failures_keep_djangos_forbidden_response(self):
         response = self.client.post(reverse("logout"), {"csrfmiddlewaretoken": "a" * 64})
 
