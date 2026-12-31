@@ -6,20 +6,38 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-31
+
 ### Added
 
-- **Structured component specifications:** Component detail pages now show a **Technical Specifications** panel that renders `Component.specs` in a two-column grid. Core-vocabulary keys display with translated labels, canonical units, choice badges and fieldset sections; free-form keys are humanised without an unknown-field warning; one level of nested objects becomes its own section; and lists longer than 16 entries expand through an accessible collapse control. `Component.clean()` and the REST serializer validate the JSON object shape, GraphQL `ComponentNode.specs` exposes the object additively, and a data migration normalises legacy non-object values to `{}` while preserving valid stored objects (#1290).
-- **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and every issue form warns reporters not to include secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
-- **Discovery upsert REST endpoint:** Added `POST /api/assets/discovery/upsert/` for idempotent, single-tenant ingestion of externally discovered assets by MDM/RMM tools and scripts. The endpoint matches by `(source, external_id)` or case-insensitive serial number, returns structured per-item results and conflicts, supports `dry_run` previews without writes, `atomic` batches, strict request validation, granular RBAC, dedicated throttling, and the `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE` batch bound (#1260).
+- Admin UI for per-tenant OIDC, SAML, LDAP, login discovery, and Intune settings, with connection tests and scheduled Intune sync (#1258).
+- Direct upgrades from any `v1.0.0`+ release and automatic migrations on container startup via a Compose `migrate` service (#1334).
+- Structured `all`/`any` event-rule conditions, optional webhook object snapshots, and Slack/Teams webhook formats (#1259).
+- `POST /api/assets/discovery/upsert/` REST endpoint for syncing discovered assets from MDM/RMM tools (#1260).
+- Technical Specifications panel on component detail pages (#1290).
 
-### Removed
+### Security
 
-- **Asset request auto-approval:** The opt-in automatic approval of low-risk accessory and consumable requests is removed ahead of the 1.4.0 release by explicit maintainer decision. The `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` setting, its deprecated unprefixed fallback `REQUISITION_AUTO_APPROVAL_THRESHOLDS`, and the **Requisition Auto-Approval** page that the Admin Config UI workpackage #1258 added are gone; asset requests now always stay pending for manual approval. Sending a request to procurement and linking it to a purchase order is unchanged, and every SSO and integration connector of the Admin Config UI keeps working. This is a recorded exception to the 1.x retention promise in the compatibility policy: deployments that set either variable must remove it from their environment, and previously stored UI-managed thresholds are discarded.
-- Removed the legacy capability-maturity registry, UI notices, and `manage.py capabilities` command.
+- New SSO `Member` roles are now read-only; changing existing users' `email` or `is_active` requires the new `users.change_user_account` permission (#1320, #1328).
+- `manage.py seed_data` now refuses to run when `DEBUG=False` unless `--force` is passed (#1323, #1325).
 
 ### Fixed
 
-- Eliminated confirmed N+1 query hotspots on the license seat-assignment API list, the software, supplier and manufacturer detail tabs, and the bulk-receive render (per-row relation lookups replaced with bulk prefetches, `select_related` and count annotations), and pinned each surface with query-count regression tests so the query count no longer grows with the row count (#1322).
+- Duplicate layouts and stale toasts during HTMX navigation (#1315, #1317).
+- HTTP 500 when creating choice sets or choices, or retiring a local choice set (#1316, #1318).
+- N+1 queries on license seat lists, detail tabs, and bulk receive (#1322, #1326).
+- Hanging LDAP syncs against unreachable servers (now defaults to a 10s timeout via `OPT_NETWORK_TIMEOUT`) (#1330).
+
+### Removed
+
+- Asset request auto-approval (`ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` / `REQUISITION_AUTO_APPROVAL_THRESHOLDS`); requests now always wait for manual approval (#1329).
+- Capability-maturity badges, banners, and `manage.py capabilities` (#1331).
+
+### Upgrade notes
+
+- Includes 7 database migrations, applied automatically on Compose startup (or via `manage.py migrate`). Installations on `v1.0.0-beta.5` must upgrade to `v1.0.0` or `v1.3.1` first. See the [upgrade guide](https://github.com/itambox-community/itambox-webapp/blob/main/itambox/docs/operations/upgrades.md).
+- Existing roles keep their permissions: review legacy `Member` roles and grant `users.change_user_account` to roles that manage user accounts.
+- Legacy event-rule conditions without `"version": 1` are disabled; run `manage.py eventrule_withdrawn_report` to list affected rules.
 
 ## [1.3.0] - 2026-12-23
 
@@ -793,7 +811,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.4.0
 [1.3.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.3.0
 [1.2.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.0
