@@ -65,7 +65,7 @@ Explore ITAMbox at **[demo.itambox.dev](https://demo.itambox.dev)** (redeployed 
 Official container images are published on every tagged release to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/itambox-community/itambox-webapp:1.3.0
+docker pull ghcr.io/itambox-community/itambox-webapp:1.4.0
 ```
 
 Images include build-provenance and SPDX SBOM attestations. You can also run ITAMbox from source or a local build.
@@ -107,7 +107,7 @@ Images include build-provenance and SPDX SBOM attestations. You can also run ITA
 
 ## Releases
 
-The current release is `1.3.0` (stable `1.3.x` line). Upgrade paths and version compatibility are defined in the [upgrade policy](itambox/docs/policies/upgrade.md) and [compatibility policy](itambox/docs/policies/compatibility.md).
+The current release is `1.4.0` (stable `1.4.x` line). Upgrade paths and version compatibility are defined in the [upgrade policy](itambox/docs/policies/upgrade.md) and [compatibility policy](itambox/docs/policies/compatibility.md).
 
 ## Community & security
 

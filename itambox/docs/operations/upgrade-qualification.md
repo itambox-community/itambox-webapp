@@ -115,6 +115,48 @@ drills.
 
 ---
 
+## `v1.4.0` qualification record
+
+`v1.4.0` ships the automated multi-version qualification model introduced in
+this release. Qualification evidence for the final release candidate (pull
+request #1313):
+
+- **Automated multi-version gate (blocking CI and Release workflows):** on
+  PostgreSQL 18 the manifest fixtures `v1.0.0`, `v1.0.2`, `v1.2.0` and
+  `v1.3.1` upgrade to `1.4.0` through `startup_migrate`, pass idempotency,
+  postflight, schema-parity, canary-preservation and runtime-smoke checks,
+  and satisfy the fail-closed negative cases; the `v1.0.0` floor also passes
+  on PostgreSQL 16. The Release workflow's digest-pinned
+  container-to-container gate upgrades the published `v1.3.1` image
+  (`ghcr.io/itambox-community/itambox-webapp@sha256:c61a59a3f212c668dd3c8ffeb03557b8cb47473de4ebf9d17cbe1b8226369401`)
+  to the candidate image with `ITAMBOX_AUTO_MIGRATE=True`, confirms `/health/`,
+  a follow-up `migrate` command as an idempotent no-op, and postflight
+  `current`.
+
+### Early restored-database verification of the seven migrations
+
+Before the multi-version qualification work was merged, an early `1.4.0`
+release-preparation candidate at
+`759a98c3484f4b3df16206c3518dfd6f88150bce` (base
+`e503aa3f1e13c37796c5c41c179d2ea138dde31d`) was verified on an isolated
+Compose stack from a restored synthetic `v1.3.1` PostgreSQL 18 dump:
+`migration_baseline_preflight --format=json` reported
+`partial-post-transition-state` with exactly the seven expected missing
+migrations (`assets.0010_assetdiscoverylink`,
+`core.0006_tenantintegrationconfig_tenantlogindomain_and_more`,
+`extras.0009_event_facts`, `extras.0010_webhook_payload_snapshots`,
+`extras.0011_webhook_payload_formats`,
+`inventory.0003_normalize_component_specs`,
+`users.0003_useraccountsecuritypermission`), `manage.py migrate --noinput`
+applied them cleanly, postflight returned `current-normalized-baseline`,
+`manage.py check` and `eventrule_withdrawn_report` passed, row counts and
+encrypted-field fingerprints were unchanged, non-object component specs
+normalised to `{}`, and a restore-first rollback to `v1.3.1` passed. This
+single-hop run is retained for audit; the authoritative qualification of the
+final `1.4.0` candidate is the automated multi-version gate above.
+
+---
+
 ## Historical single-hop qualification archive (pre-1.4.0)
 
 Before the automated multi-version qualification matrix was introduced in

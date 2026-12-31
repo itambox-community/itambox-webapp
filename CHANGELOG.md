@@ -6,20 +6,46 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-31
+
+Minor release adding an encrypted Admin Config UI for SSO, login discovery and Intune, structured event-rule conditions with webhook snapshots and Teams/Slack payload formats, a discovery upsert API, and structured component specifications. Starting with `1.4.0`, direct multi-version upgrades within `1.x` are supported from `v1.0.0`, and container startup migrations run behind a PostgreSQL session advisory lock. Includes seven database migrations (`assets.0010_assetdiscoverylink`, `core.0006_tenantintegrationconfig_tenantlogindomain_and_more`, `extras.0009_event_facts`, `extras.0010_webhook_payload_snapshots`, `extras.0011_webhook_payload_formats`, `inventory.0003_normalize_component_specs`, `users.0003_useraccountsecuritypermission`).
+
 ### Added
 
-- **Structured component specifications:** Component detail pages now show a **Technical Specifications** panel that renders `Component.specs` in a two-column grid. Core-vocabulary keys display with translated labels, canonical units, choice badges and fieldset sections; free-form keys are humanised without an unknown-field warning; one level of nested objects becomes its own section; and lists longer than 16 entries expand through an accessible collapse control. `Component.clean()` and the REST serializer validate the JSON object shape, GraphQL `ComponentNode.specs` exposes the object additively, and a data migration normalises legacy non-object values to `{}` while preserving valid stored objects (#1290).
-- **Support FAQ and structured issue forms:** Added a compact English support FAQ that routes common questions to the existing operational, security, usage, and policy documentation. Replaced the bug-report and feature-request Markdown templates with Issue Forms and added documentation-change and performance-report forms. Reports request exact artifacts, reproducible behavior, and relevant environment details while distinguishing required, conditional, and optional fields. Upgrade and restore diagnostics are separate, and every issue form warns reporters not to include secrets or private data. Private vulnerability reporting remains a separate channel linked from the issue chooser.
-- **Discovery upsert REST endpoint:** Added `POST /api/assets/discovery/upsert/` for idempotent, single-tenant ingestion of externally discovered assets by MDM/RMM tools and scripts. The endpoint matches by `(source, external_id)` or case-insensitive serial number, returns structured per-item results and conflicts, supports `dry_run` previews without writes, `atomic` batches, strict request validation, granular RBAC, dedicated throttling, and the `ITAMBOX_DISCOVERY_MAX_BATCH_SIZE` batch bound (#1260).
+- **Encrypted Admin Config UI for SSO, login discovery and Intune:** Added encrypted per-tenant configuration for OIDC, SAML, LDAP, login discovery and Intune with write-only secrets, connection tests, strict environment-variable precedence, and optional Intune sync schedules (#1258). Diagnostics probe targets through the pinned, address-validated transport, UI-managed SAML metadata must be inline XML, and the LDAP connector is editable only by platform superusers.
+- **Structured event-rule conditions:** Event rules now accept versioned `all`/`any` conditions with a closed operator vocabulary and allowlisted fields; legacy authored conditions without `"version": 1` are withdrawn and fail closed, with `python manage.py eventrule_withdrawn_report` listing affected rules (#1259).
+- **Webhook snapshots and chat payload formats:** Webhook endpoints now support secret-free curated object snapshots (`payload_profile`) and Slack Block Kit or Microsoft Teams Adaptive Card payloads (`payload_format`), including Teams Workflows/Power Automate URLs; defaults preserve the 1.x envelope and existing host detection (#1259).
+- **Discovery upsert API:** Added `POST /api/assets/discovery/upsert/` for idempotent, single-tenant ingestion of externally discovered assets by MDM/RMM tools, with structured per-item results, dry-run previews, atomic batches, and dedicated RBAC and throttling (#1260).
+- **Structured component specifications:** Component detail pages now render `Component.specs` as a Technical Specifications panel, backed by model and serializer validation and a migration that normalises legacy non-object values to `{}` (#1290, #1291).
+- **Support FAQ and issue forms:** Added a support FAQ and replaced the bug-report and feature-request templates with structured Issue Forms covering artifacts, reproduction steps, environment details and secret warnings (#1281).
+- **Multi-version 1.x upgrades and automatic startup migrations:** Starting with `1.4.0`, any intact published `1.x` database from `v1.0.0` onward can upgrade directly to a later `1.x` release without intermediate hops or a manual `EXPECTED_PENDING_IDS` list; legacy `v1.0.0-beta.5` preflight recognition is retired, so beta.5 installations must first step through `v1.0.0` or `v1.3.1` (#1334). Container startup now applies pending migrations behind a PostgreSQL session advisory lock: the official `docker-compose.yml` runs a dedicated one-shot `migrate` service (`restart: "no"`), standalone `web` starts default to `ITAMBOX_AUTO_MIGRATE=True`, Compose `app` keeps `ITAMBOX_AUTO_MIGRATE=False` with the read-only `--mode=verify` guard, and `worker` never migrates itself and uses `--mode=wait`.
 
-### Removed
+### Changed
 
-- **Asset request auto-approval:** The opt-in automatic approval of low-risk accessory and consumable requests is removed ahead of the 1.4.0 release by explicit maintainer decision. The `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` setting, its deprecated unprefixed fallback `REQUISITION_AUTO_APPROVAL_THRESHOLDS`, and the **Requisition Auto-Approval** page that the Admin Config UI workpackage #1258 added are gone; asset requests now always stay pending for manual approval. Sending a request to procurement and linking it to a purchase order is unchanged, and every SSO and integration connector of the Admin Config UI keeps working. This is a recorded exception to the 1.x retention promise in the compatibility policy: deployments that set either variable must remove it from their environment, and previously stored UI-managed thresholds are discarded.
-- Removed the legacy capability-maturity registry, UI notices, and `manage.py capabilities` command.
+- **Toolchain alignment:** The runtime image build and CI pin `uv` 0.13.7, matching the latest published `dependabot-core` release so Dependabot can update `uv`-managed dependencies again, and `pyproject.toml` accepts `uv` `>=0.13.7,<0.15`; contributor and operator docs reference `0.13.7` (#1342).
 
 ### Fixed
 
-- Eliminated confirmed N+1 query hotspots on the license seat-assignment API list, the software, supplier and manufacturer detail tabs, and the bulk-receive render (per-row relation lookups replaced with bulk prefetches, `select_related` and count annotations), and pinned each surface with query-count regression tests so the query count no longer grows with the row count (#1322).
+- **HTMX-boosted navigation:** Fixed duplicated footers/sidebars, horizontal overflow and stale titles/toasts during boosted navigation on 11 page templates that already existed in `v1.3.1` (#1315, #1317).
+- **Definition management views:** Creating a choice set or choice no longer returns HTTP 500, and retiring a local choice set no longer fails while resolving the retired definition (#1316, #1318).
+- **N+1 query hotspots:** Eliminated confirmed N+1 queries on the license seat-assignment API list, the software, supplier and manufacturer detail tabs, and bulk receive (#1322, #1326).
+- **LDAP sync timeout:** Tenant LDAP sync connections now apply `ldap.OPT_NETWORK_TIMEOUT` (default 10 seconds, configurable via `OPT_NETWORK_TIMEOUT`; non-integer or non-positive values are rejected), so an unreachable LDAP host fails fast instead of blocking the sync job (#1330).
+
+### Security
+
+- **Default Member role and account-security fields:** Newly provisioned SSO default roles now follow a fixed permission matrix: `Member` is read-only, `Manager` keeps `view`/`add`/`change`, and `Admin` keeps `view`/`add`/`change`/`delete` plus `users.change_user_account`. Changing an existing user's `email` or `is_active` now requires `users.change_user_account` in shared tenants, platform superuser/staff accounts cannot be administered by non-superusers, and bulk edit anchors every row to shared in-scope tenants (#1320, #1328).
+- **Demo seed guard:** `python manage.py seed_data` now refuses to write data while `DEBUG=False` unless `--force` is passed, in every mode including `--skip-drop` (#1323, #1325).
+
+### Upgrade
+
+- Apply the seven first-party migrations with `python manage.py migrate`, or let the one-shot `migrate` service or container auto-migration run them; `inventory.0003` normalises legacy non-object `Component.specs` values to `{}` and its reverse is a no-op, while `users.0003` only registers `users.change_user_account`.
+- Existing roles keep their grants until you tighten them: review legacy `Member` roles in the role matrix and grant `users.change_user_account` to legacy `Admin` roles or custom roles that should change existing users' `email` or `is_active`.
+- Rewrite or clear authored legacy event-rule conditions (listed by `python manage.py eventrule_withdrawn_report`) before upgrading; environment-managed integration configuration keeps whole-entry precedence and remains read-only in the UI.
+
+### Removed
+
+- **Asset request auto-approval:** Removed the `ITAMBOX_REQUISITION_AUTO_APPROVAL_THRESHOLDS` setting and its deprecated `REQUISITION_AUTO_APPROVAL_THRESHOLDS` fallback; asset requests now always stay pending for manual approval (#1329).
+- **Capability-maturity system:** Removed the capability-maturity registry, Beta/Experimental badges and banners, the `manage.py capabilities` command, and the capability-maturity documentation (#1331).
 
 ## [1.3.0] - 2026-12-23
 
@@ -793,7 +819,8 @@ ITAMbox 1.0.0 is the first stable release. The 1.0 feature scope is complete; th
 - The full pytest suite is not safe to run with `pytest-xdist`; use the default serial configuration.
 - SQLite is not supported. PostgreSQL 15 or newer is required for development, tests, and production.
 
-[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/itambox-community/itambox-webapp/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.4.0
 [1.3.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.3.0
 [1.2.1]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/itambox-community/itambox-webapp/releases/tag/v1.2.0
