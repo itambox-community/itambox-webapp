@@ -8,7 +8,7 @@
 
 ```bash
 # Install the pinned resolver and synchronize tests + lint + runtime.
-python -m pip install "uv==0.14.0"
+python -m pip install "uv==0.13.7"
 uv sync --locked --group dev
 
 # Select development settings before loading .env, then run migrations

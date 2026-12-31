@@ -102,7 +102,11 @@ docs = [
 
 [tool.uv]
 package = false
-required-version = "==0.14.0"
+# CI and the Dockerfile pin 0.13.7 to match the uv shipped by the latest
+# published dependabot-core release (v0.409.0). The upper bound also admits
+# uv 0.14.0 once dependabot-core v0.410.0 rolls out; both verify the same
+# lockfile.
+required-version = ">=0.13.7,<0.15"
 
 # No [build-system] / setuptools packaging on purpose: uv synchronizes the
 # declared dependencies but never installs the checkout as a package.

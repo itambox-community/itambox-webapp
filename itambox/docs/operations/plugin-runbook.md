@@ -11,7 +11,7 @@ The published ITAMbox runtime image intentionally omits `pip`. Install plugin wh
 FROM ghcr.io/itambox-community/itambox-webapp:1.2.0
 USER root
 COPY --chown=appuser:appuser itambox_plugin_reference-0.2.0-py3-none-any.whl /tmp/
-RUN --mount=from=ghcr.io/astral-sh/uv:0.13.15,source=/uv,target=/tmp/uv \
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.7,source=/uv,target=/tmp/uv \
     /tmp/uv pip install --python /app/.venv/bin/python --no-deps /tmp/itambox_plugin_reference-0.2.0-py3-none-any.whl \
     && rm -f /tmp/itambox_plugin_reference-0.2.0-py3-none-any.whl \
     && chown -R appuser:appuser /app/.venv

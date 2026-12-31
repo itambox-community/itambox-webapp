@@ -36,7 +36,7 @@ Fork the repository if you do not have branch access, then clone your fork. Orga
 ```bash
 git clone https://github.com/itambox-community/itambox-webapp.git
 cd itambox-webapp
-python -m pip install --user "uv==0.14.0"
+python -m pip install --user "uv==0.13.7"
 uv --version
 ```
 
@@ -54,9 +54,16 @@ direct dependencies and `uv.lock` is the exact environment contract. Do not use
 Python package.
 
 For a dependency change, edit only `pyproject.toml`, regenerate `uv.lock` with
-uv `0.14.0`, and review both files together. Use `uv lock --upgrade-package
+uv `0.13.7`, and review both files together. Use `uv lock --upgrade-package
 <name>` for a targeted update or `uv lock --upgrade` for a deliberate full
 refresh; normal setup and CI must use `--locked` and must never rewrite the lock.
+
+Keep the pinned `uv` version aligned with the release shipped by the latest
+published `dependabot-core`. Upgrade `uv` only after a `dependabot-core` release
+supports the target version; otherwise Dependabot can no longer update this
+repository's `uv` ecosystem. CI and the Dockerfile pin `0.13.7`, while
+`pyproject.toml` accepts `>=0.13.7,<0.15` so the same lockfile remains valid
+during that rollout.
 
 Copy the environment template and point it at a PostgreSQL database whose user can create test databases and install the `btree_gist` extension.
 
