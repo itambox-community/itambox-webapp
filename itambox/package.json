@@ -34,7 +34,7 @@
     "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.75.0",
     "autoprefixer": "^10.7.1",
-    "cssnano": "^9.9.0",
+    "cssnano": "^10.2.0",
     "esbuild": "^0.28.1",
     "eslint": "^10.15.0",
     "globals": "^17.13.0",
@@ -52,13 +52,13 @@
     "typescript-eslint": "^8.75.0"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/inter": "^6.0.1",
     "@mdi/font": "^7.4.47",
     "@tabler/core": "^1.7.3",
     "bootstrap": "^5.3.3",
     "echarts": "^6.1.0",
     "gridstack": "^14.1.1",
-    "html5-qrcode": "^2.3.8",
+    "html5-qrcode": "^2.3.9",
     "htmx.org": "^2.0.11",
     "tom-select": "^2.7.0"
   }
