@@ -19,7 +19,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.cache import caches
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
-from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import NoReverseMatch, resolve, reverse
 from django.utils.module_loading import import_string
 from djangosaml2 import views as djangosaml2_views
@@ -326,6 +326,102 @@ class LoginErrorPresentationTests(TestCase):
         )
         self.assertIsNotNone(match, "No login error block was rendered.")
         return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", match.group(0))).split())
+
+
+class LoginCsrfRecoveryTests(TestCase):
+    """A login form whose CSRF token went stale recovers instead of a bare 403."""
+
+    def setUp(self):
+        # RateLimitMiddleware counts /accounts/login/ hits per IP in the shared
+        # LocMem cache; clear it so a neighbouring test cannot turn a login POST
+        # here into a 429.
+        caches["default"].clear()
+        self.addCleanup(caches["default"].clear)
+        self.url = reverse("login")
+        self.client = Client(enforce_csrf_checks=True)
+        self.user = User.objects.create_user(username="alice", password="correct-horse-battery")
+
+    def _form_token(self, response):
+        match = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', response.content)
+        if match is None:
+            self.fail("The login form did not render a CSRF token.")
+        return match.group(1).decode()
+
+    def _rotate_csrf_cookie(self):
+        """Replace the CSRF cookie with another valid secret, as a sign-in elsewhere does."""
+        self.client.cookies[settings.CSRF_COOKIE_NAME] = "b" * 32
+
+    def test_stale_login_token_returns_to_a_fresh_login_form(self):
+        stale_token = self._form_token(self.client.get(self.url))
+        self._rotate_csrf_cookie()
+
+        response = self.client.post(
+            self.url,
+            {"username": "alice", "password": "correct-horse-battery", "csrfmiddlewaretoken": stale_token},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], self.url)
+        fresh = self.client.get(self.url)
+        self.assertEqual(fresh.status_code, 200)
+        self.assertIn("Your sign-in form expired. Please try again.", page_text(fresh))
+
+    def test_login_succeeds_again_on_the_fresh_form(self):
+        stale_token = self._form_token(self.client.get(self.url))
+        self._rotate_csrf_cookie()
+        self.client.post(
+            self.url,
+            {"username": "alice", "password": "correct-horse-battery", "csrfmiddlewaretoken": stale_token},
+        )
+        fresh_token = self._form_token(self.client.get(self.url))
+
+        response = self.client.post(
+            self.url,
+            {"username": "alice", "password": "correct-horse-battery", "csrfmiddlewaretoken": fresh_token},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
+
+    def test_redirect_keeps_a_safe_next_destination(self):
+        stale_token = self._form_token(self.client.get(self.url))
+        self._rotate_csrf_cookie()
+
+        response = self.client.post(
+            self.url + "?next=/assets/",
+            {
+                "username": "alice",
+                "password": "correct-horse-battery",
+                "next": "/assets/",
+                "csrfmiddlewaretoken": stale_token,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], f"{self.url}?next=%2Fassets%2F")
+
+    def test_redirect_drops_an_unsafe_next_destination(self):
+        stale_token = self._form_token(self.client.get(self.url))
+        self._rotate_csrf_cookie()
+
+        response = self.client.post(
+            self.url,
+            {
+                "username": "alice",
+                "password": "correct-horse-battery",
+                "next": "https://evil.example/phish",
+                "csrfmiddlewaretoken": stale_token,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], self.url)
+
+    def test_other_csrf_failures_keep_djangos_forbidden_response(self):
+        response = self.client.post(reverse("logout"), {"csrfmiddlewaretoken": "a" * 64})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("CSRF verification failed", response.content.decode())
 
 
 @override_settings(ITAMBOX_TENANT_SAML_CONFIGS={}, ITAMBOX_TENANT_OIDC_CONFIGS={})

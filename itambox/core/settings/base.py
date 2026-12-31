@@ -390,6 +390,10 @@ SEARCH_BACKEND = "core.search_backends.DatabaseBackend"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
+# A login form whose CSRF token went stale (for example after a successful
+# sign-in in another tab rotated the cookie) starts over on the login page
+# instead of ending on Django's bare 403 page.
+CSRF_FAILURE_VIEW = "core.views.auth.login_csrf_failure"
 
 # djangosaml2 may initiate authentication with an auto-submitted HTTP-POST form.
 # Pin our nonce-bearing project template so it never falls back to pysaml2's

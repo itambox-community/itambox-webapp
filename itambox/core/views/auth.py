@@ -6,13 +6,19 @@ one action per genuinely configured external identity provider (see
 deployment setting exists that turns it off, so the page never hides it.
 """
 
+from urllib.parse import urlencode
+
+from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import RedirectURLMixin
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.csrf import csrf_failure as django_csrf_failure
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from djangosaml2 import views as djangosaml2_views
@@ -160,3 +166,29 @@ class TenantSamlAcsView(djangosaml2_views.AssertionConsumerServiceView):
             # than TenantMiddleware's first-accessible-tenant default.
             self.request.session["active_tenant_id"] = tenant.pk
             self.request.saml_session.pop(SAML_TENANT_SESSION_KEY, None)
+
+
+LOGIN_FORM_CSRF_EXPIRED = _("Your sign-in form expired. Please try again.")
+
+
+def login_csrf_failure(request, reason=""):
+    """Recover a stale login form on a fresh sign-in page.
+
+    A successful sign-in in another tab rotates the CSRF cookie, and a login
+    form that is submitted twice (or restored from the browser history) keeps
+    posting the token that rotation retired. Django's bare 403 page leaves the
+    visitor stuck at that point, so a failed login-form POST starts over on the
+    login page with an explanatory message. Every other CSRF failure keeps
+    Django's default response.
+    """
+    login_paths = {reverse("login"), reverse("login_discover")}
+    if request.method == "POST" and request.path in login_paths:
+        messages.error(request, LOGIN_FORM_CSRF_EXPIRED)
+        target = reverse("login")
+        next_url = request.POST.get("next") or request.GET.get("next") or ""
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            target = f"{target}?{urlencode({'next': next_url})}"
+        return HttpResponseRedirect(target)
+    return django_csrf_failure(request, reason=reason)

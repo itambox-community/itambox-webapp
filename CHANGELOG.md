@@ -6,6 +6,10 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- Stale sign-in forms now return to the login page with a notice instead of Django's bare 403 CSRF page, and the Kit bulk import help table no longer fails with HTTP 500 on the `items` column.
+
 ## [1.4.0] - 2026-12-31
 
 ### Added
