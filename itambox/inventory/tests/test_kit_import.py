@@ -13,6 +13,7 @@ from core.tasks.csv_import import import_csv_task
 from core.tests.mixins import TenantTestMixin
 from inventory.forms.import_forms import KitBulkImportForm, _declared_entries, _parse_entry
 from inventory.models import Accessory, Consumable, Kit, KitItem
+from itambox.views.generic import ObjectImportView
 from organization.models import Tenant
 
 BASE_PERMS = ("inventory.add_kit", "inventory.change_kit", "inventory.add_kititem")
@@ -226,6 +227,22 @@ class TestKitImportForm(TenantTestMixin):
         Accessory.objects.create(name="Dup", slug="dup-b", manufacturer=self.vendor, tenant=None)
         assert not form.is_valid()
         assert "ambiguous" in str(form.errors)
+
+    def test_import_help_table_lists_the_items_column(self):
+        """Kit.items is the ``items`` reverse relation, not a concrete field: the
+        help table must describe it like any other importer-curated column."""
+        view = ObjectImportView()
+        view.model_form = KitBulkImportForm
+
+        fields = {field["name"]: field for field in view._get_fields_info()}
+
+        assert fields["items"] == {
+            "name": "items",
+            "required": False,
+            "accessor": "",
+            "description": "",
+            "choices": [],
+        }
 
 
 class TestKitItemParsing:

@@ -9,6 +9,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMix
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured, PermissionDenied
 from django.db import models, transaction
+from django.db.models.fields.reverse_related import ForeignObjectRel
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
@@ -330,6 +331,11 @@ class ObjectImportView(PermissionRequiredMixin, LoginRequiredMixin, BaseHTMXView
 
     @staticmethod
     def _get_field_details(field, name, field_descriptions, field_choices, form_cls):
+        if isinstance(field, ForeignObjectRel):
+            # Reverse relations (for example Kit.items) resolve through
+            # ``get_field`` but are pseudo columns curated by the importer: they
+            # carry no help_text, verbose_name or choices of their own.
+            return "", str((field_descriptions or {}).get(name) or ""), (field_choices or {}).get(name, [])
         description = field.help_text or field.verbose_name or ""
         description = str(description) if description else ""
         accessor = ""

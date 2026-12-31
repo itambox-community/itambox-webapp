@@ -9422,6 +9422,9 @@ msgstr ""
 msgid "You are already logged in."
 msgstr "Sie sind bereits angemeldet."
 
+msgid "Your sign-in form expired. Please try again."
+msgstr "Ihr Anmeldeformular ist abgelaufen. Bitte versuchen Sie es erneut."
+
 msgid "Sign in"
 msgstr "Anmelden"
 

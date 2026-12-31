@@ -6,13 +6,20 @@ one action per genuinely configured external identity provider (see
 deployment setting exists that turns it off, so the page never hides it.
 """
 
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import RedirectURLMixin
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.csrf import csrf_failure as django_csrf_failure
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from djangosaml2 import views as djangosaml2_views
@@ -160,3 +167,36 @@ class TenantSamlAcsView(djangosaml2_views.AssertionConsumerServiceView):
             # than TenantMiddleware's first-accessible-tenant default.
             self.request.session["active_tenant_id"] = tenant.pk
             self.request.saml_session.pop(SAML_TENANT_SESSION_KEY, None)
+
+
+LOGIN_FORM_CSRF_EXPIRED = _("Your sign-in form expired. Please try again.")
+
+
+def login_csrf_failure(request, reason=""):
+    """Recover a stale login form on a fresh sign-in page.
+
+    A successful sign-in in another tab rotates the CSRF cookie, and a login
+    form that is submitted twice (or restored from the browser history) keeps
+    posting the token that rotation retired. Django's bare 403 page leaves the
+    visitor stuck at that point. When the retry carried the session the first
+    submit already signed in, go straight to the destination; otherwise start
+    over on the login page with an explanatory message. Every other CSRF
+    failure keeps Django's default response.
+    """
+    if request.method == "POST" and request.path in {reverse("login"), reverse("login_discover")}:
+        next_url = request.POST.get("next") or request.GET.get("next") or ""
+        safe_next = ""
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            safe_next = next_url
+        if request.session.get("_auth_user_id"):
+            # The first submit already signed this session in, so the retry has
+            # nothing left to do and no message to show.
+            return HttpResponseRedirect(safe_next or reverse(settings.LOGIN_REDIRECT_URL))
+        messages.error(request, LOGIN_FORM_CSRF_EXPIRED)
+        target = reverse("login")
+        if safe_next:
+            target = f"{target}?{urlencode({'next': safe_next})}"
+        return HttpResponseRedirect(target)
+    return django_csrf_failure(request, reason=reason)
