@@ -115,13 +115,13 @@ echo "== app-local HTTP probe =="
 tmp_probe_calls="$(mktemp "${TMPDIR:-/tmp}/itambox-smoke-probe.XXXXXX")"
 compose() {
   printf '%s\n' "$*" >> "$tmp_probe_calls"
-  printf '%s' '{"status":"ok","checks":{"database":"ok"}}'
+  printf '%s' '{"status":"ok","checks":{"database":"ok","plugins":"ok"}}'
 }
 probe_body="$(app_http_get /health/)"
 unset -f compose
 assert "HTTP probe executes inside the app container" "$(grep -Fq 'exec -T app' "$tmp_probe_calls"; echo $?)"
 assert "HTTP probe passes the requested health path" "$(grep -Fq '/health/' "$tmp_probe_calls"; echo $?)"
-assert "HTTP probe returns the response body" "$([[ "$probe_body" == '{"status":"ok","checks":{"database":"ok"}}' ]]; echo $?)"
+assert "HTTP probe returns the response body" "$([[ "$probe_body" == '{"status":"ok","checks":{"database":"ok","plugins":"ok"}}' ]]; echo $?)"
 
 echo "== health verification uses app-local probe =="
 tmp_health="$(mktemp -d "${TMPDIR:-/tmp}/itambox-smoke-health.XXXXXX")"
@@ -129,7 +129,7 @@ set +e
 (
   trap - EXIT
   WORKDIR="$tmp_health"
-  app_http_get() { printf '%s' '{"status":"ok","checks":{"database":"ok"}}'; }
+  app_http_get() { printf '%s' '{"status":"ok","checks":{"database":"ok","plugins":"ok"}}'; }
   curl() { return 7; }
   verify_health_endpoint 0
 )
@@ -252,11 +252,100 @@ assert "generated env is removed even when teardown fails" "$([[ ! -e "$tmp_clea
 assert "generated override is removed even when teardown fails" "$([[ ! -e "$tmp_cleanup/override.yml" ]]; echo $?)"
 assert "teardown diagnostics are preserved on failure" "$([[ -f "$tmp_cleanup/logs/compose-down.log" ]]; echo $?)"
 
+echo "== env variant generation =="
+tmp_variant="$(mktemp "${TMPDIR:-/tmp}/itambox-smoke-variant.XXXXXX")"
+ENV_FILE="$tmp_env"
+write_env_variant "$tmp_variant" "ITAMBOX_DB_NAME=custom_db" "ITAMBOX_AUTO_MIGRATE=True"
+assert "env variant replaces the database name" "$(grep -Fxq 'ITAMBOX_DB_NAME=custom_db' "$tmp_variant"; echo $?)"
+assert "env variant appends the auto-migrate flag" "$(grep -Fxq 'ITAMBOX_AUTO_MIGRATE=True' "$tmp_variant"; echo $?)"
+assert "env variant keeps the original secrets" "$(grep -Eq '^ITAMBOX_SECRET_KEY=' "$tmp_variant"; echo $?)"
+variant_perm="$(stat -c '%a' "$tmp_variant" 2>/dev/null || stat -f '%Lp' "$tmp_variant" 2>/dev/null || echo unknown)"
+assert "env variant permissions are restricted to the owner (600), got '$variant_perm'" "$([[ "$variant_perm" == "600" || "$variant_perm" == "unknown" ]]; echo $?)"
+
+echo "== service env override =="
+tmp_service_override="$(mktemp "${TMPDIR:-/tmp}/itambox-smoke-service-override.XXXXXX.yml")"
+write_service_env_override "$tmp_service_override" "$tmp_variant"
+assert "service env override rewrites migrate, app and worker env_file" "$([[ $(grep -c 'env_file: !override' "$tmp_service_override") -eq 3 ]]; echo $?)"
+assert "service env override points at the derived env file" "$(grep -Fq "$(to_native_path "$tmp_variant")" "$tmp_service_override"; echo $?)"
+
+echo "== secret-free diagnostic assertion =="
+secret_line="$(grep '^ITAMBOX_SECRET_KEY=' "$tmp_env")"
+secret_value="${secret_line#*=}"
+set +e
+( assert_no_smoke_secrets "unit" "clean diagnostic output" ) >/dev/null 2>&1
+clean_status=$?
+( assert_no_smoke_secrets "unit" "leaked ${secret_value} diagnostic" ) >/dev/null 2>&1
+leak_status=$?
+set -e
+assert "clean diagnostics pass the secret-free assertion" "$([[ $clean_status -eq 0 ]]; echo $?)"
+assert "leaked secret material fails the secret-free assertion" "$([[ $leak_status -ne 0 ]]; echo $?)"
+
+echo "== plugin fixture generation =="
+tmp_plugins="$(mktemp -d "${TMPDIR:-/tmp}/itambox-smoke-plugins.XXXXXX")"
+write_plugin_fixtures "$tmp_plugins/fixtures"
+assert "compatible plugin fixture is generated" "$([[ -f "$tmp_plugins/fixtures/itambox_smoke_plugin/migrations/0001_initial.py" ]]; echo $?)"
+assert "incompatible plugin fixture is generated" "$([[ -f "$tmp_plugins/fixtures/itambox_smoke_incompatible/__init__.py" ]]; echo $?)"
+assert "defective plugin fixture is generated" "$([[ -f "$tmp_plugins/fixtures/itambox_smoke_defective/__init__.py" ]]; echo $?)"
+assert "generated plugin packages compile" "$("$PYTHON_BIN" -m compileall -q "$tmp_plugins/fixtures"; echo $?)"
+assert "generated plugin fixtures are world-readable for the container appuser" "$(grep -Eq '^(444|644)$' <<<"$(stat -c '%a' "$tmp_plugins/fixtures/itambox_smoke_plugin/__init__.py" 2>/dev/null || echo 644)"; echo $?)"
+
+echo "== database state fingerprint =="
+fingerprint="$(set +e; (
+  trap - EXIT
+  db_psql() {
+    if [[ "$2" == *to_regclass* ]]; then
+      printf 'f\n'
+    else
+      printf '2:abc123\n'
+    fi
+  }
+  db_state_fingerprint sample
+); )"
+assert "fingerprint combines table inventory and missing recorder state" "$([[ "$fingerprint" == '2:abc123|no-recorder' ]]; echo $?)"
+
+echo "== compose wiring verification =="
+tmp_wiring="$(mktemp -d "${TMPDIR:-/tmp}/itambox-smoke-wiring.XXXXXX")"
+set +e
+(
+  trap - EXIT
+  WORKDIR="$tmp_wiring"
+  compose() {
+    cat <<'JSON'
+{"services": {
+  "migrate": {"restart": "no", "command": ["migrate"], "depends_on": {"db": {"condition": "service_healthy"}}},
+  "app": {"environment": {"ITAMBOX_AUTO_MIGRATE": "False"}, "depends_on": {"migrate": {"condition": "service_completed_successfully"}}},
+  "worker": {"command": ["worker"], "depends_on": {"migrate": {"condition": "service_completed_successfully"}}}
+}}
+JSON
+  }
+  verify_compose_wiring
+) >/dev/null 2>&1
+wiring_ok=$?
+(
+  trap - EXIT
+  WORKDIR="$tmp_wiring"
+  compose() {
+    cat <<'JSON'
+{"services": {
+  "migrate": {"restart": "always", "command": ["migrate"], "depends_on": {"db": {"condition": "service_healthy"}}},
+  "app": {"environment": {"ITAMBOX_AUTO_MIGRATE": "False"}, "depends_on": {"migrate": {"condition": "service_completed_successfully"}}},
+  "worker": {"command": ["worker"], "depends_on": {"migrate": {"condition": "service_completed_successfully"}}}
+}}
+JSON
+  }
+  verify_compose_wiring
+) >/dev/null 2>&1
+wiring_bad=$?
+set -e
+assert "valid compose wiring passes the verification" "$([[ $wiring_ok -eq 0 ]]; echo $?)"
+assert "migrate restart policy other than no fails the wiring verification" "$([[ $wiring_bad -ne 0 ]]; echo $?)"
+
 rm -rf "$tmp_cleanup"
 rm -rf "$tmp_worker"
 rm -rf "$tmp_worker_grep"
 rm -rf "$tmp_health"
-rm -f "$tmp_env" "$tmp_override" "$tmp_probe_calls" "$tmp_static_urls"
+rm -rf "$tmp_plugins" "$tmp_wiring"
+rm -f "$tmp_env" "$tmp_override" "$tmp_probe_calls" "$tmp_static_urls" "$tmp_variant" "$tmp_service_override"
 
 echo
 if [[ "$FAILURES" -eq 0 ]]; then

@@ -9,6 +9,8 @@ on:
       - "docker/entrypoint.sh"
       - "Dockerfile"
       - "itambox/core/startup.py"
+      - "itambox/core/migration_preflight.py"
+      - "itambox/core/migration_baseline_manifest.json"
       - "itambox/core/management/commands/startup_migrate.py"
       - "scripts/docker-smoke-test.sh"
       - "scripts/tests/test_docker_smoke_helpers.sh"
